@@ -16,6 +16,7 @@ contract PredictionMarketTest {
     address private constant CREATOR = address(0xCAFE);
     address private constant ARBITRATOR = address(0xA11CE);
     address private constant TRADER = address(0xB0B);
+    address private constant SECOND_TRADER = address(0xBEEF);
 
     PredictionMarket private market;
     uint64 private closeTime;
@@ -67,6 +68,43 @@ contract PredictionMarketTest {
         market.buy{value: 1 ether}(0, 2 ether);
     }
 
+    function testTradingStopsAtCloseTime() public {
+        vm.deal(TRADER, 1 ether);
+        vm.warp(closeTime);
+        vm.prank(TRADER);
+        vm.expectRevert(PredictionMarket.TradingClosed.selector);
+        market.buy{value: 1 ether}(0, 0);
+    }
+
+    function testResolutionCannotOccurEarly() public {
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarket.TooEarly.selector);
+        market.resolve(0);
+    }
+
+    function testCancellationCannotOccurBeforeGracePeriod() public {
+        vm.warp(uint256(resolutionTime) + market.GRACE_PERIOD() - 1);
+        vm.expectRevert(PredictionMarket.TooEarly.selector);
+        market.cancel();
+    }
+
+    function testMultipleTradersAndSequentialPurchasesRemainSolvent() public {
+        vm.deal(TRADER, 3 ether);
+        vm.deal(SECOND_TRADER, 2 ether);
+
+        vm.prank(TRADER);
+        market.buy{value: 1 ether}(0, 0);
+        vm.prank(SECOND_TRADER);
+        market.buy{value: 2 ether}(1, 0);
+        vm.prank(TRADER);
+        market.buy{value: 1 ether}(0, 0);
+
+        require(market.shares(TRADER, 0) > 0, "first trader shares");
+        require(market.shares(SECOND_TRADER, 1) > 0, "second trader shares");
+        require(market.issuedShares(0) <= address(market).balance, "outcome zero insolvent");
+        require(market.issuedShares(1) <= address(market).balance, "outcome one insolvent");
+    }
+
     function testOnlyArbitratorCanResolve() public {
         vm.warp(resolutionTime);
         vm.expectRevert(PredictionMarket.NotArbitrator.selector);
@@ -108,6 +146,63 @@ contract PredictionMarketTest {
 
         require(TRADER.balance == 1 ether, "trader refund");
         require(address(market).balance == 0, "stranded cancellation funds");
+    }
+
+    function testClaimsCannotBeRepeated() public {
+        vm.deal(TRADER, 1 ether);
+        vm.prank(TRADER);
+        market.buy{value: 1 ether}(0, 0);
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+
+        vm.prank(TRADER);
+        market.claim();
+        vm.prank(TRADER);
+        vm.expectRevert(PredictionMarket.NothingToClaim.selector);
+        market.claim();
+
+        vm.prank(CREATOR);
+        market.claimCreatorRemainder();
+        vm.prank(CREATOR);
+        vm.expectRevert(PredictionMarket.NothingToClaim.selector);
+        market.claimCreatorRemainder();
+    }
+
+    function testRejectsEmptyAndDuplicateOutcomes() public {
+        string[] memory invalid = new string[](2);
+        invalid[0] = "Yes";
+        invalid[1] = "Yes";
+        vm.prank(CREATOR);
+        vm.expectRevert(PredictionMarket.InvalidMarket.selector);
+        new PredictionMarket{value: 1 ether}(
+            "Question?", "Resolution criteria", invalid, closeTime, resolutionTime, ARBITRATOR, CREATOR
+        );
+
+        invalid[1] = "";
+        vm.prank(CREATOR);
+        vm.expectRevert(PredictionMarket.InvalidMarket.selector);
+        new PredictionMarket{value: 1 ether}(
+            "Question?", "Resolution criteria", invalid, closeTime, resolutionTime, ARBITRATOR, CREATOR
+        );
+    }
+
+    function testSupportsMaximumEightOutcomes() public {
+        string[] memory outcomes = new string[](8);
+        outcomes[0] = "One";
+        outcomes[1] = "Two";
+        outcomes[2] = "Three";
+        outcomes[3] = "Four";
+        outcomes[4] = "Five";
+        outcomes[5] = "Six";
+        outcomes[6] = "Seven";
+        outcomes[7] = "Eight";
+        vm.prank(CREATOR);
+        PredictionMarket eightOutcomeMarket = new PredictionMarket{value: 1 ether}(
+            "Which outcome?", "Resolves to exactly one named outcome.", outcomes,
+            closeTime, resolutionTime, ARBITRATOR, CREATOR
+        );
+        require(eightOutcomeMarket.outcomeCount() == 8, "maximum outcomes");
     }
 
     function testFuzzQuoteIsCollateralised(uint96 rawInvestment) public view {

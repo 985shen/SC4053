@@ -22,6 +22,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       { address, abi: marketAbi, functionName: "closeTime" },
       { address, abi: marketAbi, functionName: "resolutionTime" },
       { address, abi: marketAbi, functionName: "arbitrator" },
+      { address, abi: marketAbi, functionName: "creator" },
       { address, abi: marketAbi, functionName: "status" },
       { address, abi: marketAbi, functionName: "totalCollateral" },
       { address, abi: marketAbi, functionName: "probabilities" },
@@ -54,11 +55,13 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const closeTime = data?.[3].result as bigint | undefined;
   const resolutionTime = data?.[4].result as bigint | undefined;
   const arbitrator = data?.[5].result as Address | undefined;
-  const status = Number(data?.[6].result ?? 0);
-  const collateral = data?.[7].result as bigint | undefined;
-  const probabilities = data?.[8].result as bigint[] | undefined;
+  const creator = data?.[6].result as Address | undefined;
+  const status = Number(data?.[7].result ?? 0);
+  const collateral = data?.[8].result as bigint | undefined;
+  const probabilities = data?.[9].result as bigint[] | undefined;
   const quotedShares = quote.data?.[0].result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
+  const isCreator = account?.toLowerCase() === creator?.toLowerCase();
   const tradingClosed = closeTime
     ? Date.now() >= Number(closeTime) * 1000
     : false;
@@ -71,7 +74,14 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         ? "Resolved"
         : "Cancelled";
 
-  function transact(functionName: "buy" | "resolve" | "cancel" | "claim") {
+  function transact(
+    functionName:
+      | "buy"
+      | "resolve"
+      | "cancel"
+      | "claim"
+      | "claimCreatorRemainder",
+  ) {
     if (functionName === "buy") {
       const minShares = quotedShares ? (quotedShares * 97n) / 100n : 0n;
       writeContract({
@@ -137,6 +147,10 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
                 ? new Date(Number(resolutionTime) * 1000).toLocaleString()
                 : "—"}
             </b>
+          </div>
+          <div>
+            <span>Creator</span>
+            <b>{creator}</b>
           </div>
           <div>
             <span>Arbitrator</span>
@@ -211,13 +225,24 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
           </button>
         )}
         {status !== 0 && (
-          <button
-            className="primary wide"
-            disabled={!account || isPending}
-            onClick={() => transact("claim")}
-          >
-            Claim payout or refund
-          </button>
+          <>
+            <button
+              className="primary wide"
+              disabled={!account || isPending}
+              onClick={() => transact("claim")}
+            >
+              Claim payout or refund
+            </button>
+            {isCreator && (
+              <button
+                className="secondary wide"
+                disabled={isPending}
+                onClick={() => transact("claimCreatorRemainder")}
+              >
+                Claim creator liquidity remainder
+              </button>
+            )}
+          </>
         )}
         {hash && (
           <p className="fine">

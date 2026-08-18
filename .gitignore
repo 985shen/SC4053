@@ -5,6 +5,7 @@ node_modules/
 .next/
 out/
 cache/
+contracts/broadcast/
 coverage/
 .env*
 !.env.example

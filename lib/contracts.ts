@@ -73,6 +73,13 @@ export const marketAbi = [
   },
   {
     type: "function",
+    name: "creator",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
+  {
+    type: "function",
     name: "status",
     stateMutability: "view",
     inputs: [],
@@ -129,6 +136,13 @@ export const marketAbi = [
   {
     type: "function",
     name: "claim",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "claimCreatorRemainder",
     stateMutability: "nonpayable",
     inputs: [],
     outputs: [],

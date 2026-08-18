@@ -10,7 +10,20 @@ cp .env.example .env.local
 npm run dev
 ```
 
+Configure `.env.local` without committing it:
+
+```dotenv
+NEXT_PUBLIC_FACTORY_ADDRESS=0xDeployedFactoryAddress
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
+SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
+PRIVATE_KEY=your_dedicated_sepolia_deployer_key
+```
+
+Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls real assets. `SEPOLIA_RPC_URL` and `PRIVATE_KEY` are consumed only by deployment tooling; browser-accessible configuration must use the `NEXT_PUBLIC_` variables.
+
 Set `NEXT_PUBLIC_FACTORY_ADDRESS` after deploying `PredictionMarketFactory`. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it discovers markets from the factory and supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
+
+Creators see a separate settlement action after resolution or cancellation to recover liquidity remaining after participant liabilities are reserved. Participant payout/refund claims and creator remainder claims are independent pull payments.
 
 ## Contracts
 
@@ -22,6 +35,8 @@ npm run contracts:test
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
+The deployment command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Copy only the factory address into `NEXT_PUBLIC_FACTORY_ADDRESS`, restart the frontend, and verify that the home page says it is loading live Sepolia markets.
+
 Run all local checks before deployment:
 
 ```bash
@@ -31,5 +46,21 @@ npm run test
 npm run contracts:test
 npm run build
 ```
+
+## Demonstration sequence
+
+1. Connect a dedicated wallet and use the network prompt to switch to Sepolia.
+2. Create a market with two to eight unique outcomes, future close and resolution timestamps, an independent arbitrator, and test-ETH liquidity.
+3. Open the new live market, request quotes for variable ETH amounts, and purchase outcomes from separate test wallets. Confirm that shares and implied probabilities update after confirmation.
+4. Confirm purchases stop at the trading deadline. After the resolution timestamp, connect the nominated arbitrator and resolve one outcome.
+5. Connect a winning participant to claim winning shares, then connect the creator to claim the remaining liquidity using the separate creator action.
+6. For cancellation testing, leave another market unresolved until seven days after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
+7. Record the factory, market, and transaction links from Sepolia Etherscan for the walkthrough.
+
+No Sepolia factory address is committed to this repository. A deployment and complete public-testnet lifecycle require externally supplied `SEPOLIA_RPC_URL`, `PRIVATE_KEY`, test ETH, and at least the creator/arbitrator/participant wallets. Local tests do not substitute for this public-network smoke test.
+
+## Known limitations
+
+CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. It has no selling, transferable shares, ERC-20 collateral, fees, reputation system, or decentralized dispute process. The fixed-product arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. The MVP intentionally excludes selling shares, ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.
