@@ -83,7 +83,8 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       | "claimCreatorRemainder",
   ) {
     if (functionName === "buy") {
-      const minShares = quotedShares ? (quotedShares * 97n) / 100n : 0n;
+      if (!quote.isSuccess || !quotedShares) return;
+      const minShares = (quotedShares * 97n) / 100n;
       writeContract({
         address,
         abi: marketAbi,
@@ -199,10 +200,16 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             </div>
             <button
               className="primary wide"
-              disabled={!account || isPending || investment === 0n}
+              disabled={
+                !account ||
+                isPending ||
+                investment === 0n ||
+                !quote.isSuccess ||
+                !quotedShares
+              }
               onClick={() => transact("buy")}
             >
-              Buy shares
+              {quote.isLoading ? "Loading quote…" : "Buy shares"}
             </button>
           </>
         )}

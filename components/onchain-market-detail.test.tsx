@@ -1,27 +1,34 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OnchainMarketDetail } from "./onchain-market-detail";
 
 const creator = "0x000000000000000000000000000000000000cafe";
 const arbitrator = "0x000000000000000000000000000000000000a11c";
 const market = "0x0000000000000000000000000000000000000001";
 const writeContract = vi.fn();
+const mockState = vi.hoisted(() => ({ quoteReady: true, status: 1 }));
 
 vi.mock("wagmi", () => ({
   useAccount: vi.fn(() => ({ address: creator })),
   useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
     contracts.length === 1
-      ? { data: [{ result: 1n }], refetch: vi.fn() }
+      ? {
+          data: [{ result: 1n }],
+          isLoading: !mockState.quoteReady,
+          isSuccess: mockState.quoteReady,
+          refetch: vi.fn(),
+        }
       : {
           data: [
             { result: "Will this test pass?" },
             { result: "Resolves Yes when the test passes." },
             { result: ["Yes", "No"] },
-            { result: 1n },
-            { result: 2n },
+            { result: BigInt(Math.floor(Date.now() / 1000) + 3_600) },
+            { result: BigInt(Math.floor(Date.now() / 1000) + 7_200) },
             { result: arbitrator },
             { result: creator },
-            { result: 1 },
+            { result: mockState.status },
             { result: 2n * 10n ** 18n },
             { result: [60n * 10n ** 16n, 40n * 10n ** 16n] },
           ],
@@ -38,12 +45,27 @@ vi.mock("wagmi", () => ({
 }));
 
 describe("OnchainMarketDetail settlement", () => {
-  beforeEach(() => writeContract.mockClear());
+  beforeEach(() => {
+    mockState.quoteReady = true;
+    mockState.status = 1;
+    writeContract.mockClear();
+  });
+  afterEach(cleanup);
+
+  it("disables purchases until the current quote succeeds", () => {
+    mockState.quoteReady = false;
+    mockState.status = 0;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByRole("button", { name: "Loading quote…" }),
+    ).toBeDisabled();
+  });
 
   it("shows creator identity and exposes the creator remainder claim", () => {
     render(<OnchainMarketDetail address={market} />);
 
-    expect(screen.getByText(creator)).toBeTruthy();
+    expect(screen.getAllByText(creator)).toHaveLength(1);
     fireEvent.click(
       screen.getByRole("button", {
         name: "Claim creator liquidity remainder",
