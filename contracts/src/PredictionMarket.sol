@@ -1,33 +1,231 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+/// @title A fully-collateralised, multi-outcome prediction market
+/// @notice Outcome shares are internal accounting units and cannot be sold in the MVP.
 contract PredictionMarket {
-    enum Status { Open, Resolved, Cancelled }
-    error InvalidMarket(); error TradingClosed(); error NotArbitrator(); error TooEarly(); error InvalidOutcome(); error Slippage(); error NothingToClaim(); error TransferFailed(); error Reentrant();
-    string public question; string public description; address public immutable creator; address public immutable arbitrator;
-    uint64 public immutable closeTime; uint64 public immutable resolutionTime; uint64 public constant GRACE_PERIOD = 7 days; uint256 public immutable initialLiquidity;
-    Status public status; uint256 public winningOutcome; uint256 public totalCollateral; string[] private _outcomes; uint256[] public poolBalances;
-    mapping(address => mapping(uint256 => uint256)) public shares; mapping(address => uint256) public contributions; uint256[] public issuedShares; bool public creatorClaimed; bool private _entered;
-    event SharesBought(address indexed buyer,uint256 indexed outcome,uint256 collateral,uint256 shares); event Resolved(uint256 indexed outcome); event Cancelled(); event Claimed(address indexed user,uint256 amount);
-    modifier lock(){if(_entered)revert Reentrant();_entered=true;_;_entered=false;}
-    constructor(string memory q,string memory d,string[] memory names,uint64 close,uint64 resolution,address judge,address owner) payable {
-        if(names.length<2||names.length>8||msg.value==0||judge==address(0)||close<=block.timestamp||resolution<=close) revert InvalidMarket();
-        question=q;description=d;creator=owner;arbitrator=judge;closeTime=close;resolutionTime=resolution;totalCollateral=msg.value;initialLiquidity=msg.value;
-        for(uint256 i;i<names.length;i++){if(bytes(names[i]).length==0)revert InvalidMarket();_outcomes.push(names[i]);poolBalances.push(msg.value);issuedShares.push(0);}
+    enum Status {
+        Open,
+        Resolved,
+        Cancelled
     }
-    function outcomes() external view returns(string[] memory){return _outcomes;}
-    function quote(uint256 outcome,uint256 investment) public view returns(uint256 bought){
-        if(outcome>=poolBalances.length)revert InvalidOutcome(); if(investment==0)return 0;
-        uint256 ending=poolBalances[outcome];
-        for(uint256 i;i<poolBalances.length;i++){if(i!=outcome)ending=(ending*poolBalances[i]+(poolBalances[i]+investment)-1)/(poolBalances[i]+investment);}
-        bought=poolBalances[outcome]+investment-ending;
+
+    error InvalidMarket();
+    error TradingClosed();
+    error NotArbitrator();
+    error TooEarly();
+    error InvalidOutcome();
+    error Slippage();
+    error NothingToClaim();
+    error TransferFailed();
+    error Reentrant();
+
+    uint64 public constant GRACE_PERIOD = 7 days;
+
+    string public question;
+    string public description;
+    address public immutable creator;
+    address public immutable arbitrator;
+    uint64 public immutable closeTime;
+    uint64 public immutable resolutionTime;
+    uint256 public immutable initialLiquidity;
+
+    Status public status;
+    uint256 public winningOutcome;
+    uint256 public totalCollateral;
+    bool public creatorClaimed;
+
+    string[] private _outcomes;
+    uint256[] public poolBalances;
+    uint256[] public issuedShares;
+    mapping(address account => mapping(uint256 outcome => uint256 amount)) public shares;
+    mapping(address account => uint256 amount) public contributions;
+
+    bool private _entered;
+
+    event SharesBought(
+        address indexed buyer,
+        uint256 indexed outcome,
+        uint256 collateral,
+        uint256 shares
+    );
+    event Resolved(uint256 indexed outcome);
+    event Cancelled();
+    event Claimed(address indexed user, uint256 amount);
+
+    modifier nonReentrant() {
+        if (_entered) revert Reentrant();
+        _entered = true;
+        _;
+        _entered = false;
     }
-    function buy(uint256 outcome,uint256 minShares) external payable returns(uint256 bought){
-        if(status!=Status.Open||block.timestamp>=closeTime)revert TradingClosed(); bought=quote(outcome,msg.value);if(bought<minShares||bought==0)revert Slippage();
-        for(uint256 i;i<poolBalances.length;i++)poolBalances[i]+=msg.value;poolBalances[outcome]-=bought;shares[msg.sender][outcome]+=bought;issuedShares[outcome]+=bought;contributions[msg.sender]+=msg.value;totalCollateral+=msg.value;emit SharesBought(msg.sender,outcome,msg.value,bought);
+
+    constructor(
+        string memory marketQuestion,
+        string memory marketDescription,
+        string[] memory outcomeNames,
+        uint64 tradingCloseTime,
+        uint64 marketResolutionTime,
+        address judge,
+        address owner
+    ) payable {
+        if (
+            bytes(marketQuestion).length == 0 ||
+            bytes(marketDescription).length == 0 ||
+            outcomeNames.length < 2 ||
+            outcomeNames.length > 8 ||
+            msg.value == 0 ||
+            judge == address(0) ||
+            owner == address(0) ||
+            tradingCloseTime <= block.timestamp ||
+            marketResolutionTime <= tradingCloseTime
+        ) revert InvalidMarket();
+
+        question = marketQuestion;
+        description = marketDescription;
+        creator = owner;
+        arbitrator = judge;
+        closeTime = tradingCloseTime;
+        resolutionTime = marketResolutionTime;
+        totalCollateral = msg.value;
+        initialLiquidity = msg.value;
+
+        for (uint256 i; i < outcomeNames.length; ++i) {
+            if (bytes(outcomeNames[i]).length == 0) revert InvalidMarket();
+            for (uint256 j; j < i; ++j) {
+                if (keccak256(bytes(outcomeNames[i])) == keccak256(bytes(outcomeNames[j]))) {
+                    revert InvalidMarket();
+                }
+            }
+            _outcomes.push(outcomeNames[i]);
+            poolBalances.push(msg.value);
+            issuedShares.push(0);
+        }
     }
-    function resolve(uint256 outcome) external {if(msg.sender!=arbitrator)revert NotArbitrator();if(block.timestamp<resolutionTime)revert TooEarly();if(status!=Status.Open||outcome>=poolBalances.length)revert InvalidOutcome();status=Status.Resolved;winningOutcome=outcome;emit Resolved(outcome);}
-    function cancel() external {if(status!=Status.Open||block.timestamp<resolutionTime+GRACE_PERIOD)revert TooEarly();status=Status.Cancelled;emit Cancelled();}
-    function claim() external lock {uint256 amount;if(status==Status.Resolved){amount=shares[msg.sender][winningOutcome];shares[msg.sender][winningOutcome]=0;}else if(status==Status.Cancelled){amount=contributions[msg.sender];contributions[msg.sender]=0;}if(amount==0)revert NothingToClaim();(bool ok,)=msg.sender.call{value:amount}("");if(!ok)revert TransferFailed();emit Claimed(msg.sender,amount);}
-    function claimCreatorRemainder() external lock {if(msg.sender!=creator||creatorClaimed)revert NothingToClaim();uint256 amount;if(status==Status.Resolved)amount=totalCollateral-issuedShares[winningOutcome];else if(status==Status.Cancelled)amount=initialLiquidity;else revert NothingToClaim();creatorClaimed=true;(bool ok,)=msg.sender.call{value:amount}("");if(!ok)revert TransferFailed();emit Claimed(msg.sender,amount);}
+
+    function outcomes() external view returns (string[] memory) {
+        return _outcomes;
+    }
+
+    function outcomeCount() external view returns (uint256) {
+        return _outcomes.length;
+    }
+
+    /// @notice Implied probabilities, scaled to 1e18 in total.
+    function probabilities() external view returns (uint256[] memory values) {
+        values = new uint256[](poolBalances.length);
+        uint256 minimum = poolBalances[0];
+        for (uint256 i = 1; i < poolBalances.length; ++i) {
+            if (poolBalances[i] < minimum) minimum = poolBalances[i];
+        }
+
+        uint256 totalWeight;
+        for (uint256 i; i < poolBalances.length; ++i) {
+            values[i] = minimum * 1e18 / poolBalances[i];
+            totalWeight += values[i];
+        }
+        for (uint256 i; i < values.length; ++i) {
+            values[i] = values[i] * 1e18 / totalWeight;
+        }
+    }
+
+    /// @notice Returns shares received for `investment`, rounding against the buyer.
+    function quote(uint256 outcome, uint256 investment) public view returns (uint256 bought) {
+        if (outcome >= poolBalances.length) revert InvalidOutcome();
+        if (investment == 0) return 0;
+
+        uint256 endingBalance = poolBalances[outcome];
+        for (uint256 i; i < poolBalances.length; ++i) {
+            if (i != outcome) {
+                endingBalance = _mulDivUp(
+                    endingBalance,
+                    poolBalances[i],
+                    poolBalances[i] + investment
+                );
+            }
+        }
+        bought = poolBalances[outcome] + investment - endingBalance;
+    }
+
+    function buy(uint256 outcome, uint256 minShares)
+        external
+        payable
+        returns (uint256 bought)
+    {
+        if (status != Status.Open || block.timestamp >= closeTime) revert TradingClosed();
+        bought = quote(outcome, msg.value);
+        if (bought == 0 || bought < minShares) revert Slippage();
+
+        for (uint256 i; i < poolBalances.length; ++i) poolBalances[i] += msg.value;
+        poolBalances[outcome] -= bought;
+        shares[msg.sender][outcome] += bought;
+        issuedShares[outcome] += bought;
+        contributions[msg.sender] += msg.value;
+        totalCollateral += msg.value;
+
+        emit SharesBought(msg.sender, outcome, msg.value, bought);
+    }
+
+    function resolve(uint256 outcome) external {
+        if (msg.sender != arbitrator) revert NotArbitrator();
+        if (block.timestamp < resolutionTime) revert TooEarly();
+        if (status != Status.Open || outcome >= poolBalances.length) revert InvalidOutcome();
+        status = Status.Resolved;
+        winningOutcome = outcome;
+        emit Resolved(outcome);
+    }
+
+    function cancel() external {
+        if (status != Status.Open || block.timestamp < resolutionTime + GRACE_PERIOD) {
+            revert TooEarly();
+        }
+        status = Status.Cancelled;
+        emit Cancelled();
+    }
+
+    function claim() external nonReentrant {
+        uint256 amount;
+        if (status == Status.Resolved) {
+            amount = shares[msg.sender][winningOutcome];
+            shares[msg.sender][winningOutcome] = 0;
+        } else if (status == Status.Cancelled) {
+            amount = contributions[msg.sender];
+            contributions[msg.sender] = 0;
+        }
+        if (amount == 0) revert NothingToClaim();
+        _send(msg.sender, amount);
+    }
+
+    /// @notice Returns unused collateral to the liquidity provider after liabilities are fixed.
+    function claimCreatorRemainder() external nonReentrant {
+        if (msg.sender != creator || creatorClaimed) revert NothingToClaim();
+
+        uint256 amount;
+        if (status == Status.Resolved) {
+            amount = totalCollateral - issuedShares[winningOutcome];
+        } else if (status == Status.Cancelled) {
+            amount = initialLiquidity;
+        } else {
+            revert NothingToClaim();
+        }
+
+        creatorClaimed = true;
+        _send(msg.sender, amount);
+    }
+
+    function _send(address recipient, uint256 amount) private {
+        (bool ok,) = recipient.call{value: amount}("");
+        if (!ok) revert TransferFailed();
+        emit Claimed(recipient, amount);
+    }
+
+    function _mulDivUp(uint256 x, uint256 y, uint256 denominator)
+        private
+        pure
+        returns (uint256)
+    {
+        // Pool balances are bounded by deposited ETH, so this MVP cannot approach overflow.
+        uint256 product = x * y;
+        return product == 0 ? 0 : (product - 1) / denominator + 1;
+    }
 }

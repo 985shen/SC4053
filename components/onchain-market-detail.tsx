@@ -1,0 +1,248 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { formatEther, parseEther, type Address } from "viem";
+import {
+  useAccount,
+  useReadContracts,
+  useWaitForTransactionReceipt,
+  useWriteContract,
+} from "wagmi";
+import { marketAbi } from "@/lib/contracts";
+
+export function OnchainMarketDetail({ address }: { address: Address }) {
+  const { address: account } = useAccount();
+  const [outcome, setOutcome] = useState(0);
+  const [amount, setAmount] = useState("0.01");
+  const { data, refetch } = useReadContracts({
+    contracts: [
+      { address, abi: marketAbi, functionName: "question" },
+      { address, abi: marketAbi, functionName: "description" },
+      { address, abi: marketAbi, functionName: "outcomes" },
+      { address, abi: marketAbi, functionName: "closeTime" },
+      { address, abi: marketAbi, functionName: "resolutionTime" },
+      { address, abi: marketAbi, functionName: "arbitrator" },
+      { address, abi: marketAbi, functionName: "status" },
+      { address, abi: marketAbi, functionName: "totalCollateral" },
+      { address, abi: marketAbi, functionName: "probabilities" },
+    ],
+  });
+  const investment = useMemo(() => {
+    try {
+      return parseEther(amount);
+    } catch {
+      return 0n;
+    }
+  }, [amount]);
+  const quote = useReadContracts({
+    contracts: [
+      {
+        address,
+        abi: marketAbi,
+        functionName: "quote",
+        args: [BigInt(outcome), investment],
+      },
+    ],
+    query: { enabled: investment > 0n },
+  });
+  const { data: hash, error, isPending, writeContract } = useWriteContract();
+  const receipt = useWaitForTransactionReceipt({ hash });
+
+  const question = data?.[0].result as string | undefined;
+  const description = data?.[1].result as string | undefined;
+  const outcomes = (data?.[2].result as string[] | undefined) ?? [];
+  const closeTime = data?.[3].result as bigint | undefined;
+  const resolutionTime = data?.[4].result as bigint | undefined;
+  const arbitrator = data?.[5].result as Address | undefined;
+  const status = Number(data?.[6].result ?? 0);
+  const collateral = data?.[7].result as bigint | undefined;
+  const probabilities = data?.[8].result as bigint[] | undefined;
+  const quotedShares = quote.data?.[0].result as bigint | undefined;
+  const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
+  const tradingClosed = closeTime
+    ? Date.now() >= Number(closeTime) * 1000
+    : false;
+  const statusLabel =
+    status === 0
+      ? tradingClosed
+        ? "Awaiting resolution"
+        : "Open"
+      : status === 1
+        ? "Resolved"
+        : "Cancelled";
+
+  function transact(functionName: "buy" | "resolve" | "cancel" | "claim") {
+    if (functionName === "buy") {
+      const minShares = quotedShares ? (quotedShares * 97n) / 100n : 0n;
+      writeContract({
+        address,
+        abi: marketAbi,
+        functionName,
+        args: [BigInt(outcome), minShares],
+        value: investment,
+      });
+    } else if (functionName === "resolve") {
+      writeContract({
+        address,
+        abi: marketAbi,
+        functionName,
+        args: [BigInt(outcome)],
+      });
+    } else {
+      writeContract({ address, abi: marketAbi, functionName });
+    }
+  }
+
+  if (!question)
+    return <p className="chainNotice">Loading market from Sepolia…</p>;
+  return (
+    <div className="detail">
+      <section>
+        <span className={`badge ${status === 0 ? "live" : ""}`}>
+          {statusLabel}
+        </span>
+        <h1>{question}</h1>
+        <p className="lead">{description}</p>
+        <div className="chart">
+          <p>OUTCOMES</p>
+          {outcomes.map((name, index) => {
+            const probability = Number(
+              (probabilities?.[index] ?? 0n) / 10n ** 16n,
+            );
+            return (
+              <div className="chartRow" key={name}>
+                <span className={`dot d${index}`} />
+                <b>{name}</b>
+                <div className="bar">
+                  <i style={{ width: `${probability}%` }} />
+                </div>
+                <strong>{probability}%</strong>
+              </div>
+            );
+          })}
+        </div>
+        <div className="info">
+          <div>
+            <span>Trading closes</span>
+            <b>
+              {closeTime
+                ? new Date(Number(closeTime) * 1000).toLocaleString()
+                : "—"}
+            </b>
+          </div>
+          <div>
+            <span>Resolution date</span>
+            <b>
+              {resolutionTime
+                ? new Date(Number(resolutionTime) * 1000).toLocaleString()
+                : "—"}
+            </b>
+          </div>
+          <div>
+            <span>Arbitrator</span>
+            <b>{arbitrator}</b>
+          </div>
+          <div>
+            <span>Total collateral</span>
+            <b>{collateral ? formatEther(collateral) : "0"} ETH</b>
+          </div>
+        </div>
+      </section>
+      <aside className="trade">
+        <h2>{status === 0 ? "Buy outcome shares" : "Market settlement"}</h2>
+        <label>Choose an outcome</label>
+        <div className="choice">
+          {outcomes.map((name, index) => (
+            <button
+              className={outcome === index ? "selected" : ""}
+              onClick={() => setOutcome(index)}
+              key={name}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {status === 0 && !tradingClosed && (
+          <>
+            <label htmlFor="amount">Amount</label>
+            <div className="amount">
+              <input
+                id="amount"
+                inputMode="decimal"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+              <b>ETH</b>
+            </div>
+            <div className="quote">
+              <span>
+                Estimated shares
+                <b>{quotedShares ? formatEther(quotedShares) : "—"}</b>
+              </span>
+              <span>
+                Slippage protection<b>3%</b>
+              </span>
+            </div>
+            <button
+              className="primary wide"
+              disabled={!account || isPending || investment === 0n}
+              onClick={() => transact("buy")}
+            >
+              Buy shares
+            </button>
+          </>
+        )}
+        {status === 0 && isArbitrator && (
+          <button
+            className="secondary wide"
+            disabled={isPending}
+            onClick={() => transact("resolve")}
+          >
+            Resolve selected outcome
+          </button>
+        )}
+        {status === 0 && (
+          <button
+            className="secondary wide"
+            disabled={isPending}
+            onClick={() => transact("cancel")}
+          >
+            Cancel after grace period
+          </button>
+        )}
+        {status !== 0 && (
+          <button
+            className="primary wide"
+            disabled={!account || isPending}
+            onClick={() => transact("claim")}
+          >
+            Claim payout or refund
+          </button>
+        )}
+        {hash && (
+          <p className="fine">
+            <a
+              href={`https://sepolia.etherscan.io/tx/${hash}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View transaction on Etherscan
+            </a>
+          </p>
+        )}
+        {receipt.isSuccess && (
+          <button
+            className="add wide"
+            onClick={() => {
+              refetch();
+              quote.refetch();
+            }}
+          >
+            Transaction confirmed · refresh data
+          </button>
+        )}
+        {error && <p className="formMessage error">{error.message}</p>}
+      </aside>
+    </div>
+  );
+}

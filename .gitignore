@@ -10,4 +10,5 @@ coverage/
 !.env.example
 deployments/*.local.json
 .DS_Store
-
+.tooling/
+*.tsbuildinfo

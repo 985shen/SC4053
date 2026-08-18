@@ -1,3 +1,16 @@
 import { FlatCompat } from "@eslint/eslintrc";
+
 const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
-export default [...compat.extends("next/core-web-vitals", "next/typescript")];
+const config = [
+  {
+    ignores: [
+      ".next/**",
+      "next-env.d.ts",
+      "contracts/out/**",
+      "contracts/cache/**",
+    ],
+  },
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+];
+
+export default config;
