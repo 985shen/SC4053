@@ -1,0 +1,14 @@
+*.md
+!AGENTS.md
+!README.md
+node_modules/
+.next/
+out/
+cache/
+coverage/
+.env*
+!.env.example
+deployments/*.local.json
+.DS_Store
+.tooling/
+*.tsbuildinfo
