@@ -54,6 +54,8 @@ contract PredictionMarketTest {
         market.buy{value: 1 ether}(0, quoted);
 
         require(market.shares(TRADER, 0) == quoted, "shares not issued");
+        require(market.totalVolume() == 1 ether, "volume not tracked");
+        require(market.totalBets() == 1, "bet count not tracked");
         require(market.issuedShares(0) <= address(market).balance, "insolvent");
         require(market.quote(0, 1 ether) < quoted, "price did not increase");
         uint256[] memory probabilities = market.probabilities();
@@ -101,6 +103,8 @@ contract PredictionMarketTest {
 
         require(market.shares(TRADER, 0) > 0, "first trader shares");
         require(market.shares(SECOND_TRADER, 1) > 0, "second trader shares");
+        require(market.totalVolume() == 4 ether, "sequential volume");
+        require(market.totalBets() == 3, "sequential bet count");
         require(market.issuedShares(0) <= address(market).balance, "outcome zero insolvent");
         require(market.issuedShares(1) <= address(market).balance, "outcome one insolvent");
     }

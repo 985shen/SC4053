@@ -19,21 +19,28 @@ vi.mock("wagmi", () => ({
           isSuccess: mockState.quoteReady,
           refetch: vi.fn(),
         }
-      : {
-          data: [
-            { result: "Will this test pass?" },
-            { result: "Resolves Yes when the test passes." },
-            { result: ["Yes", "No"] },
-            { result: BigInt(Math.floor(Date.now() / 1000) + 3_600) },
-            { result: BigInt(Math.floor(Date.now() / 1000) + 7_200) },
-            { result: arbitrator },
-            { result: creator },
-            { result: mockState.status },
-            { result: 2n * 10n ** 18n },
-            { result: [60n * 10n ** 16n, 40n * 10n ** 16n] },
-          ],
-          refetch: vi.fn(),
-        },
+      : contracts.length === 2
+        ? {
+            data: [{ result: 15n * 10n ** 17n }, { result: 0n }],
+            refetch: vi.fn(),
+          }
+        : {
+            data: [
+              { result: "Will this test pass?" },
+              { result: "Resolves Yes when the test passes." },
+              { result: ["Yes", "No"] },
+              { result: BigInt(Math.floor(Date.now() / 1000) + 3_600) },
+              { result: BigInt(Math.floor(Date.now() / 1000) + 7_200) },
+              { result: arbitrator },
+              { result: creator },
+              { result: mockState.status },
+              { result: 2n * 10n ** 18n },
+              { result: 1n * 10n ** 18n },
+              { result: 2n },
+              { result: [60n * 10n ** 16n, 40n * 10n ** 16n] },
+            ],
+            refetch: vi.fn(),
+          },
   ),
   useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
   useWriteContract: vi.fn(() => ({
@@ -77,5 +84,14 @@ describe("OnchainMarketDetail settlement", () => {
       abi: expect.any(Array),
       functionName: "claimCreatorRemainder",
     });
+  });
+
+  it("shows live volume, bet count, and connected-wallet positions", () => {
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("Trading volume")).toBeInTheDocument();
+    expect(screen.getByText("Total bets")).toBeInTheDocument();
+    expect(screen.getByText("YOUR SHARES")).toBeInTheDocument();
+    expect(screen.getByText("1.5")).toBeInTheDocument();
   });
 });

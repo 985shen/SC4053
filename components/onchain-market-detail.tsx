@@ -25,8 +25,22 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       { address, abi: marketAbi, functionName: "creator" },
       { address, abi: marketAbi, functionName: "status" },
       { address, abi: marketAbi, functionName: "totalCollateral" },
+      { address, abi: marketAbi, functionName: "totalVolume" },
+      { address, abi: marketAbi, functionName: "totalBets" },
       { address, abi: marketAbi, functionName: "probabilities" },
     ],
+  });
+  const outcomes = (data?.[2].result as string[] | undefined) ?? [];
+  const positions = useReadContracts({
+    contracts: account
+      ? outcomes.map((_, index) => ({
+          address,
+          abi: marketAbi,
+          functionName: "shares" as const,
+          args: [account, BigInt(index)] as const,
+        }))
+      : [],
+    query: { enabled: Boolean(account && outcomes.length) },
   });
   const investment = useMemo(() => {
     try {
@@ -51,14 +65,15 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
 
   const question = data?.[0].result as string | undefined;
   const description = data?.[1].result as string | undefined;
-  const outcomes = (data?.[2].result as string[] | undefined) ?? [];
   const closeTime = data?.[3].result as bigint | undefined;
   const resolutionTime = data?.[4].result as bigint | undefined;
   const arbitrator = data?.[5].result as Address | undefined;
   const creator = data?.[6].result as Address | undefined;
   const status = Number(data?.[7].result ?? 0);
   const collateral = data?.[8].result as bigint | undefined;
-  const probabilities = data?.[9].result as bigint[] | undefined;
+  const volume = data?.[9].result as bigint | undefined;
+  const totalBets = data?.[10].result as bigint | undefined;
+  const probabilities = data?.[11].result as bigint[] | undefined;
   const quotedShares = quote.data?.[0].result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
@@ -161,7 +176,32 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             <span>Total collateral</span>
             <b>{collateral ? formatEther(collateral) : "0"} ETH</b>
           </div>
+          <div>
+            <span>Trading volume</span>
+            <b>{volume ? formatEther(volume) : "0"} ETH</b>
+          </div>
+          <div>
+            <span>Total bets</span>
+            <b>{totalBets?.toString() ?? "0"}</b>
+          </div>
         </div>
+        {account && (
+          <div className="chart">
+            <p>YOUR SHARES</p>
+            {outcomes.map((name, index) => (
+              <div className="chartRow" key={name}>
+                <span className={`dot d${index}`} />
+                <b>{name}</b>
+                <strong>
+                  {formatEther(
+                    (positions.data?.[index]?.result as bigint | undefined) ??
+                      0n,
+                  )}
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
       <aside className="trade">
         <h2>{status === 0 ? "Buy outcome shares" : "Market settlement"}</h2>
@@ -268,6 +308,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             onClick={() => {
               refetch();
               quote.refetch();
+              positions.refetch();
             }}
           >
             Transaction confirmed · refresh data

@@ -23,6 +23,8 @@ Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls 
 
 Set `NEXT_PUBLIC_FACTORY_ADDRESS` after deploying `PredictionMarketFactory`. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it discovers markets from the factory and supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
 
+Live market details also display cumulative trading volume, bet count, and the connected wallet's non-transferable shares for every outcome.
+
 Creators see a separate settlement action after resolution or cancellation to recover liquidity remaining after participant liabilities are reserved. Participant payout/refund claims and creator remainder claims are independent pull payments.
 
 ## Contracts
@@ -35,7 +37,7 @@ npm run contracts:test
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-The deployment command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Copy only the factory address into `NEXT_PUBLIC_FACTORY_ADDRESS`, restart the frontend, and verify that the home page says it is loading live Sepolia markets.
+The deployment script reads `PRIVATE_KEY` directly from the environment and never prints it. The command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Copy only the factory address into `NEXT_PUBLIC_FACTORY_ADDRESS`, restart the frontend, and verify that the home page says it is loading live Sepolia markets.
 
 Run all local checks before deployment:
 
