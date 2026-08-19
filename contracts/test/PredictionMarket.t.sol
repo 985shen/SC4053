@@ -70,6 +70,17 @@ contract PredictionMarketTest {
         market.buy{value: 1 ether}(0, 2 ether);
     }
 
+    function testRejectsZeroValueAndInvalidOutcomePurchases() public {
+        vm.prank(TRADER);
+        vm.expectRevert(PredictionMarket.Slippage.selector);
+        market.buy(0, 0);
+
+        vm.deal(TRADER, 1 ether);
+        vm.prank(TRADER);
+        vm.expectRevert(PredictionMarket.InvalidOutcome.selector);
+        market.buy{value: 1 ether}(2, 0);
+    }
+
     function testTradingStopsAtCloseTime() public {
         vm.deal(TRADER, 1 ether);
         vm.warp(closeTime);
@@ -117,6 +128,20 @@ contract PredictionMarketTest {
         vm.prank(ARBITRATOR);
         market.resolve(0);
         require(uint256(market.status()) == uint256(PredictionMarket.Status.Resolved));
+    }
+
+    function testSettlementStateCannotTransitionTwice() public {
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarket.InvalidOutcome.selector);
+        market.resolve(1);
+
+        vm.warp(uint256(resolutionTime) + market.GRACE_PERIOD());
+        vm.expectRevert(PredictionMarket.TooEarly.selector);
+        market.cancel();
     }
 
     function testWinnerAndCreatorCanClaimInEitherOrder() public {
@@ -169,6 +194,26 @@ contract PredictionMarketTest {
         vm.prank(CREATOR);
         market.claimCreatorRemainder();
         vm.prank(CREATOR);
+        vm.expectRevert(PredictionMarket.NothingToClaim.selector);
+        market.claimCreatorRemainder();
+    }
+
+    function testUnavailableAndUnauthorizedClaimsRevert() public {
+        vm.expectRevert(PredictionMarket.NothingToClaim.selector);
+        market.claim();
+
+        vm.expectRevert(PredictionMarket.NothingToClaim.selector);
+        market.claimCreatorRemainder();
+
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+
+        vm.prank(TRADER);
+        vm.expectRevert(PredictionMarket.NothingToClaim.selector);
+        market.claim();
+
+        vm.prank(TRADER);
         vm.expectRevert(PredictionMarket.NothingToClaim.selector);
         market.claimCreatorRemainder();
     }

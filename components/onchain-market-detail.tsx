@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseEther, type Address } from "viem";
 import {
   useAccount,
@@ -24,6 +24,9 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       { address, abi: marketAbi, functionName: "arbitrator" },
       { address, abi: marketAbi, functionName: "creator" },
       { address, abi: marketAbi, functionName: "status" },
+      { address, abi: marketAbi, functionName: "winningOutcome" },
+      { address, abi: marketAbi, functionName: "creatorClaimed" },
+      { address, abi: marketAbi, functionName: "GRACE_PERIOD" },
       { address, abi: marketAbi, functionName: "totalCollateral" },
       { address, abi: marketAbi, functionName: "totalVolume" },
       { address, abi: marketAbi, functionName: "totalBets" },
@@ -33,12 +36,20 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const outcomes = (data?.[2].result as string[] | undefined) ?? [];
   const positions = useReadContracts({
     contracts: account
-      ? outcomes.map((_, index) => ({
-          address,
-          abi: marketAbi,
-          functionName: "shares" as const,
-          args: [account, BigInt(index)] as const,
-        }))
+      ? [
+          ...outcomes.map((_, index) => ({
+            address,
+            abi: marketAbi,
+            functionName: "shares" as const,
+            args: [account, BigInt(index)] as const,
+          })),
+          {
+            address,
+            abi: marketAbi,
+            functionName: "contributions" as const,
+            args: [account] as const,
+          },
+        ]
       : [],
     query: { enabled: Boolean(account && outcomes.length) },
   });
@@ -70,16 +81,53 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const arbitrator = data?.[5].result as Address | undefined;
   const creator = data?.[6].result as Address | undefined;
   const status = Number(data?.[7].result ?? 0);
-  const collateral = data?.[8].result as bigint | undefined;
-  const volume = data?.[9].result as bigint | undefined;
-  const totalBets = data?.[10].result as bigint | undefined;
-  const probabilities = data?.[11].result as bigint[] | undefined;
+  const winningOutcome = Number(data?.[8].result ?? 0);
+  const creatorClaimed = Boolean(data?.[9].result);
+  const gracePeriod = data?.[10].result as bigint | undefined;
+  const collateral = data?.[11].result as bigint | undefined;
+  const volume = data?.[12].result as bigint | undefined;
+  const totalBets = data?.[13].result as bigint | undefined;
+  const probabilities = data?.[14].result as bigint[] | undefined;
   const quotedShares = quote.data?.[0].result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
-  const tradingClosed = closeTime
-    ? Date.now() >= Number(closeTime) * 1000
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const boundaries = [
+      closeTime,
+      resolutionTime,
+      resolutionTime && gracePeriod ? resolutionTime + gracePeriod : undefined,
+    ]
+      .filter((boundary): boundary is bigint => boundary !== undefined)
+      .map((boundary) => Number(boundary) * 1000)
+      .filter((boundary) => boundary > now);
+    if (!boundaries.length) return;
+
+    const nextBoundary = Math.min(...boundaries);
+    const maximumDelay = 2_147_483_647;
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(nextBoundary - now + 50, maximumDelay),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [closeTime, gracePeriod, now, resolutionTime]);
+  const tradingClosed = closeTime ? now >= Number(closeTime) * 1000 : false;
+  const resolutionReady = resolutionTime
+    ? now >= Number(resolutionTime) * 1000
     : false;
+  const cancellationReady =
+    resolutionTime && gracePeriod
+      ? now >= Number(resolutionTime + gracePeriod) * 1000
+      : false;
+  const winningShares =
+    (positions.data?.[winningOutcome]?.result as bigint | undefined) ?? 0n;
+  const contribution =
+    (positions.data?.[outcomes.length]?.result as bigint | undefined) ?? 0n;
+  const participantClaimable =
+    account &&
+    ((status === 1 && winningShares > 0n) ||
+      (status === 2 && contribution > 0n));
+  const creatorClaimable = status !== 0 && isCreator && !creatorClaimed;
   const statusLabel =
     status === 0
       ? tradingClosed
@@ -129,6 +177,11 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         </span>
         <h1>{question}</h1>
         <p className="lead">{description}</p>
+        {status === 1 && outcomes[winningOutcome] && (
+          <p className="chainNotice">
+            Winning outcome: <b>{outcomes[winningOutcome]}</b>
+          </p>
+        )}
         <div className="chart">
           <p>OUTCOMES</p>
           {outcomes.map((name, index) => {
@@ -253,7 +306,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             </button>
           </>
         )}
-        {status === 0 && isArbitrator && (
+        {status === 0 && isArbitrator && resolutionReady && (
           <button
             className="secondary wide"
             disabled={isPending}
@@ -262,25 +315,33 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             Resolve selected outcome
           </button>
         )}
-        {status === 0 && (
+        {status === 0 && cancellationReady && (
           <button
             className="secondary wide"
-            disabled={isPending}
+            disabled={!account || isPending}
             onClick={() => transact("cancel")}
           >
-            Cancel after grace period
+            Cancel unresolved market
           </button>
+        )}
+        {status === 0 && resolutionReady && !cancellationReady && (
+          <p className="fine">
+            Awaiting arbitrator resolution. Cancellation becomes available after
+            the seven-day grace period.
+          </p>
         )}
         {status !== 0 && (
           <>
-            <button
-              className="primary wide"
-              disabled={!account || isPending}
-              onClick={() => transact("claim")}
-            >
-              Claim payout or refund
-            </button>
-            {isCreator && (
+            {participantClaimable && (
+              <button
+                className="primary wide"
+                disabled={isPending}
+                onClick={() => transact("claim")}
+              >
+                {status === 1 ? "Claim winning payout" : "Claim refund"}
+              </button>
+            )}
+            {creatorClaimable && (
               <button
                 className="secondary wide"
                 disabled={isPending}
@@ -288,6 +349,11 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
               >
                 Claim creator liquidity remainder
               </button>
+            )}
+            {account && !participantClaimable && !creatorClaimable && (
+              <p className="fine">
+                No settlement funds are available for this wallet.
+              </p>
             )}
           </>
         )}
