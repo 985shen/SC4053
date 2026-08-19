@@ -30,7 +30,7 @@ textarea {
   font: inherit;
 }
 nav {
-  height: 76px;
+  min-height: 76px;
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -84,6 +84,20 @@ nav {
 }
 .wallet.warn {
   background: #9c5d21;
+}
+.walletOptions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.walletError {
+  display: block;
+  max-width: 260px;
+  margin-top: 5px;
+  color: #8c3028;
+  font-size: 11px;
+  text-align: right;
 }
 .hero {
   min-height: 470px;
@@ -535,7 +549,28 @@ fieldset {
 @media (max-width: 520px) {
   nav {
     gap: 10px;
-    padding: 0 14px;
+    padding: 10px 14px;
+  }
+  nav > a:not(.brand) {
+    display: none;
+  }
+  .brand {
+    margin-right: auto;
+    font-size: 0;
+  }
+  .brand span {
+    margin-right: 0;
+  }
+  .walletOptions {
+    flex-wrap: nowrap;
+  }
+  .walletOptions .wallet {
+    padding: 9px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .walletError {
+    max-width: 210px;
   }
   .network {
     display: none;
