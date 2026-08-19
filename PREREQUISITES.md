@@ -81,9 +81,15 @@ Configure only the values needed for the selected workflow:
 `NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. `PRIVATE_KEY`, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
 
 ```bash
+set -a
+source .env.local
+set +a
+
 test -n "${SEPOLIA_RPC_URL:-}" && echo "SEPOLIA_RPC_URL is configured"
 test -n "${PRIVATE_KEY:-}" && echo "PRIVATE_KEY is configured"
 ```
+
+`source` executes shell syntax, so only load the `.env.local` file you created and control. `set -a` exports its assignments to child processes such as Forge without printing their values. Run these commands in each new deployment shell; Next.js reads `.env.local` itself, but Forge does not.
 
 Restart the development server after changing a `NEXT_PUBLIC_` variable.
 
@@ -114,6 +120,10 @@ Open `http://localhost:3000`, connect a wallet, and switch it to Sepolia when pr
 The deployer must have Sepolia test ETH and both deployment-only environment variables must be present in the shell. Never place a real-asset private key in this environment.
 
 ```bash
+set -a
+source .env.local
+set +a
+
 npm run contracts:compile
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy \
   --rpc-url "$SEPOLIA_RPC_URL" \
