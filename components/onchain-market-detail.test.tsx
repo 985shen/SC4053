@@ -1,5 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OnchainMarketDetail } from "./onchain-market-detail";
 
@@ -79,7 +85,10 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.winningOutcome = 0n;
     writeContract.mockClear();
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it("disables purchases until the current quote succeeds", () => {
     mockState.quoteReady = false;
@@ -157,6 +166,21 @@ describe("OnchainMarketDetail settlement", () => {
     render(<OnchainMarketDetail address={market} />);
     expect(
       screen.getByRole("button", { name: "Cancel unresolved market" }),
+    ).toBeEnabled();
+  });
+
+  it("updates lifecycle actions when a time boundary passes", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-19T08:00:00Z"));
+    mockState.account = arbitrator;
+    mockState.status = 0;
+    mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) + 1);
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.queryByRole("button", { name: /Resolve/ })).toBeNull();
+    act(() => vi.advanceTimersByTime(1_100));
+    expect(
+      screen.getByRole("button", { name: "Resolve selected outcome" }),
     ).toBeEnabled();
   });
 });

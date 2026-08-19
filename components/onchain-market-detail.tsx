@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseEther, type Address } from "viem";
 import {
   useAccount,
@@ -91,15 +91,33 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const quotedShares = quote.data?.[0].result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
-  const tradingClosed = closeTime
-    ? Date.now() >= Number(closeTime) * 1000
-    : false;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const boundaries = [
+      closeTime,
+      resolutionTime,
+      resolutionTime && gracePeriod ? resolutionTime + gracePeriod : undefined,
+    ]
+      .filter((boundary): boundary is bigint => boundary !== undefined)
+      .map((boundary) => Number(boundary) * 1000)
+      .filter((boundary) => boundary > now);
+    if (!boundaries.length) return;
+
+    const nextBoundary = Math.min(...boundaries);
+    const maximumDelay = 2_147_483_647;
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(nextBoundary - now + 50, maximumDelay),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [closeTime, gracePeriod, now, resolutionTime]);
+  const tradingClosed = closeTime ? now >= Number(closeTime) * 1000 : false;
   const resolutionReady = resolutionTime
-    ? Date.now() >= Number(resolutionTime) * 1000
+    ? now >= Number(resolutionTime) * 1000
     : false;
   const cancellationReady =
     resolutionTime && gracePeriod
-      ? Date.now() >= Number(resolutionTime + gracePeriod) * 1000
+      ? now >= Number(resolutionTime + gracePeriod) * 1000
       : false;
   const winningShares =
     (positions.data?.[winningOutcome]?.result as bigint | undefined) ?? 0n;
