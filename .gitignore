@@ -1,6 +1,7 @@
 *.md
 !AGENTS.md
 !README.md
+!PREREQUISITES.md
 node_modules/
 .next/
 out/
