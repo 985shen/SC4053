@@ -68,4 +68,6 @@ No Sepolia factory address is committed to this repository. A deployment and com
 
 CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. It has no selling, transferable shares, ERC-20 collateral, fees, reputation system, or decentralized dispute process. The fixed-product arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
+The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
+
 Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. The MVP intentionally excludes selling shares, ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.

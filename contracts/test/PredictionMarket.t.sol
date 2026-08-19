@@ -11,6 +11,47 @@ interface Vm {
     function warp(uint256 timestamp) external;
 }
 
+contract ReentrantClaimant {
+    PredictionMarket private immutable market;
+    bool public reentrySucceeded;
+
+    constructor(PredictionMarket target) {
+        market = target;
+    }
+
+    function buy() external payable {
+        market.buy{value: msg.value}(0, 0);
+    }
+
+    function claim() external {
+        market.claim();
+    }
+
+    receive() external payable {
+        (reentrySucceeded,) = address(market).call(abi.encodeCall(PredictionMarket.claim, ()));
+    }
+}
+
+contract RejectingClaimant {
+    PredictionMarket private immutable market;
+
+    constructor(PredictionMarket target) {
+        market = target;
+    }
+
+    function buy() external payable {
+        market.buy{value: msg.value}(0, 0);
+    }
+
+    function claim() external {
+        market.claim();
+    }
+
+    receive() external payable {
+        revert("reject ETH");
+    }
+}
+
 contract PredictionMarketTest {
     Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     address private constant CREATOR = address(0xCAFE);
@@ -259,6 +300,56 @@ contract PredictionMarketTest {
         uint256 quoted = market.quote(0, investment);
         require(quoted >= investment, "quote below investment");
         require(quoted <= market.totalCollateral() + investment, "quote exceeds collateral");
+    }
+
+    function testLargeQuoteUsesFullPrecisionMath() public {
+        uint256 liquidity = uint256(1) << 192;
+        vm.deal(CREATOR, liquidity);
+        vm.prank(CREATOR);
+        PredictionMarket largeMarket = new PredictionMarket{value: liquidity}(
+            "Will large arithmetic work?",
+            "Resolves Yes when a full-precision quote succeeds.",
+            _outcomes(),
+            closeTime,
+            resolutionTime,
+            ARBITRATOR,
+            CREATOR
+        );
+
+        uint256 quoted = largeMarket.quote(0, liquidity);
+        require(quoted == liquidity + liquidity / 2, "large quote");
+        require(quoted <= largeMarket.totalCollateral() + liquidity, "large quote insolvent");
+    }
+
+    function testClaimRejectsReentrancyWithoutBlockingPayout() public {
+        ReentrantClaimant claimant = new ReentrantClaimant(market);
+        vm.deal(address(this), 1 ether);
+        claimant.buy{value: 1 ether}();
+        uint256 payout = market.shares(address(claimant), 0);
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+
+        claimant.claim();
+
+        require(!claimant.reentrySucceeded(), "reentry succeeded");
+        require(address(claimant).balance == payout, "payout blocked");
+        require(market.shares(address(claimant), 0) == 0, "shares not cleared");
+    }
+
+    function testRejectedTransferRestoresClaimState() public {
+        RejectingClaimant claimant = new RejectingClaimant(market);
+        vm.deal(address(this), 1 ether);
+        claimant.buy{value: 1 ether}();
+        uint256 payout = market.shares(address(claimant), 0);
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+
+        vm.expectRevert(PredictionMarket.TransferFailed.selector);
+        claimant.claim();
+
+        require(market.shares(address(claimant), 0) == payout, "claim state not restored");
     }
 
     function _outcomes() private pure returns (string[] memory result) {
