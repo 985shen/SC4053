@@ -87,6 +87,27 @@ export const marketAbi = [
   },
   {
     type: "function",
+    name: "winningOutcome",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "creatorClaimed",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "GRACE_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
     name: "totalCollateral",
     stateMutability: "view",
     inputs: [],
@@ -114,6 +135,13 @@ export const marketAbi = [
       { name: "account", type: "address" },
       { name: "outcome", type: "uint256" },
     ],
+    outputs: [{ name: "amount", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "contributions",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
     outputs: [{ name: "amount", type: "uint256" }],
   },
   {

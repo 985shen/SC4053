@@ -7,10 +7,19 @@ const creator = "0x000000000000000000000000000000000000cafe";
 const arbitrator = "0x000000000000000000000000000000000000a11c";
 const market = "0x0000000000000000000000000000000000000001";
 const writeContract = vi.fn();
-const mockState = vi.hoisted(() => ({ quoteReady: true, status: 1 }));
+const mockState = vi.hoisted(() => ({
+  account: "0x000000000000000000000000000000000000cafe",
+  contribution: 1n,
+  creatorClaimed: false,
+  quoteReady: true,
+  resolutionTime: BigInt(Math.floor(Date.now() / 1000) + 7_200),
+  shares: 15n * 10n ** 17n,
+  status: 1,
+  winningOutcome: 0n,
+}));
 
 vi.mock("wagmi", () => ({
-  useAccount: vi.fn(() => ({ address: creator })),
+  useAccount: vi.fn(() => ({ address: mockState.account })),
   useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
     contracts.length === 1
       ? {
@@ -19,9 +28,13 @@ vi.mock("wagmi", () => ({
           isSuccess: mockState.quoteReady,
           refetch: vi.fn(),
         }
-      : contracts.length === 2
+      : contracts.length === 3
         ? {
-            data: [{ result: 15n * 10n ** 17n }, { result: 0n }],
+            data: [
+              { result: mockState.shares },
+              { result: 0n },
+              { result: mockState.contribution },
+            ],
             refetch: vi.fn(),
           }
         : {
@@ -30,10 +43,13 @@ vi.mock("wagmi", () => ({
               { result: "Resolves Yes when the test passes." },
               { result: ["Yes", "No"] },
               { result: BigInt(Math.floor(Date.now() / 1000) + 3_600) },
-              { result: BigInt(Math.floor(Date.now() / 1000) + 7_200) },
+              { result: mockState.resolutionTime },
               { result: arbitrator },
               { result: creator },
               { result: mockState.status },
+              { result: mockState.winningOutcome },
+              { result: mockState.creatorClaimed },
+              { result: 7n * 24n * 60n * 60n },
               { result: 2n * 10n ** 18n },
               { result: 1n * 10n ** 18n },
               { result: 2n },
@@ -53,8 +69,14 @@ vi.mock("wagmi", () => ({
 
 describe("OnchainMarketDetail settlement", () => {
   beforeEach(() => {
+    mockState.account = creator;
+    mockState.contribution = 1n;
+    mockState.creatorClaimed = false;
     mockState.quoteReady = true;
+    mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) + 7_200);
+    mockState.shares = 15n * 10n ** 17n;
     mockState.status = 1;
+    mockState.winningOutcome = 0n;
     writeContract.mockClear();
   });
   afterEach(cleanup);
@@ -93,5 +115,48 @@ describe("OnchainMarketDetail settlement", () => {
     expect(screen.getByText("Total bets")).toBeInTheDocument();
     expect(screen.getByText("YOUR SHARES")).toBeInTheDocument();
     expect(screen.getByText("1.5")).toBeInTheDocument();
+  });
+
+  it("shows the winning outcome and only claimable settlement actions", () => {
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("Winning outcome:")).toHaveTextContent("Yes");
+    expect(
+      screen.getByRole("button", { name: "Claim winning payout" }),
+    ).toBeEnabled();
+
+    cleanup();
+    mockState.shares = 0n;
+    mockState.creatorClaimed = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(screen.queryByRole("button", { name: /Claim/ })).toBeNull();
+    expect(
+      screen.getByText("No settlement funds are available for this wallet."),
+    ).toBeInTheDocument();
+  });
+
+  it("gates resolution and cancellation by their timestamps", () => {
+    mockState.account = arbitrator;
+    mockState.status = 0;
+    render(<OnchainMarketDetail address={market} />);
+    expect(screen.queryByRole("button", { name: /Resolve/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
+
+    cleanup();
+    mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) - 1);
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.getByRole("button", { name: "Resolve selected outcome" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
+
+    cleanup();
+    mockState.resolutionTime = BigInt(
+      Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60 - 1,
+    );
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.getByRole("button", { name: "Cancel unresolved market" }),
+    ).toBeEnabled();
   });
 });
