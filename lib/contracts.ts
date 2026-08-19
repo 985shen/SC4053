@@ -94,6 +94,30 @@ export const marketAbi = [
   },
   {
     type: "function",
+    name: "totalVolume",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalBets",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "shares",
+    stateMutability: "view",
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "outcome", type: "uint256" },
+    ],
+    outputs: [{ name: "amount", type: "uint256" }],
+  },
+  {
+    type: "function",
     name: "quote",
     stateMutability: "view",
     inputs: [

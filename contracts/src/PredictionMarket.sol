@@ -33,6 +33,8 @@ contract PredictionMarket {
     Status public status;
     uint256 public winningOutcome;
     uint256 public totalCollateral;
+    uint256 public totalVolume;
+    uint256 public totalBets;
     bool public creatorClaimed;
 
     string[] private _outcomes;
@@ -162,6 +164,8 @@ contract PredictionMarket {
         issuedShares[outcome] += bought;
         contributions[msg.sender] += msg.value;
         totalCollateral += msg.value;
+        totalVolume += msg.value;
+        totalBets += 1;
 
         emit SharesBought(msg.sender, outcome, msg.value, bought);
     }
