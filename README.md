@@ -28,7 +28,11 @@ On narrow screens, the navigation condenses its brand and keeps both wallet choi
 
 Set `NEXT_PUBLIC_FACTORY_ADDRESS` after deploying `PredictionMarketFactory`. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it discovers markets from the factory and supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
 
+The configured factory address is validated before any RPC request. Contract-read failures show retryable error states instead of indefinite loading placeholders, and unknown demo-market IDs show a dedicated not-found page. All contract writes are pinned to Sepolia and remain disabled while the connected wallet is on another network.
+
 Live market details also display cumulative trading volume, bet count, and the connected wallet's non-transferable shares for every outcome.
+
+Market creation validates unique non-empty outcomes, future ordered timestamps, positive liquidity, and an arbitrator address independent from the creator before requesting a transaction. The contract independently enforces the creator/arbitrator separation. Multi-outcome probabilities are normalized to exactly 100% at contract precision and displayed with two decimal places.
 
 Lifecycle actions are shown only when their on-chain timing and wallet requirements are satisfied: arbitrator resolution after the resolution timestamp, public cancellation after the grace period, and settlement claims only for wallets with available funds.
 Open market pages automatically refresh their time-dependent controls as trading, resolution, and cancellation boundaries pass; a manual reload is not required.

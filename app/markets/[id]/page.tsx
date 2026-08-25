@@ -13,15 +13,14 @@ export default function Detail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const market = markets.find((item) => item.id === Number(id)) ?? markets[0];
+  const isOnchainMarket = isAddress(id);
+  const market = markets.find((item) => item.id === Number(id));
   const [choice, setChoice] = useState(0);
   const [amount, setAmount] = useState("0.1");
+  const selectedProbability = market?.outcomes[choice]?.probability;
   const estimate =
-    amount && Number(amount) > 0
-      ? (
-          (Number(amount) / (market.outcomes[choice].probability / 100)) *
-          0.97
-        ).toFixed(3)
+    amount && Number(amount) > 0 && selectedProbability
+      ? ((Number(amount) / (selectedProbability / 100)) * 0.97).toFixed(3)
       : "0";
 
   return (
@@ -37,9 +36,9 @@ export default function Detail({
         </span>
         <WalletButton />
       </nav>
-      {isAddress(id) ? (
+      {isOnchainMarket ? (
         <OnchainMarketDetail address={id} />
-      ) : (
+      ) : market ? (
         <div className="detail">
           <section>
             <span className="badge live">Demo · {market.status}</span>
@@ -130,6 +129,18 @@ export default function Detail({
             </p>
           </aside>
         </div>
+      ) : (
+        <section className="formPage" role="alert">
+          <p className="eyebrow">MARKET NOT FOUND</p>
+          <h1>No market matches this URL.</h1>
+          <p>
+            Check the market ID or contract address, then return to the market
+            list and choose an available market.
+          </p>
+          <Link className="primary" href="/">
+            Browse markets
+          </Link>
+        </section>
       )}
     </main>
   );

@@ -3,15 +3,21 @@
 import Link from "next/link";
 import { useReadContract, useReadContracts } from "wagmi";
 import { formatEther, type Address } from "viem";
-import { factoryAbi, factoryAddress, marketAbi } from "@/lib/contracts";
+import {
+  factoryAbi,
+  factoryAddress,
+  factoryConfigurationError,
+  marketAbi,
+} from "@/lib/contracts";
 
 export function OnchainMarkets() {
-  const { data: addresses, isLoading } = useReadContract({
+  const factory = useReadContract({
     address: factoryAddress,
     abi: factoryAbi,
     functionName: "allMarkets",
     query: { enabled: Boolean(factoryAddress) },
   });
+  const { data: addresses } = factory;
 
   const markets = useReadContracts({
     contracts: (addresses ?? []).flatMap((address) => [
@@ -23,6 +29,13 @@ export function OnchainMarkets() {
     query: { enabled: Boolean(addresses?.length) },
   });
 
+  if (factoryConfigurationError) {
+    return (
+      <p className="chainNotice error" role="alert">
+        NEXT_PUBLIC_FACTORY_ADDRESS is not a valid Ethereum address.
+      </p>
+    );
+  }
   if (!factoryAddress) {
     return (
       <p className="chainNotice">
@@ -30,12 +43,35 @@ export function OnchainMarkets() {
       </p>
     );
   }
-  if (isLoading) return <p className="chainNotice">Loading Sepolia markets…</p>;
+  if (factory.isError)
+    return (
+      <div className="chainNotice" role="alert">
+        <p>Unable to load the configured factory from Sepolia.</p>
+        <button className="add" onClick={() => factory.refetch()}>
+          Retry
+        </button>
+      </div>
+    );
+  if (factory.isLoading)
+    return <p className="chainNotice">Loading Sepolia markets…</p>;
   if (!addresses?.length)
     return (
       <p className="chainNotice">
         No on-chain markets yet. Create the first one.
       </p>
+    );
+
+  const marketReadFailed =
+    markets.isError ||
+    markets.data?.some((result) => result.status === "failure");
+  if (marketReadFailed)
+    return (
+      <div className="chainNotice" role="alert">
+        <p>Some market details could not be loaded from Sepolia.</p>
+        <button className="add" onClick={() => markets.refetch()}>
+          Retry
+        </button>
+      </div>
     );
 
   return (

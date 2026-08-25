@@ -1,8 +1,22 @@
-import type { Address } from "viem";
+import { isAddress, type Address } from "viem";
 
-export const factoryAddress = process.env.NEXT_PUBLIC_FACTORY_ADDRESS as
-  | Address
-  | undefined;
+export function parseFactoryAddress(value: string | undefined) {
+  const configuredAddress = value?.trim();
+  return configuredAddress && isAddress(configuredAddress)
+    ? configuredAddress
+    : undefined;
+}
+
+const configuredFactoryAddress =
+  process.env.NEXT_PUBLIC_FACTORY_ADDRESS?.trim();
+
+export const factoryAddress: Address | undefined = parseFactoryAddress(
+  configuredFactoryAddress,
+);
+
+export const factoryConfigurationError = Boolean(
+  configuredFactoryAddress && !factoryAddress,
+);
 
 export const factoryAbi = [
   {
