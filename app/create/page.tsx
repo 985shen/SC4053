@@ -8,21 +8,76 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
+import { sepolia } from "wagmi/chains";
 import { WalletButton } from "@/components/wallet-button";
-import { factoryAbi, factoryAddress } from "@/lib/contracts";
+import {
+  factoryAbi,
+  factoryAddress,
+  factoryConfigurationError,
+} from "@/lib/contracts";
 
 export default function Create() {
-  const { isConnected } = useAccount();
+  const { address: account, chainId, isConnected } = useAccount();
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
   const [outcomes, setOutcomes] = useState(["Yes", "No"]);
+  const [validationError, setValidationError] = useState<string>();
+  const isSepolia = chainId === sepolia.id;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!factoryAddress) return;
+    setValidationError(undefined);
+    if (!factoryAddress || !account || !isSepolia) return;
     const data = new FormData(event.currentTarget);
     const arbitrator = String(data.get("arbitrator"));
-    if (!isAddress(arbitrator)) return;
+    const normalizedOutcomes = outcomes.map((outcome) => outcome.trim());
+    const closeTime = Math.floor(
+      new Date(String(data.get("closeTime"))).getTime() / 1000,
+    );
+    const resolutionTime = Math.floor(
+      new Date(String(data.get("resolutionTime"))).getTime() / 1000,
+    );
+
+    if (!isAddress(arbitrator)) {
+      setValidationError("Enter a valid arbitrator wallet address.");
+      return;
+    }
+    if (arbitrator.toLowerCase() === account.toLowerCase()) {
+      setValidationError(
+        "The arbitrator must be independent from the creator.",
+      );
+      return;
+    }
+    if (
+      normalizedOutcomes.some((outcome) => !outcome) ||
+      new Set(normalizedOutcomes).size !== normalizedOutcomes.length
+    ) {
+      setValidationError("Every outcome must be non-empty and unique.");
+      return;
+    }
+    if (
+      !Number.isSafeInteger(closeTime) ||
+      !Number.isSafeInteger(resolutionTime) ||
+      closeTime <= Math.floor(Date.now() / 1000) ||
+      resolutionTime <= closeTime
+    ) {
+      setValidationError(
+        "Choose a future trading deadline and a later resolution date.",
+      );
+      return;
+    }
+
+    let liquidity: bigint;
+    try {
+      liquidity = parseEther(String(data.get("liquidity")));
+    } catch {
+      setValidationError("Enter a valid initial liquidity amount.");
+      return;
+    }
+    if (liquidity <= 0n) {
+      setValidationError("Initial liquidity must be greater than zero.");
+      return;
+    }
 
     writeContract({
       address: factoryAddress,
@@ -31,18 +86,13 @@ export default function Create() {
       args: [
         String(data.get("question")),
         String(data.get("description")),
-        outcomes.map((outcome) => outcome.trim()),
-        BigInt(
-          Math.floor(new Date(String(data.get("closeTime"))).getTime() / 1000),
-        ),
-        BigInt(
-          Math.floor(
-            new Date(String(data.get("resolutionTime"))).getTime() / 1000,
-          ),
-        ),
+        normalizedOutcomes,
+        BigInt(closeTime),
+        BigInt(resolutionTime),
         arbitrator,
       ],
-      value: parseEther(String(data.get("liquidity"))),
+      value: liquidity,
+      chainId: sepolia.id,
     });
   }
 
@@ -66,11 +116,15 @@ export default function Create() {
           Define a clear question, seed its liquidity, and choose an independent
           arbitrator.
         </p>
-        {!factoryAddress && (
+        {factoryConfigurationError ? (
+          <p className="formMessage error">
+            NEXT_PUBLIC_FACTORY_ADDRESS is not a valid Ethereum address.
+          </p>
+        ) : !factoryAddress ? (
           <p className="formMessage error">
             Set NEXT_PUBLIC_FACTORY_ADDRESS before creating an on-chain market.
           </p>
-        )}
+        ) : null}
         <form onSubmit={submit}>
           <label>
             Market question
@@ -151,31 +205,39 @@ export default function Create() {
               placeholder="0x…"
             />
           </label>
-          <label>
-            Initial liquidity
-            <div className="amount">
-              <input
-                name="liquidity"
-                required
-                type="number"
-                min="0.001"
-                step="0.001"
-                placeholder="0.10"
-              />
-              <b>ETH</b>
-            </div>
-            <small>More liquidity means more stable prices.</small>
-          </label>
+          <label htmlFor="liquidity">Initial liquidity</label>
+          <div className="amount">
+            <input
+              id="liquidity"
+              name="liquidity"
+              required
+              type="number"
+              min="0.001"
+              step="0.001"
+              placeholder="0.10"
+            />
+            <b>ETH</b>
+          </div>
+          <small>More liquidity means more stable prices.</small>
           <button
             className="primary wide"
-            disabled={!factoryAddress || !isConnected || isPending}
+            disabled={
+              !factoryAddress || !isConnected || !isSepolia || isPending
+            }
           >
             {!isConnected
               ? "Connect wallet to create"
-              : isPending
-                ? "Confirm in wallet…"
-                : "Create market"}
+              : !isSepolia
+                ? "Switch wallet to Sepolia"
+                : isPending
+                  ? "Confirm in wallet…"
+                  : "Create market"}
           </button>
+          {validationError && (
+            <p className="formMessage error" role="alert">
+              {validationError}
+            </p>
+          )}
           {hash && (
             <p className="formMessage">
               Transaction submitted:{" "}

@@ -293,6 +293,37 @@ contract PredictionMarketTest {
             closeTime, resolutionTime, ARBITRATOR, CREATOR
         );
         require(eightOutcomeMarket.outcomeCount() == 8, "maximum outcomes");
+        uint256[] memory probabilities = eightOutcomeMarket.probabilities();
+        uint256 total;
+        for (uint256 i; i < probabilities.length; ++i) total += probabilities[i];
+        require(total == 1e18, "eight-outcome probability total");
+    }
+
+    function testThreeOutcomeProbabilitiesNormaliseExactly() public {
+        string[] memory outcomes = new string[](3);
+        outcomes[0] = "One";
+        outcomes[1] = "Two";
+        outcomes[2] = "Three";
+        vm.prank(CREATOR);
+        PredictionMarket threeOutcomeMarket = new PredictionMarket{value: 1 ether}(
+            "Which outcome?", "Resolves to exactly one named outcome.", outcomes,
+            closeTime, resolutionTime, ARBITRATOR, CREATOR
+        );
+
+        uint256[] memory probabilities = threeOutcomeMarket.probabilities();
+        require(
+            probabilities[0] + probabilities[1] + probabilities[2] == 1e18,
+            "three-outcome probability total"
+        );
+    }
+
+    function testRejectsCreatorAsArbitrator() public {
+        vm.prank(CREATOR);
+        vm.expectRevert(PredictionMarket.InvalidMarket.selector);
+        new PredictionMarket{value: 1 ether}(
+            "Question?", "Resolution criteria", _outcomes(),
+            closeTime, resolutionTime, CREATOR, CREATOR
+        );
     }
 
     function testFuzzQuoteIsCollateralised(uint96 rawInvestment) public view {
@@ -371,7 +402,7 @@ contract PredictionMarketFactoryTest {
             outcomes,
             uint64(block.timestamp + 1 days),
             uint64(block.timestamp + 2 days),
-            address(this)
+            address(0xA11CE)
         );
 
         require(factory.marketCount() == 1, "factory count");

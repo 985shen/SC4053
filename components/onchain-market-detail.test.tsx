@@ -15,8 +15,10 @@ const market = "0x0000000000000000000000000000000000000001";
 const writeContract = vi.fn();
 const mockState = vi.hoisted(() => ({
   account: "0x000000000000000000000000000000000000cafe",
+  chainId: 11155111,
   contribution: 1n,
   creatorClaimed: false,
+  marketReadError: false,
   quoteReady: true,
   resolutionTime: BigInt(Math.floor(Date.now() / 1000) + 7_200),
   shares: 15n * 10n ** 17n,
@@ -25,7 +27,10 @@ const mockState = vi.hoisted(() => ({
 }));
 
 vi.mock("wagmi", () => ({
-  useAccount: vi.fn(() => ({ address: mockState.account })),
+  useAccount: vi.fn(() => ({
+    address: mockState.account,
+    chainId: mockState.chainId,
+  })),
   useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
     contracts.length === 1
       ? {
@@ -44,23 +49,9 @@ vi.mock("wagmi", () => ({
             refetch: vi.fn(),
           }
         : {
-            data: [
-              { result: "Will this test pass?" },
-              { result: "Resolves Yes when the test passes." },
-              { result: ["Yes", "No"] },
-              { result: BigInt(Math.floor(Date.now() / 1000) + 3_600) },
-              { result: mockState.resolutionTime },
-              { result: arbitrator },
-              { result: creator },
-              { result: mockState.status },
-              { result: mockState.winningOutcome },
-              { result: mockState.creatorClaimed },
-              { result: 7n * 24n * 60n * 60n },
-              { result: 2n * 10n ** 18n },
-              { result: 1n * 10n ** 18n },
-              { result: 2n },
-              { result: [60n * 10n ** 16n, 40n * 10n ** 16n] },
-            ],
+            data: stateData(),
+            isError: mockState.marketReadError,
+            isLoading: false,
             refetch: vi.fn(),
           },
   ),
@@ -73,11 +64,36 @@ vi.mock("wagmi", () => ({
   })),
 }));
 
+function stateData() {
+  if (mockState.marketReadError) {
+    return [{ status: "failure", error: new Error("RPC failed") }];
+  }
+  return [
+    { result: "Will this test pass?" },
+    { result: "Resolves Yes when the test passes." },
+    { result: ["Yes", "No"] },
+    { result: BigInt(Math.floor(Date.now() / 1000) + 3_600) },
+    { result: mockState.resolutionTime },
+    { result: arbitrator },
+    { result: creator },
+    { result: mockState.status },
+    { result: mockState.winningOutcome },
+    { result: mockState.creatorClaimed },
+    { result: 7n * 24n * 60n * 60n },
+    { result: 2n * 10n ** 18n },
+    { result: 1n * 10n ** 18n },
+    { result: 2n },
+    { result: [60n * 10n ** 16n, 40n * 10n ** 16n] },
+  ];
+}
+
 describe("OnchainMarketDetail settlement", () => {
   beforeEach(() => {
     mockState.account = creator;
+    mockState.chainId = 11155111;
     mockState.contribution = 1n;
     mockState.creatorClaimed = false;
+    mockState.marketReadError = false;
     mockState.quoteReady = true;
     mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) + 7_200);
     mockState.shares = 15n * 10n ** 17n;
@@ -100,6 +116,16 @@ describe("OnchainMarketDetail settlement", () => {
     ).toBeDisabled();
   });
 
+  it("shows a retryable error instead of loading forever", () => {
+    mockState.marketReadError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByText("Unable to load this market from Sepolia."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+  });
+
   it("shows creator identity and exposes the creator remainder claim", () => {
     render(<OnchainMarketDetail address={market} />);
 
@@ -114,6 +140,7 @@ describe("OnchainMarketDetail settlement", () => {
       address: market,
       abi: expect.any(Array),
       functionName: "claimCreatorRemainder",
+      chainId: 11155111,
     });
   });
 
@@ -124,6 +151,21 @@ describe("OnchainMarketDetail settlement", () => {
     expect(screen.getByText("Total bets")).toBeInTheDocument();
     expect(screen.getByText("YOUR SHARES")).toBeInTheDocument();
     expect(screen.getByText("1.5")).toBeInTheDocument();
+  });
+
+  it("blocks writes while the connected wallet is outside Sepolia", () => {
+    mockState.chainId = 1;
+    mockState.status = 0;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByText(
+        "Switch your wallet to Sepolia before submitting a transaction.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buy shares" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Buy shares" }));
+    expect(writeContract).not.toHaveBeenCalled();
   });
 
   it("shows the winning outcome and only claimable settlement actions", () => {

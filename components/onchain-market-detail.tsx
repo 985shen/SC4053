@@ -8,13 +8,14 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
+import { sepolia } from "wagmi/chains";
 import { marketAbi } from "@/lib/contracts";
 
 export function OnchainMarketDetail({ address }: { address: Address }) {
-  const { address: account } = useAccount();
+  const { address: account, chainId } = useAccount();
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
-  const { data, refetch } = useReadContracts({
+  const market = useReadContracts({
     contracts: [
       { address, abi: marketAbi, functionName: "question" },
       { address, abi: marketAbi, functionName: "description" },
@@ -33,7 +34,8 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       { address, abi: marketAbi, functionName: "probabilities" },
     ],
   });
-  const outcomes = (data?.[2].result as string[] | undefined) ?? [];
+  const { data, refetch } = market;
+  const outcomes = (data?.[2]?.result as string[] | undefined) ?? [];
   const positions = useReadContracts({
     contracts: account
       ? [
@@ -74,23 +76,24 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
 
-  const question = data?.[0].result as string | undefined;
-  const description = data?.[1].result as string | undefined;
-  const closeTime = data?.[3].result as bigint | undefined;
-  const resolutionTime = data?.[4].result as bigint | undefined;
-  const arbitrator = data?.[5].result as Address | undefined;
-  const creator = data?.[6].result as Address | undefined;
-  const status = Number(data?.[7].result ?? 0);
-  const winningOutcome = Number(data?.[8].result ?? 0);
-  const creatorClaimed = Boolean(data?.[9].result);
-  const gracePeriod = data?.[10].result as bigint | undefined;
-  const collateral = data?.[11].result as bigint | undefined;
-  const volume = data?.[12].result as bigint | undefined;
-  const totalBets = data?.[13].result as bigint | undefined;
-  const probabilities = data?.[14].result as bigint[] | undefined;
-  const quotedShares = quote.data?.[0].result as bigint | undefined;
+  const question = data?.[0]?.result as string | undefined;
+  const description = data?.[1]?.result as string | undefined;
+  const closeTime = data?.[3]?.result as bigint | undefined;
+  const resolutionTime = data?.[4]?.result as bigint | undefined;
+  const arbitrator = data?.[5]?.result as Address | undefined;
+  const creator = data?.[6]?.result as Address | undefined;
+  const status = Number(data?.[7]?.result ?? 0);
+  const winningOutcome = Number(data?.[8]?.result ?? 0);
+  const creatorClaimed = Boolean(data?.[9]?.result);
+  const gracePeriod = data?.[10]?.result as bigint | undefined;
+  const collateral = data?.[11]?.result as bigint | undefined;
+  const volume = data?.[12]?.result as bigint | undefined;
+  const totalBets = data?.[13]?.result as bigint | undefined;
+  const probabilities = data?.[14]?.result as bigint[] | undefined;
+  const quotedShares = quote.data?.[0]?.result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
+  const isSepolia = chainId === sepolia.id;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const boundaries = [
@@ -145,6 +148,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       | "claim"
       | "claimCreatorRemainder",
   ) {
+    if (!account || !isSepolia) return;
     if (functionName === "buy") {
       if (!quote.isSuccess || !quotedShares) return;
       const minShares = (quotedShares * 97n) / 100n;
@@ -154,6 +158,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         functionName,
         args: [BigInt(outcome), minShares],
         value: investment,
+        chainId: sepolia.id,
       });
     } else if (functionName === "resolve") {
       writeContract({
@@ -161,13 +166,30 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         abi: marketAbi,
         functionName,
         args: [BigInt(outcome)],
+        chainId: sepolia.id,
       });
     } else {
-      writeContract({ address, abi: marketAbi, functionName });
+      writeContract({
+        address,
+        abi: marketAbi,
+        functionName,
+        chainId: sepolia.id,
+      });
     }
   }
 
-  if (!question)
+  const marketReadFailed =
+    market.isError || data?.some((result) => result.status === "failure");
+  if (marketReadFailed)
+    return (
+      <div className="chainNotice" role="alert">
+        <p>Unable to load this market from Sepolia.</p>
+        <button className="add" onClick={() => refetch()}>
+          Retry
+        </button>
+      </div>
+    );
+  if (market.isLoading || !question)
     return <p className="chainNotice">Loading market from Sepolia…</p>;
   return (
     <div className="detail">
@@ -185,9 +207,8 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         <div className="chart">
           <p>OUTCOMES</p>
           {outcomes.map((name, index) => {
-            const probability = Number(
-              (probabilities?.[index] ?? 0n) / 10n ** 16n,
-            );
+            const probability =
+              Number((probabilities?.[index] ?? 0n) / 10n ** 14n) / 100;
             return (
               <div className="chartRow" key={name}>
                 <span className={`dot d${index}`} />
@@ -258,6 +279,11 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       </section>
       <aside className="trade">
         <h2>{status === 0 ? "Buy outcome shares" : "Market settlement"}</h2>
+        {account && !isSepolia && (
+          <p className="formMessage error" role="alert">
+            Switch your wallet to Sepolia before submitting a transaction.
+          </p>
+        )}
         <label>Choose an outcome</label>
         <div className="choice">
           {outcomes.map((name, index) => (
@@ -295,6 +321,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
               className="primary wide"
               disabled={
                 !account ||
+                !isSepolia ||
                 isPending ||
                 investment === 0n ||
                 !quote.isSuccess ||
@@ -309,7 +336,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         {status === 0 && isArbitrator && resolutionReady && (
           <button
             className="secondary wide"
-            disabled={isPending}
+            disabled={!isSepolia || isPending}
             onClick={() => transact("resolve")}
           >
             Resolve selected outcome
@@ -318,7 +345,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         {status === 0 && cancellationReady && (
           <button
             className="secondary wide"
-            disabled={!account || isPending}
+            disabled={!account || !isSepolia || isPending}
             onClick={() => transact("cancel")}
           >
             Cancel unresolved market
@@ -335,7 +362,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             {participantClaimable && (
               <button
                 className="primary wide"
-                disabled={isPending}
+                disabled={!isSepolia || isPending}
                 onClick={() => transact("claim")}
               >
                 {status === 1 ? "Claim winning payout" : "Claim refund"}
@@ -344,7 +371,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             {creatorClaimable && (
               <button
                 className="secondary wide"
-                disabled={isPending}
+                disabled={!isSepolia || isPending}
                 onClick={() => transact("claimCreatorRemainder")}
               >
                 Claim creator liquidity remainder

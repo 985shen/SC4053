@@ -80,6 +80,7 @@ contract PredictionMarket {
             msg.value == 0 ||
             judge == address(0) ||
             owner == address(0) ||
+            judge == owner ||
             tradingCloseTime <= block.timestamp ||
             marketResolutionTime <= tradingCloseTime
         ) revert InvalidMarket();
@@ -127,9 +128,12 @@ contract PredictionMarket {
             values[i] = minimum * 1e18 / poolBalances[i];
             totalWeight += values[i];
         }
-        for (uint256 i; i < values.length; ++i) {
+        uint256 normalizedTotal;
+        for (uint256 i; i + 1 < values.length; ++i) {
             values[i] = values[i] * 1e18 / totalWeight;
+            normalizedTotal += values[i];
         }
+        values[values.length - 1] = 1e18 - normalizedTotal;
     }
 
     /// @notice Returns shares received for `investment`, rounding against the buyer.
