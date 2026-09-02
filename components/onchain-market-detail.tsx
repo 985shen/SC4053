@@ -7,11 +7,13 @@ import {
   usePublicClient,
   useReadContracts,
   useWaitForTransactionReceipt,
+  useWatchContractEvent,
   useWriteContract,
 } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { sepolia } from "wagmi/chains";
 import { marketAbi } from "@/lib/contracts";
+import { scanEventLogsInChunks } from "@/lib/event-logs";
 
 export function OnchainMarketDetail({ address }: { address: Address }) {
   const { address: account, chainId } = useAccount();
@@ -78,18 +80,34 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   });
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
+  const totalBets = data?.[13]?.result as bigint | undefined;
   const betHistory = useQuery({
-    queryKey: ["market-bets", address],
-    queryFn: () =>
-      publicClient!.getContractEvents({
-        address,
-        abi: marketAbi,
-        eventName: "SharesBought",
-        fromBlock: 0n,
-        toBlock: "latest",
-      }),
-    enabled: Boolean(publicClient),
-    refetchInterval: 30_000,
+    queryKey: ["market-bets", address, totalBets],
+    queryFn: async () => {
+      if (totalBets === 0n) return [];
+      const latestBlock = await publicClient!.getBlockNumber();
+      return scanEventLogsInChunks({
+        latestBlock,
+        totalEvents: totalBets!,
+        getLogs: ({ fromBlock, toBlock }) =>
+          publicClient!.getContractEvents({
+            address,
+            abi: marketAbi,
+            eventName: "SharesBought",
+            fromBlock,
+            toBlock,
+          }),
+      });
+    },
+    enabled: Boolean(publicClient && totalBets !== undefined),
+  });
+  useWatchContractEvent({
+    address,
+    abi: marketAbi,
+    eventName: "SharesBought",
+    onLogs: () => {
+      void refetch();
+    },
   });
 
   const question = data?.[0]?.result as string | undefined;
@@ -104,7 +122,6 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
-  const totalBets = data?.[13]?.result as bigint | undefined;
   const probabilities = data?.[14]?.result as bigint[] | undefined;
   const quotedShares = quote.data?.[0]?.result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();

@@ -1,5 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OnchainMarkets } from "./onchain-markets";
 
@@ -8,6 +14,7 @@ const state = vi.hoisted(() => ({
   factoryError: false,
   marketsRefetch: vi.fn(),
   marketError: false,
+  closeTime: 2_000_000_000n,
 }));
 
 vi.mock("@/lib/contracts", () => ({
@@ -33,7 +40,7 @@ vi.mock("wagmi", () => ({
           { status: "success", result: "Will this load?" },
           { status: "success", result: ["Yes", "No"] },
           { status: "success", result: 1n * 10n ** 18n },
-          { status: "success", result: 2_000_000_000n },
+          { status: "success", result: state.closeTime },
           { status: "success", result: 2_100_000_000n },
           { status: "success", result: 0 },
           {
@@ -51,11 +58,15 @@ describe("OnchainMarkets read states", () => {
   beforeEach(() => {
     state.factoryError = false;
     state.marketError = false;
+    state.closeTime = 2_000_000_000n;
     state.factoryRefetch.mockClear();
     state.marketsRefetch.mockClear();
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it("shows a recoverable factory read error", () => {
     state.factoryError = true;
@@ -95,5 +106,17 @@ describe("OnchainMarkets read states", () => {
 
     expect(screen.queryByText("Will this load?")).not.toBeInTheDocument();
     expect(screen.getByText("No closed live markets.")).toBeInTheDocument();
+  });
+
+  it("moves a market to Closed as soon as its close-time boundary passes", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-02T08:00:00Z"));
+    state.closeTime = BigInt(Math.floor(Date.now() / 1000) + 1);
+    render(<OnchainMarkets filter="Open" />);
+
+    expect(screen.getByText("Will this load?")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1_100));
+    expect(screen.queryByText("Will this load?")).not.toBeInTheDocument();
+    expect(screen.getByText("No open live markets.")).toBeInTheDocument();
   });
 });

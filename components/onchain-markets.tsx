@@ -38,9 +38,21 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   });
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+    const boundaries = (addresses ?? [])
+      .map((_, index) => markets.data?.[index * 8 + 3]?.result)
+      .filter((closeTime): closeTime is bigint => typeof closeTime === "bigint")
+      .map((closeTime) => Number(closeTime) * 1000)
+      .filter((boundary) => boundary > now);
+    if (!boundaries.length) return;
+
+    const nextBoundary = Math.min(...boundaries);
+    const maximumDelay = 2_147_483_647;
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(nextBoundary - now + 50, maximumDelay),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [addresses, markets.data, now]);
 
   if (factoryConfigurationError) {
     return (

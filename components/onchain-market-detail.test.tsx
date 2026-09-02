@@ -57,6 +57,7 @@ vi.mock("wagmi", () => ({
   ),
   useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
   usePublicClient: vi.fn(() => ({ getContractEvents: vi.fn() })),
+  useWatchContractEvent: vi.fn(),
   useWriteContract: vi.fn(() => ({
     data: undefined,
     error: undefined,
