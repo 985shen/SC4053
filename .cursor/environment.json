@@ -1,0 +1,17 @@
+{
+  "name": "CrowdCast",
+  "install": "npm ci && npm run contracts:compile",
+  "terminals": [
+    {
+      "name": "dev",
+      "command": "npm run dev",
+      "description": "Next.js dev server on http://localhost:3000 (demo catalog until NEXT_PUBLIC_FACTORY_ADDRESS is set)"
+    }
+  ],
+  "ports": [
+    {
+      "name": "web",
+      "port": 3000
+    }
+  ]
+}
