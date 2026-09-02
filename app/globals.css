@@ -360,6 +360,31 @@ footer {
 .chartRow strong {
   text-align: right;
 }
+.betRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  font-size: 13px;
+}
+.betRow div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.betRow span {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.betRow a {
+  color: var(--green);
+  font-weight: 600;
+}
 .info {
   display: grid;
   grid-template-columns: 1fr 1fr;

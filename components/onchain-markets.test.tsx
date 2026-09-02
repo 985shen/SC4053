@@ -34,6 +34,13 @@ vi.mock("wagmi", () => ({
           { status: "success", result: ["Yes", "No"] },
           { status: "success", result: 1n * 10n ** 18n },
           { status: "success", result: 2_000_000_000n },
+          { status: "success", result: 2_100_000_000n },
+          { status: "success", result: 0 },
+          {
+            status: "success",
+            result: [60n * 10n ** 16n, 40n * 10n ** 16n],
+          },
+          { status: "success", result: 3n },
         ],
     isError: false,
     refetch: state.marketsRefetch,
@@ -70,5 +77,23 @@ describe("OnchainMarkets read states", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(state.marketsRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("shows status, probabilities, resolution date, and bet count", () => {
+    render(<OnchainMarkets filter="Open" />);
+
+    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(screen.getByText("60.00%")).toBeInTheDocument();
+    expect(screen.getByText("40.00%")).toBeInTheDocument();
+    expect(screen.getByText("Resolves")).toBeInTheDocument();
+    expect(screen.getByText("Bets")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+  });
+
+  it("applies the closed filter to Sepolia markets", () => {
+    render(<OnchainMarkets filter="Closed" />);
+
+    expect(screen.queryByText("Will this load?")).not.toBeInTheDocument();
+    expect(screen.getByText("No closed live markets.")).toBeInTheDocument();
   });
 });
