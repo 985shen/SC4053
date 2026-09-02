@@ -4,15 +4,20 @@ import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseEther, type Address } from "viem";
 import {
   useAccount,
+  usePublicClient,
   useReadContracts,
   useWaitForTransactionReceipt,
+  useWatchContractEvent,
   useWriteContract,
 } from "wagmi";
+import { useQuery } from "@tanstack/react-query";
 import { sepolia } from "wagmi/chains";
 import { marketAbi } from "@/lib/contracts";
+import { scanEventLogsInChunks } from "@/lib/event-logs";
 
 export function OnchainMarketDetail({ address }: { address: Address }) {
   const { address: account, chainId } = useAccount();
+  const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
   const market = useReadContracts({
@@ -75,6 +80,35 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   });
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
+  const totalBets = data?.[13]?.result as bigint | undefined;
+  const betHistory = useQuery({
+    queryKey: ["market-bets", address, totalBets],
+    queryFn: async () => {
+      if (totalBets === 0n) return [];
+      const latestBlock = await publicClient!.getBlockNumber();
+      return scanEventLogsInChunks({
+        latestBlock,
+        totalEvents: totalBets!,
+        getLogs: ({ fromBlock, toBlock }) =>
+          publicClient!.getContractEvents({
+            address,
+            abi: marketAbi,
+            eventName: "SharesBought",
+            fromBlock,
+            toBlock,
+          }),
+      });
+    },
+    enabled: Boolean(publicClient && totalBets !== undefined),
+  });
+  useWatchContractEvent({
+    address,
+    abi: marketAbi,
+    eventName: "SharesBought",
+    onLogs: () => {
+      void refetch();
+    },
+  });
 
   const question = data?.[0]?.result as string | undefined;
   const description = data?.[1]?.result as string | undefined;
@@ -88,7 +122,6 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
-  const totalBets = data?.[13]?.result as bigint | undefined;
   const probabilities = data?.[14]?.result as bigint[] | undefined;
   const quotedShares = quote.data?.[0]?.result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
@@ -276,6 +309,54 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
             ))}
           </div>
         )}
+        <div className="chart betHistory">
+          <p>MARKET BET HISTORY</p>
+          {betHistory.isLoading && (
+            <p className="fine">Loading on-chain bets…</p>
+          )}
+          {betHistory.isError && (
+            <div className="formMessage error" role="alert">
+              <p>Unable to load the market&apos;s bet events from Sepolia.</p>
+              <button className="add" onClick={() => betHistory.refetch()}>
+                Retry bet history
+              </button>
+            </div>
+          )}
+          {betHistory.isSuccess && !betHistory.data.length && (
+            <p className="fine">No bets have been placed yet.</p>
+          )}
+          {betHistory.data
+            ?.slice()
+            .reverse()
+            .map((bet) => {
+              const args = bet.args;
+              return (
+                <article
+                  className="betRow"
+                  key={`${bet.transactionHash}-${bet.logIndex}`}
+                >
+                  <div>
+                    <b>
+                      {outcomes[Number(args.outcome)] ??
+                        `Outcome ${args.outcome}`}
+                    </b>
+                    <span title={args.buyer}>{args.buyer}</span>
+                  </div>
+                  <div>
+                    <b>{formatEther(args.collateral ?? 0n)} ETH</b>
+                    <span>{formatEther(args.shares ?? 0n)} shares</span>
+                  </div>
+                  <a
+                    href={`https://sepolia.etherscan.io/tx/${bet.transactionHash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View transaction
+                  </a>
+                </article>
+              );
+            })}
+        </div>
       </section>
       <aside className="trade">
         <h2>{status === 0 ? "Buy outcome shares" : "Market settlement"}</h2>
@@ -402,6 +483,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
               refetch();
               quote.refetch();
               positions.refetch();
+              betHistory.refetch();
             }}
           >
             Transaction confirmed · refresh data

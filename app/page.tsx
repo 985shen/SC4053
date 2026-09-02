@@ -80,7 +80,7 @@ export default function Home() {
             ))}
           </div>
         </header>
-        <OnchainMarkets />
+        <OnchainMarkets filter={filter} />
         <p className="eyebrow demoLabel">DEMO MARKETS</p>
         <div className="grid">
           {shown.map((m) => (

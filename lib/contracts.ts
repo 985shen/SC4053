@@ -44,6 +44,16 @@ export const factoryAbi = [
 
 export const marketAbi = [
   {
+    type: "event",
+    name: "SharesBought",
+    inputs: [
+      { name: "buyer", type: "address", indexed: true },
+      { name: "outcome", type: "uint256", indexed: true },
+      { name: "collateral", type: "uint256", indexed: false },
+      { name: "shares", type: "uint256", indexed: false },
+    ],
+  },
+  {
     type: "function",
     name: "question",
     stateMutability: "view",

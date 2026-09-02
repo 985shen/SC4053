@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useReadContract, useReadContracts } from "wagmi";
+import { useEffect, useState } from "react";
 import { formatEther, type Address } from "viem";
 import {
   factoryAbi,
@@ -10,7 +11,10 @@ import {
   marketAbi,
 } from "@/lib/contracts";
 
-export function OnchainMarkets() {
+type MarketFilter = "All" | "Open" | "Closed";
+
+export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
+  const [now, setNow] = useState(() => Date.now());
   const factory = useReadContract({
     address: factoryAddress,
     abi: factoryAbi,
@@ -25,9 +29,30 @@ export function OnchainMarkets() {
       { address, abi: marketAbi, functionName: "outcomes" as const },
       { address, abi: marketAbi, functionName: "totalCollateral" as const },
       { address, abi: marketAbi, functionName: "closeTime" as const },
+      { address, abi: marketAbi, functionName: "resolutionTime" as const },
+      { address, abi: marketAbi, functionName: "status" as const },
+      { address, abi: marketAbi, functionName: "probabilities" as const },
+      { address, abi: marketAbi, functionName: "totalBets" as const },
     ]),
     query: { enabled: Boolean(addresses?.length) },
   });
+
+  useEffect(() => {
+    const boundaries = (addresses ?? [])
+      .map((_, index) => markets.data?.[index * 8 + 3]?.result)
+      .filter((closeTime): closeTime is bigint => typeof closeTime === "bigint")
+      .map((closeTime) => Number(closeTime) * 1000)
+      .filter((boundary) => boundary > now);
+    if (!boundaries.length) return;
+
+    const nextBoundary = Math.min(...boundaries);
+    const maximumDelay = 2_147_483_647;
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(nextBoundary - now + 50, maximumDelay),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [addresses, markets.data, now]);
 
   if (factoryConfigurationError) {
     return (
@@ -74,12 +99,24 @@ export function OnchainMarkets() {
       </div>
     );
 
+  const normalizedFilter: MarketFilter =
+    filter === "Open" || filter === "Closed" ? filter : "All";
+  const visibleAddresses = addresses.filter((_, index) => {
+    if (normalizedFilter === "All") return true;
+    const offset = index * 8;
+    const closeTime = markets.data?.[offset + 3]?.result as bigint;
+    const status = Number(markets.data?.[offset + 5]?.result ?? 0);
+    const isOpen = status === 0 && now < Number(closeTime) * 1000;
+    return normalizedFilter === "Open" ? isOpen : !isOpen;
+  });
+
   return (
     <div className="chainSection">
       <p className="eyebrow">LIVE ON SEPOLIA</p>
       <div className="grid">
-        {addresses.map((address: Address, index: number) => {
-          const offset = index * 4;
+        {visibleAddresses.map((address: Address) => {
+          const index = addresses.indexOf(address);
+          const offset = index * 8;
           const question = markets.data?.[offset]?.result as string | undefined;
           const outcomes = markets.data?.[offset + 1]?.result as
             | string[]
@@ -90,16 +127,59 @@ export function OnchainMarkets() {
           const closeTime = markets.data?.[offset + 3]?.result as
             | bigint
             | undefined;
+          const resolutionTime = markets.data?.[offset + 4]?.result as
+            | bigint
+            | undefined;
+          const status = Number(markets.data?.[offset + 5]?.result ?? 0);
+          const probabilities = markets.data?.[offset + 6]?.result as
+            | bigint[]
+            | undefined;
+          const totalBets = markets.data?.[offset + 7]?.result as
+            | bigint
+            | undefined;
+          const tradingClosed = closeTime
+            ? now >= Number(closeTime) * 1000
+            : false;
+          const statusLabel =
+            status === 1
+              ? "Resolved"
+              : status === 2
+                ? "Cancelled"
+                : tradingClosed
+                  ? "Awaiting resolution"
+                  : "Open";
           return (
             <Link className="card" href={`/markets/${address}`} key={address}>
               <div className="cardTop">
-                <span className="badge live">On-chain</span>
+                <span
+                  className={`badge ${statusLabel === "Open" ? "live" : ""}`}
+                >
+                  {statusLabel}
+                </span>
                 <span className="volume">
                   {collateral ? formatEther(collateral) : "0"} ETH
                 </span>
               </div>
               <h3>{question ?? "Loading market…"}</h3>
-              <p>{outcomes?.join(" · ") ?? "Loading outcomes…"}</p>
+              <div className="outcomes">
+                {outcomes?.map((name, outcomeIndex) => {
+                  const probability =
+                    Number((probabilities?.[outcomeIndex] ?? 0n) / 10n ** 14n) /
+                    100;
+                  return (
+                    <div className="outcome" key={name}>
+                      <div>
+                        <span className={`dot d${outcomeIndex}`} />
+                        {name}
+                      </div>
+                      <strong>{probability.toFixed(2)}%</strong>
+                      <div className="bar">
+                        <i style={{ width: `${probability}%` }} />
+                      </div>
+                    </div>
+                  );
+                }) ?? <p>Loading outcomes…</p>}
+              </div>
               <div className="meta">
                 <span>
                   Trading closes
@@ -109,11 +189,27 @@ export function OnchainMarkets() {
                       : "—"}
                   </strong>
                 </span>
+                <span>
+                  Resolves
+                  <strong>
+                    {resolutionTime
+                      ? new Date(Number(resolutionTime) * 1000).toLocaleString()
+                      : "—"}
+                  </strong>
+                </span>
+                <span>
+                  Bets<strong>{totalBets?.toString() ?? "0"}</strong>
+                </span>
               </div>
             </Link>
           );
         })}
       </div>
+      {!visibleAddresses.length && (
+        <p className="chainNotice">
+          No {normalizedFilter.toLowerCase()} live markets.
+        </p>
+      )}
     </div>
   );
 }

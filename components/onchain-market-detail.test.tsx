@@ -56,11 +56,35 @@ vi.mock("wagmi", () => ({
           },
   ),
   useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
+  usePublicClient: vi.fn(() => ({ getContractEvents: vi.fn() })),
+  useWatchContractEvent: vi.fn(),
   useWriteContract: vi.fn(() => ({
     data: undefined,
     error: undefined,
     isPending: false,
     writeContract,
+  })),
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: vi.fn(() => ({
+    data: [
+      {
+        args: {
+          buyer: "0x000000000000000000000000000000000000b0b0",
+          outcome: 0n,
+          collateral: 1n * 10n ** 18n,
+          shares: 15n * 10n ** 17n,
+        },
+        transactionHash:
+          "0x1111111111111111111111111111111111111111111111111111111111111111",
+        logIndex: 0,
+      },
+    ],
+    isLoading: false,
+    isError: false,
+    isSuccess: true,
+    refetch: vi.fn(),
   })),
 }));
 
@@ -151,6 +175,20 @@ describe("OnchainMarketDetail settlement", () => {
     expect(screen.getByText("Total bets")).toBeInTheDocument();
     expect(screen.getByText("YOUR SHARES")).toBeInTheDocument();
     expect(screen.getByText("1.5")).toBeInTheDocument();
+  });
+
+  it("shows the market-wide on-chain bet history", () => {
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("MARKET BET HISTORY")).toBeInTheDocument();
+    expect(screen.getAllByText("1 ETH")).toHaveLength(2);
+    expect(screen.getByText("1.5 shares")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View transaction" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringContaining("sepolia.etherscan.io/tx"),
+    );
   });
 
   it("blocks writes while the connected wallet is outside Sepolia", () => {
