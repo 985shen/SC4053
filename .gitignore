@@ -2,6 +2,7 @@
 !AGENTS.md
 !README.md
 !PREREQUISITES.md
+!context/context.md
 node_modules/
 .next/
 out/
