@@ -75,10 +75,11 @@ Configure only the values needed for the selected workflow:
 | -------------------------------------- | ---------------------- | ------------------------------------------------------------ |
 | `NEXT_PUBLIC_FACTORY_ADDRESS`          | Using live markets     | Address of the deployed `PredictionMarketFactory` on Sepolia |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect | Public WalletConnect Cloud project ID                        |
+| `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC | Credential-free public Sepolia endpoint                      |
 | `SEPOLIA_RPC_URL`                      | Deploying contracts    | HTTPS or WebSocket endpoint for Ethereum Sepolia             |
 | `PRIVATE_KEY`                          | Deploying contracts    | Private key for a dedicated Sepolia-only deployer            |
 
-`NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. `PRIVATE_KEY`, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
+`NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. In particular, only use a credential-free endpoint for `NEXT_PUBLIC_SEPOLIA_RPC_URL`. `PRIVATE_KEY`, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
 
 ```bash
 set -a
