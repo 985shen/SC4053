@@ -1,18 +1,33 @@
 # CrowdCast — Compact AI-Agent Handoff
 
-## Project and current objective
+## Project status and current objective
 
-CrowdCast is an unaudited, Sepolia-only prediction-market MVP built with Next.js,
-React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24, Foundry,
-Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH only and
-must never be treated as production- or mainnet-ready.
+CrowdCast is an unaudited, Sepolia-only prediction-market project built with
+Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
+Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
+only and must never be treated as production- or mainnet-ready.
 
-Requirements 1 and 2 are implemented. The next operational objective is to
-deploy the existing V1 `PredictionMarketFactory` to live Sepolia and validate
-the complete Requirements 1 and 2 lifecycle through a locally hosted frontend.
-Do not implement requirements 3–5 as part of that deployment task.
+V1 implements Requirements 1 and 2 and is deployed on Sepolia. Its happy-path
+live test is complete, but the V1 live-testing milestone remains open until the
+cancellation-path market reaches the immutable seven-day grace deadline, its
+cancellation and pull-payment transactions are completed, and the public
+results are documented.
 
-## Implemented functionality
+The immediate outstanding objective is to finish that V1 cancellation follow-up
+after **September 10, 2026 10:49:24 UTC**. Do not start V2 implementation until
+the follow-up is complete and documented. Afterward, preserve V1 as an
+immutable, supported version while the remaining requirements are delivered as
+separately versioned contracts:
+
+1. **V2:** implement Requirement 3 — selling or secondary markets.
+2. **V3:** implement Requirement 4 — ERC-20 collateral.
+3. **V4:** implement Requirement 5 — topic-specific reputation-weighted
+   forecasting.
+
+Do not combine these milestones into one contract upgrade. Each version must be
+independently deployable, testable, and selectable by the frontend.
+
+## V1 implemented functionality
 
 - Browse demonstration markets when no factory is configured, or discover live
   markets through a configured Sepolia factory.
@@ -35,6 +50,61 @@ with live Open/Closed filtering, lifecycle metadata, probabilities, exact
 deadline refreshes, market-wide event history, and a bounded backward event-log
 scanner in `lib/event-logs.ts`.
 
+PR #13 was merged at commit `32a2c55372f48becfa89af33b3c1abf422ee4e1a`
+with the credential-free browser RPC override and the public V1 deployment and
+live-test evidence.
+
+## V1 Sepolia deployment and testing
+
+- Source commit deployed: `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a`.
+- Factory: `0x3864F1Cc752a428167C86840B1E139F2e51998Bf`.
+- Deployment transaction:
+  `0xb3d643738e7191ac027f71417c8d8f3916c6148c0241b577290bb4effdc586e6`.
+- Resolved happy-path market:
+  `0x6315051406ED1980031bFa08e2502bB217164994`.
+- Cancellation-path market:
+  `0x2d2117CacB8223fF3a0780D320Ef6E4687B26dE7`.
+- Factory bytecode, `marketCount()`, and `allMarkets()` were verified against
+  Sepolia.
+- The live workflow covered creation, opposing purchases, quotes and slippage,
+  deadline enforcement, authorization failures, resolution, pull claims,
+  repeat-claim rejection, event history, and locally hosted frontend discovery.
+- The immutable seven-day cancellation delay was preserved rather than shortened
+  for testing. After September 10, 2026 10:49:24 UTC, cancel the market, have
+  both participants pull their refunds, have the creator pull the remainder,
+  confirm repeat claims fail, and add every public transaction to `README.md`.
+  This is an outstanding V1 objective, not deferred V2 work.
+- Initial deployment and lifecycle activity charged approximately 0.007519
+  Sepolia ETH in gas plus sent collateral, within the authorized 0.025 ETH cap.
+
+## Versioning and fallback policy
+
+V1 is an immutable deployment without a proxy. Deploying V2, V3, or V4 does not
+modify or disable V1. A failed or unsuitable newer version can therefore be
+removed from the frontend's default creation flow while V1 remains available at
+its existing factory and market addresses.
+
+Fallback must be explicit and version-aware:
+
+- Keep every deployed factory address and ABI associated with its contract
+  version; never point a V1 ABI at a newer factory or vice versa.
+- Let the frontend select a supported version or route users to the version that
+  owns their market. Existing positions and liabilities must always be settled
+  through the exact contract version where they were created.
+- Never migrate, reinterpret, or abandon live liabilities automatically.
+  “Fallback to V1” means directing new compatible activity back to V1 and
+  retaining access to V1 markets, not moving V2/V3/V4 positions into V1.
+- Prefer a frontend registry/configuration layer over an upgradeable proxy. Add
+  an on-chain registry only if its trust, ownership, and failure behavior are
+  deliberately designed and tested.
+- Keep a newer version disabled by default until its contract suite, frontend
+  integration, Sepolia deployment verification, and live smoke test pass.
+- Record version labels and contract addresses prominently so users cannot
+  confuse markets from different versions.
+
+This policy allows operational rollback of the user interface while preserving
+all immutable deployments and their liabilities.
+
 ## Non-negotiable invariants
 
 - Never iterate over bettors; keep settlement pull-based.
@@ -48,31 +118,45 @@ scanner in `lib/event-logs.ts`.
 - Preserve strict TypeScript, accessible HTML, and minimal dependencies.
 - Pin writes to Sepolia and load configuration from environment variables.
 - Never print, hardcode, persist, or commit secrets.
-- Update `README.md` whenever setup or behavior changes.
-- V1 contracts are immutable deployments without a proxy. Never alter, replace,
-  or abandon active V1 liabilities. Future deferred features belong in versioned
-  contracts such as `PredictionMarketV2` and `PredictionMarketFactoryV2`.
+- Update `README.md` whenever setup, behavior, version support, or public
+  deployment metadata changes.
+- Never alter, replace, or abandon active liabilities from any deployed version.
 
-## Deferred requirements
+## Requirements roadmap
 
-- Requirement 3: selling or secondary markets.
-- Requirement 4: ERC-20 collateral.
-- Requirement 5: topic-specific reputation-weighted forecasting.
+### Outstanding V1 follow-up — Requirements 1 and 2
 
-For a future V2, AMM sell-back is likely smaller than a peer-to-peer order book.
-ERC-20 work should start with a known Sepolia test token or controlled mock.
-Reputation must remain separate from collateralized financial probability and
-must never mint uncollateralized redeemable shares.
+Complete and document the cancellation-path transactions after the seven-day
+grace deadline. V1 live testing is not complete until cancellation, both
+participant refunds, the creator remainder claim, and repeat-claim rejection are
+verified on Sepolia and their public evidence is recorded.
 
-## Security state
+### V2 — Requirement 3
 
-An RPC credential and five disposable Sepolia private keys were pasted into the
-conversation. Do not reproduce their values in chat, commands, logs, files, PRs,
-or commits. The user chose to continue with those exposed disposable wallets,
-despite a recommendation to rotate them. Treat them as compromised and ensure
-they never hold mainnet funds or valuable assets.
+Implement selling or a secondary market. Evaluate AMM sell-back against a small
+peer-to-peer order book, specify solvency and rounding rules, and keep V1
+available throughout development and rollout.
 
-The intended secret-manager variables are:
+### V3 — Requirement 4
+
+Implement ERC-20 collateral in a new version after V2. Start with a known
+Sepolia test token or a controlled mock, account for token decimals and transfer
+behavior, and do not reinterpret ETH-denominated V1 or V2 liabilities.
+
+### V4 — Requirement 5
+
+Implement topic-specific reputation-weighted forecasting in a new version after
+V3. Reputation must remain separate from collateralized financial probability
+and must never create uncollateralized redeemable shares.
+
+## Security and environment
+
+An RPC credential and five disposable Sepolia private keys were previously
+pasted into a conversation. Never reproduce their values in chat, commands,
+logs, files, PRs, or commits. Treat those wallets as compromised; they must never
+hold mainnet funds or valuable assets.
+
+The secret-manager variable names are:
 
 - `SEPOLIA_RPC_URL`
 - `DEPLOYER_PRIVATE_KEY`
@@ -81,134 +165,45 @@ The intended secret-manager variables are:
 - `PARTICIPANT_ONE_PRIVATE_KEY`
 - `PARTICIPANT_TWO_PRIVATE_KEY`
 
-The most recent safe presence checks found all six variables missing from both
-login and non-login command environments, even after the user said they had
-added them. The workspace likely needs to be restarted or rebuilt before they
-will be injected. Never ask the user to paste their values again and never run
-unrestricted `env`, `set`, or `printenv` commands.
-
-The deployment script expects `PRIVATE_KEY`, not `DEPLOYER_PRIVATE_KEY`. Map it
-only in process memory after secrets become available:
+The V1 deployment script expects `PRIVATE_KEY`, not `DEPLOYER_PRIVATE_KEY`. If a
+future deployment uses the same script pattern, map it only in process memory:
 
 ```bash
 export PRIVATE_KEY="0x${DEPLOYER_PRIVATE_KEY#0x}"
 ```
 
-No signed transactions are currently authorized. The user selected a read-only
-preflight first. After reporting public addresses, balances, network fees, and
-an estimated per-wallet budget, obtain explicit authorization and a maximum
-test-ETH spend before broadcasting anything.
+`NEXT_PUBLIC_SEPOLIA_RPC_URL` is browser-visible and may contain only a
+credential-free public endpoint. Never expose the authenticated deployment RPC
+through a `NEXT_PUBLIC_` variable.
 
-## Repository and environment state at handoff
+No new signed transactions are authorized by this handoff. For each V2, V3, or
+V4 deployment, perform a read-only preflight and obtain explicit authorization
+plus a maximum aggregate Sepolia-ETH spend before signing or broadcasting.
+
+## Repository workflow
 
 - Repository path: `/workspace/SC4053`.
-- The checkout began on local branch `work` at merge commit `0360428`.
-- No Git remote was configured, so `git fetch origin --prune` and direct GitHub
-  operations cannot work until a remote or PR integration is supplied.
-- `node_modules` was initially absent, then `npm ci` completed successfully.
-- The complete local validation suite passed while preparing this handoff: 8
-  frontend test files and 27 tests passed, 23 Solidity tests passed, and the
-  production build succeeded. Foundry emitted only its existing informational
-  `block.timestamp` notices.
-- Sepolia RPC connectivity was previously confirmed with `eth_chainId` returning
-  `0xaa36a7` (decimal `11155111`), but the credential was exposed and should not
-  be copied into future output.
-- The user selected a local frontend smoke test rather than Vercel or another
-  public frontend host.
+- Synchronize from `origin/main` and use a focused branch for each version or
+  documentation task.
+- Inspect all applicable `AGENTS.md` files.
+- Confirm no secret, credentialed URL, `.env.local`, Foundry cache, or broadcast
+  secret is tracked.
+- Run the complete validation suite before and after implementation:
 
-## Required pre-deployment workflow
+  ```bash
+  npm ci
+  npm run format:check
+  npm run lint
+  npm run typecheck
+  npm run test
+  npm run contracts:compile
+  npm run contracts:test
+  npm run build
+  ```
 
-1. Restart or rebuild the execution environment so secret-manager variables are
-   visible, then check only whether each required variable is configured.
-2. If a Git remote becomes available, synchronize from `origin/main` and work on
-   a focused branch. Do not continue new feature development on an old merged
-   branch.
-3. Run `npm ci`.
-4. Inspect all applicable `AGENTS.md` files.
-5. Confirm the repository tracks no secret, credentialed URL, or `.env.local`.
-6. Run the complete validation suite:
-
-   ```bash
-   npm run format:check
-   npm run lint
-   npm run typecheck
-   npm run test
-   npm run contracts:compile
-   npm run contracts:test
-   npm run build
-   ```
-
-7. Perform the authorized read-only preflight:
-   - Require chain ID `0xaa36a7`.
-   - Derive and report only each wallet's public address.
-   - Read each wallet's Sepolia ETH balance.
-   - Read current fees and estimate the minimum full-test budget.
-   - Recommend allocations for deployer, creator, arbitrator, and participants.
-8. Stop and obtain explicit authorization plus a maximum spend before signing.
-
-## Deployment and verification plan
-
-Once explicitly authorized, deploy with the repository's pinned toolchain:
-
-```bash
-bash scripts/forge.sh script \
-  script/Deploy.s.sol:Deploy \
-  --rpc-url "$SEPOLIA_RPC_URL" \
-  --broadcast
-```
-
-Do not report `NEXT_PUBLIC_FACTORY_ADDRESS` until all of these pass:
-
-- Successful deployment receipt on chain ID `11155111`.
-- Non-empty bytecode at the resulting factory address.
-- ABI-compatible `marketCount()` and `allMarkets()` calls.
-- Expected source commit and public deployment metadata recorded.
-
-Configure the verified address as `NEXT_PUBLIC_FACTORY_ADDRESS`, restart the
-local frontend, and verify factory-backed discovery. Leaving
-`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` blank is valid; injected wallets must
-still work.
-
-## Requirements 1 and 2 live test
-
-Use independent creator, arbitrator, and participant wallets and conserve their
-limited Sepolia ETH. Prefer two-outcome markets, minimal meaningful liquidity,
-and small purchases while reserving enough gas for settlement.
-
-### Happy-path market
-
-1. Confirm the app is labeled Sepolia/test ETH and wrong-network writes are
-   blocked.
-2. Exercise client-side creation validation, then create a valid live market.
-3. Confirm factory discovery, card metadata, probabilities, dates, collateral,
-   and zero initial bet count.
-4. Buy different outcomes from separate participants using quote previews and
-   slippage protection.
-5. After each receipt, confirm probability, collateral, volume, bet count,
-   wallet positions, chronological purchase history, and Etherscan links.
-6. Confirm buying stops exactly at `closeTime`.
-7. Confirm early and non-arbitrator resolution simulations fail.
-8. After `resolutionTime`, resolve from the nominated arbitrator wallet.
-9. Claim from a winning participant and claim the creator remainder.
-10. Confirm repeat claims fail.
-
-### Cancellation market
-
-Create a separate market early, buy shares, and intentionally leave it
-unresolved. Record the earliest cancellation time. Do not shorten the production
-grace period. After the full seven days, cancel from any wallet, have each
-participant pull their own refund, have the creator claim the remainder, and
-confirm repeat claims fail.
-
-## Public evidence and completion
-
-Record only public metadata: chain ID, source commit, factory and market
-addresses, wallet public addresses, transaction hashes, blocks, timestamps,
-Etherscan links, frontend screenshots, verification status, and a
-requirement-by-requirement result table. Never record secrets or credentialed
-RPC endpoints.
-
-If setup, behavior, or public deployment metadata changes, update `README.md`.
-Run the full validation suite again, confirm no secrets are tracked, commit on a
-focused branch, and create or update the pull request. Do not create a PR when no
-repository files changed.
+- Record only public deployment metadata: chain ID, source commit, contract
+  addresses, wallet public addresses, transaction hashes, blocks, timestamps,
+  Etherscan links, frontend screenshots, verification status, and a
+  requirement-by-requirement result table.
+- Update `README.md` for setup, behavior, version support, or public deployment
+  changes, then commit and create or update a pull request.
