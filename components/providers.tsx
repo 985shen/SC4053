@@ -8,6 +8,7 @@ import { useState } from "react";
 
 const walletConnectProjectId =
   process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim();
+const sepoliaRpcUrl = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL?.trim();
 const connectors = [
   injected(),
   ...(walletConnectProjectId
@@ -23,7 +24,7 @@ const connectors = [
 const config = createConfig({
   chains: [sepolia],
   connectors,
-  transports: { [sepolia.id]: http() },
+  transports: { [sepolia.id]: http(sepoliaRpcUrl) },
   ssr: true,
 });
 
