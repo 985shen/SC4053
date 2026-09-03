@@ -19,10 +19,12 @@ the follow-up is complete and documented. Afterward, preserve V1 as an
 immutable, supported version while the remaining requirements are delivered as
 separately versioned contracts:
 
-1. **V2:** implement Requirement 3 — selling or secondary markets.
-2. **V3:** implement Requirement 4 — ERC-20 collateral.
-3. **V4:** implement Requirement 5 — topic-specific reputation-weighted
-   forecasting.
+1. **V2:** implement Requirement 3 — let holders exit positions before trading
+   closes through sell-back or a secondary market.
+2. **V3:** implement Requirement 4 — let markets use supported ERC-20 tokens as
+   collateral instead of being limited to native ETH.
+3. **V4:** implement Requirement 5 — maintain topic-specific forecasting
+   reputations and derive an outcome signal from reputation-weighted bets.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend.
@@ -133,21 +135,63 @@ verified on Sepolia and their public evidence is recorded.
 
 ### V2 — Requirement 3
 
-Implement selling or a secondary market. Evaluate AMM sell-back against a small
-peer-to-peer order book, specify solvency and rounding rules, and keep V1
-available throughout development and rollout.
+Let a holder exit or reduce an existing outcome position before `closeTime`.
+Choose and document either AMM sell-back, a peer-to-peer secondary market, or a
+deliberate combination; compare the smaller AMM extension with the additional
+matching, partial-fill, cancellation, and stale-order behavior of an order book.
+
+V2 must specify how sale proceeds are quoted, which party supplies liquidity,
+how ownership and settlement rights change, and how slippage and minimum-output
+protection work. Every successful sale must preserve full collateralization,
+round against the seller when needed for pool solvency, stop exactly at
+`closeTime`, and emit enough events to reconstruct the position and trade
+history. Settlement must remain pull-based without iterating over traders. Keep
+V1 available throughout development and rollout; V2 positions and liabilities
+must never be moved into V1 as part of a fallback.
 
 ### V3 — Requirement 4
 
-Implement ERC-20 collateral in a new version after V2. Start with a known
-Sepolia test token or a controlled mock, account for token decimals and transfer
-behavior, and do not reinterpret ETH-denominated V1 or V2 liabilities.
+Let a market use a supported ERC-20 token for liquidity, purchases, sales, and
+settlement instead of being limited to native ETH. Define whether each market
+selects one collateral token and whether native-ETH markets remain available in
+V3. Start with a known Sepolia test token or a controlled mock and explicitly
+define the supported-token policy.
+
+V3 must account for token decimals, allowances, balance changes, and safe token
+transfers while preserving the rule that one winning share redeems for one
+smallest collateral unit. Reject or deliberately handle fee-on-transfer,
+rebasing, callback-enabled, and otherwise non-standard tokens; never assume that
+the requested transfer amount equals the received amount. Apply
+checks-effects-interactions and reentrancy protection to token transfers, retain
+pull-based settlement, and test solvency across tokens with different decimals.
+Do not reinterpret or migrate the ETH-denominated liabilities of V1 or V2.
 
 ### V4 — Requirement 5
 
-Implement topic-specific reputation-weighted forecasting in a new version after
-V3. Reputation must remain separate from collateralized financial probability
-and must never create uncollateralized redeemable shares.
+Assign each forecaster a reputation score per defined topic, such as politics,
+sports, economics, or technology, based only on an auditable history of resolved
+forecasts in that topic. A strong politics record must not automatically confer
+the same weight in unrelated topics. Specify the initial score, minimum evidence
+threshold, scoring and update rules, calibration measurement, decay or
+inactivity behavior, bounds, and defenses against sybil accounts, self-dealing,
+and manipulation. Reputation is a topic-limited forecasting credential, not a
+general social, moral, identity, or behavior score.
+
+For each outcome, compute a reputation-weighted forecast weight from the sum of
+participating bets after applying each bettor's reputation for the market's
+topic—for example, `sum(bet amount × topic reputation)`—and normalize the
+outcome weights into the displayed reputation-weighted probability signal. Thus,
+equal-liquidity bets may influence that signal differently when the bettors have
+different demonstrated records for the relevant topic. Precisely define
+fixed-point scaling, rounding, zero-history behavior, score snapshots, and when
+the signal stops updating so the result is deterministic and auditable.
+
+Keep this forecast signal and its influence accounting separate from
+collateral-backed shares, AMM reserves, and redemption rights. Reputation may
+change the displayed weighted forecast but must never multiply a payout, mint
+uncollateralized redeemable shares, or weaken the rule that financial
+liabilities remain fully collateralized. The frontend must clearly distinguish
+the reputation-weighted signal from any collateral-derived market price.
 
 ## Security and environment
 
