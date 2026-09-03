@@ -7,9 +7,17 @@ Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
 Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
 only and must never be treated as production- or mainnet-ready.
 
-V1 implements Requirements 1 and 2, and its Sepolia deployment and live-testing
-milestone is complete. Preserve V1 as an immutable, supported version while the
-remaining requirements are delivered as separately versioned contracts:
+V1 implements Requirements 1 and 2 and is deployed on Sepolia. Its happy-path
+live test is complete, but the V1 live-testing milestone remains open until the
+cancellation-path market reaches the immutable seven-day grace deadline, its
+cancellation and pull-payment transactions are completed, and the public
+results are documented.
+
+The immediate outstanding objective is to finish that V1 cancellation follow-up
+after **September 10, 2026 10:49:24 UTC**. Do not start V2 implementation until
+the follow-up is complete and documented. Afterward, preserve V1 as an
+immutable, supported version while the remaining requirements are delivered as
+separately versioned contracts:
 
 1. **V2:** implement Requirement 3 — selling or secondary markets.
 2. **V3:** implement Requirement 4 — ERC-20 collateral.
@@ -62,8 +70,10 @@ live-test evidence.
   deadline enforcement, authorization failures, resolution, pull claims,
   repeat-claim rejection, event history, and locally hosted frontend discovery.
 - The immutable seven-day cancellation delay was preserved rather than shortened
-  for testing. Detailed public evidence and the cancellation-market status are
-  recorded in `README.md`.
+  for testing. After September 10, 2026 10:49:24 UTC, cancel the market, have
+  both participants pull their refunds, have the creator pull the remainder,
+  confirm repeat claims fail, and add every public transaction to `README.md`.
+  This is an outstanding V1 objective, not deferred V2 work.
 - Initial deployment and lifecycle activity charged approximately 0.007519
   Sepolia ETH in gas plus sent collateral, within the authorized 0.025 ETH cap.
 
@@ -113,6 +123,13 @@ all immutable deployments and their liabilities.
 - Never alter, replace, or abandon active liabilities from any deployed version.
 
 ## Requirements roadmap
+
+### Outstanding V1 follow-up — Requirements 1 and 2
+
+Complete and document the cancellation-path transactions after the seven-day
+grace deadline. V1 live testing is not complete until cancellation, both
+participant refunds, the creator remainder claim, and repeat-claim rejection are
+verified on Sepolia and their public evidence is recorded.
 
 ### V2 — Requirement 3
 
