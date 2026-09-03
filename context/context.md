@@ -186,6 +186,18 @@ different demonstrated records for the relevant topic. Precisely define
 fixed-point scaling, rounding, zero-history behavior, score snapshots, and when
 the signal stops updating so the result is deterministic and auditable.
 
+Weight current net outcome exposure, not cumulative trade volume. V4 must keep a
+per-account, per-outcome net-stake basis for this signal: a buy adds stake, an
+AMM sell-back removes stake using a documented deterministic cost-basis rule,
+and a secondary transfer removes the transferred basis from the seller and adds
+it to the buyer. Reweight transferred exposure using the buyer's topic score
+rather than retaining the seller's score. A full exit must reduce the seller's
+influence to zero, and the buyer's acquisition must replace—not duplicate—that
+influence. Update aggregate outcome weights on every position change without
+iterating over all bettors, emit the old and new weighted contributions, and
+test partial sales, full exits, transfers, repeated trading, and score-snapshot
+boundaries for double-counting or stale influence.
+
 Keep this forecast signal and its influence accounting separate from
 collateral-backed shares, AMM reserves, and redemption rights. Reputation may
 change the displayed weighted forecast but must never multiply a payout, mint
