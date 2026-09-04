@@ -29,10 +29,11 @@ does not block V2 implementation but must not be abandoned:
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend.
 
-The V2 codebase now contains separately versioned market, factory, deployment,
-and frontend support for the fully on-chain sell-order book. V2 remains
-undeployed and disabled until the complete validation suite, review, Sepolia
-preflight, explicit transaction authorization, and live smoke test are complete.
+The V2 codebase contains separately versioned market, factory, deployment, and
+frontend support for the fully on-chain sell-order book. V2 was deployed and
+successfully exercised on Sepolia from commit
+`194553c4bc13d6ecaa2b2199ad6044e43957b211`; enable it with its separately
+configured factory address while retaining all V1 factories.
 
 ## V1 implemented functionality
 
@@ -113,6 +114,36 @@ period. Its accelerated cancellation test completed on September 4, 2026.
   Sepolia ETH. The conservative gross spend was 0.004300115744351425 Sepolia
   ETH, within the authorized 0.02 Sepolia ETH cap.
 - Complete public transaction links and timestamps are recorded in `README.md`.
+
+## V2 Sepolia deployment and testing
+
+- Source commit: `194553c4bc13d6ecaa2b2199ad6044e43957b211`.
+- Factory: `0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`, deployed by
+  `0xE6c918316412436194b27c807DC885BFaAbcAa85` in transaction
+  `0x2901a5b0ea99dba1fdbe47e7af57cbeac129351bf85fd9f8e8f9b73bc43f217e`,
+  block `11633712`, at `2026-09-04T13:22:24Z`.
+- Resolution market: `0x1dDf74C4b09cF546d5c630D9fEB53fB920cC46Cd`. Opposing
+  purchases, partial and complete fills, order cancellation and recovery,
+  pull-based proceeds, deadline rejection, arbitrator resolution, winner
+  claims, and creator settlement passed. Final status is Resolved, with zero
+  contract balance and zero pending proceeds.
+- Cancellation market: `0x8058c561Fc7CDD149c487E216529fa7FF487e5e6`. Opposing
+  purchases, a full secondary fill, pull-based proceeds, permissionless
+  cancellation after the 3,600-second grace period, current-holder refunds,
+  and creator settlement passed. Final status is Cancelled, with zero contract
+  balance and zero pending proceeds.
+- The factory has 12,407 bytes of runtime code, reports two markets, and returns
+  both expected addresses. Each market reports `VERSION() == 2` and
+  `GRACE_PERIOD() == 3600`. Explorer source verification has not been submitted.
+- Actual gas was `0.010004627044935792` Sepolia ETH. Gross collateral and order
+  payments were `0.000249545454545455` Sepolia ETH. Conservative gross spend,
+  without netting claims, was `0.010254172499481247` Sepolia ETH, below the
+  explicitly authorized `0.030` Sepolia ETH cap.
+
+Configure
+`NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`
+to enable V2. Do not remove any V1 factory because V1 positions and liabilities
+remain independent.
 
 ## Versioning and fallback policy
 
