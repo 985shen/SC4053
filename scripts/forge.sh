@@ -13,4 +13,5 @@ if [[ ! -x "$SOLC" ]]; then
   chmod +x "$SOLC"
 fi
 
+cd "$ROOT/contracts"
 exec node "$FORGE" "$@" --root "$ROOT/contracts" --use "$SOLC"

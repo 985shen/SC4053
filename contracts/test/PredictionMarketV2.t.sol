@@ -272,6 +272,66 @@ contract PredictionMarketV2Test {
         );
     }
 
+    function testLocalResolutionLifecycleSettlesAllLiabilities() public {
+        uint256 sellerShares = market.shares(SELLER, 0);
+        uint256 listed = sellerShares / 2;
+        vm.prank(SELLER);
+        uint256 filledOrder = market.createSellOrder(0, listed, 5e17, closeTime);
+        uint256 payment = market.quoteOrderFill(filledOrder, listed);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(filledOrder, listed, payment, closeTime);
+
+        uint256 remainingShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 recoveredOrder = market.createSellOrder(0, remainingShares, 6e17, closeTime);
+        vm.warp(closeTime);
+        vm.prank(SELLER);
+        market.recoverSellOrder(recoveredOrder);
+        vm.prank(SELLER);
+        market.claimProceeds();
+
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+        vm.prank(BUYER);
+        market.claim();
+        vm.prank(SELLER);
+        market.claim();
+        vm.prank(CREATOR);
+        market.claimCreatorRemainder();
+
+        require(address(market).balance == 0, "resolution balance");
+        require(market.totalPendingProceeds() == 0, "resolution proceeds");
+    }
+
+    function testLocalCancellationLifecycleSettlesAllLiabilities() public {
+        uint256 listed = market.shares(SELLER, 0) / 2;
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, listed, 5e17, closeTime);
+        uint256 payment = market.quoteOrderFill(orderId, listed);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(orderId, listed, payment, closeTime);
+        vm.prank(SELLER);
+        market.claimProceeds();
+
+        vm.prank(OTHER);
+        market.buy{value: 0.2 ether}(1, 0);
+        vm.warp(uint256(resolutionTime) + market.GRACE_PERIOD());
+        market.cancel();
+
+        vm.prank(SELLER);
+        market.claim();
+        vm.prank(BUYER);
+        market.claim();
+        vm.prank(OTHER);
+        market.claim();
+        vm.prank(CREATOR);
+        market.claimCreatorRemainder();
+
+        require(address(market).balance == 0, "cancellation balance");
+        require(market.totalPendingProceeds() == 0, "cancellation proceeds");
+    }
+
     function _outcomes() private pure returns (string[] memory result) {
         result = new string[](2);
         result[0] = "Yes";
