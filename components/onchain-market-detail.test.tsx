@@ -147,6 +147,14 @@ describe("OnchainMarketDetail settlement", () => {
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
   });
+
+  it("preserves a configured V2 hint during a transient version-read failure", () => {
+    mockState.version = 1n;
+    render(<OnchainMarketDetail address={market} version="v2" />);
+
+    expect(screen.getByText("V2 order book")).toBeInTheDocument();
+    expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
   afterEach(() => {
     cleanup();
     vi.useRealTimers();

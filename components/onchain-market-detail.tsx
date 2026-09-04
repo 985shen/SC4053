@@ -28,14 +28,10 @@ export function OnchainMarketDetail({
     address,
     abi: v2MarketAbi,
     functionName: "VERSION",
-    query: { enabled: true, retry: false },
+    query: { enabled: true, retry: 2 },
   });
   const detectedVersion: ContractVersion =
-    versionRead.data === 2n
-      ? "v2"
-      : versionRead.isError
-        ? "v1"
-        : (version ?? "v1");
+    versionRead.data === 2n ? "v2" : (version ?? "v1");
   const contractAbi = detectedVersion === "v2" ? v2MarketAbi : marketAbi;
   const { address: account, chainId } = useAccount();
   const publicClient = usePublicClient({ chainId: sepolia.id });
