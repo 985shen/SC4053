@@ -127,6 +127,14 @@ The run used 0.004100115744351425 Sepolia ETH in gas and sent 0.0002 Sepolia ETH
 
 The deployment and initial lifecycle charged approximately 0.007519 Sepolia ETH in gas plus sent collateral, below the authorized 0.025 ETH cap. A complete public-testnet lifecycle still requires externally supplied deployment credentials, test ETH, and independent creator/arbitrator/participant wallets. Local tests do not substitute for the public-network smoke test.
 
+## V2 roadmap: fully on-chain order book
+
+V2 will satisfy the position-exit requirement with a fully on-chain peer-to-peer order book, not AMM sell-back. A seller will escrow existing outcome shares in a fixed-price order stored by ID in the market contract. A buyer will fill a specified order directly, with support for partial fills, seller cancellation, expiry no later than the trading deadline, and protection against stale or changed orders. The contract will not iterate over orders or bettors to find matches.
+
+Order creation, fills, cancellations, and escrow recovery will emit sufficient events for the frontend to reconstruct the active book from bounded Sepolia log scans and then confirm current contract state. No database will be required for correctness. A future indexer may cache public order data for faster discovery, but contract storage will remain authoritative and all fills, cancellations, ownership changes, and settlement rights will be enforced on-chain.
+
+Buyer payments will accrue as seller-specific pull payments rather than being pushed during a fill. Secondary trades will transfer only shares that were already issued, must not create additional redemption liability, and will stop exactly at `closeTime`. Unfilled escrowed shares will remain recoverable after trading closes. V2 will use separately versioned contracts, factory configuration, and ABIs so existing V1 markets and liabilities remain unchanged and accessible.
+
 ## Known limitations
 
 CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. It has no selling, transferable shares, ERC-20 collateral, fees, reputation system, or decentralized dispute process. The fixed-product arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.

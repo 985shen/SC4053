@@ -20,7 +20,7 @@ active liability that must be settled after September 10, 2026 10:49:24 UTC; it
 does not block V2 implementation but must not be abandoned:
 
 1. **V2:** implement Requirement 3 — let holders exit positions before trading
-   closes through sell-back or a secondary market.
+   closes through a fully on-chain peer-to-peer order book.
 2. **V3:** implement Requirement 4 — let markets use supported ERC-20 tokens as
    collateral instead of being limited to native ETH.
 3. **V4:** implement Requirement 5 — maintain topic-specific forecasting
@@ -166,19 +166,33 @@ track and settle the original seven-day market through its immutable contract.
 
 ### V2 — Requirement 3
 
-Let a holder exit or reduce an existing outcome position before `closeTime`.
-Choose and document either AMM sell-back, a peer-to-peer secondary market, or a
-deliberate combination; compare the smaller AMM extension with the additional
-matching, partial-fill, cancellation, and stale-order behavior of an order book.
+Let a holder exit or reduce an existing outcome position before `closeTime`
+through a fully on-chain peer-to-peer order book. V2 must not implement AMM
+sell-back. Sellers create fixed-price orders stored by ID in contract state and
+escrow the offered shares. Buyers fill a specified order ID directly; the
+contract must never search or loop over orders to find a match. Orders may be
+partially filled, and sellers may cancel an unfilled remainder. Every order must
+expire no later than `closeTime`, and creating, filling, or cancelling an order
+must emit enough information for clients to reconstruct the order book from
+Sepolia logs without requiring a trusted database.
 
-V2 must specify how sale proceeds are quoted, which party supplies liquidity,
-how ownership and settlement rights change, and how slippage and minimum-output
-protection work. Every successful sale must preserve full collateralization,
-round against the seller when needed for pool solvency, stop exactly at
-`closeTime`, and emit enough events to reconstruct the position and trade
-history. Settlement must remain pull-based without iterating over traders. Keep
-V1 available throughout development and rollout; V2 positions and liabilities
-must never be moved into V1 as part of a fallback.
+V2 must define price and payment rounding, exact-payment or maximum-input
+protection, order nonces or equivalent stale-order protection, share escrow and
+release, partial-fill accounting, expiry cleanup, and ownership of settlement
+rights after each fill. Buyer payments must accrue to seller-specific pull
+balances instead of being pushed during a fill. Filling and cancellation must
+stop exactly at `closeTime`; after that boundary, unfilled escrowed shares must
+remain recoverable without becoming tradable. Every successful fill must
+preserve full collateralization and may transfer only already issued shares, so
+secondary trades never create new redemption liability. Settlement and sale
+proceeds must remain pull-based without iterating over traders or orders.
+
+The frontend may reconstruct active orders from bounded event-log scans and
+confirm their current on-chain state. A database or external indexer may be
+added later only as a disposable discovery cache: contract storage remains
+authoritative, and correctness, cancellation, filling, and settlement must not
+depend on that service. Keep V1 available throughout development and rollout;
+V2 positions and liabilities must never be moved into V1 as part of a fallback.
 
 ### V3 — Requirement 4
 
@@ -218,10 +232,10 @@ fixed-point scaling, rounding, zero-history behavior, score snapshots, and when
 the signal stops updating so the result is deterministic and auditable.
 
 Weight current net outcome exposure, not cumulative trade volume. V4 must keep a
-per-account, per-outcome net-stake basis for this signal: a buy adds stake, an
-AMM sell-back removes stake using a documented deterministic cost-basis rule,
-and a secondary transfer removes the transferred basis from the seller and adds
-it to the buyer. Reweight transferred exposure using the buyer's topic score
+per-account, per-outcome net-stake basis for this signal: a buy adds stake, and
+an order-book fill removes the transferred basis from the seller and adds it to
+the buyer using a documented deterministic cost-basis rule. Reweight
+transferred exposure using the buyer's topic score
 rather than retaining the seller's score. A full exit must reduce the seller's
 influence to zero, and the buyer's acquisition must replace—not duplicate—that
 influence. Update aggregate outcome weights on every position change without
