@@ -21,7 +21,7 @@ contract PredictionMarket {
     error Reentrant();
     error MathOverflow();
 
-    uint64 public constant GRACE_PERIOD = 7 days;
+    uint64 public constant GRACE_PERIOD = 1 hours;
 
     string public question;
     string public description;

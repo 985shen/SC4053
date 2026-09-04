@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFactoryAddress } from "./contracts";
+import { parseFactoryAddress, parseFactoryAddresses } from "./contracts";
 
 describe("parseFactoryAddress", () => {
   it("normalizes a valid configured address", () => {
@@ -12,5 +12,26 @@ describe("parseFactoryAddress", () => {
     expect(parseFactoryAddress("not-an-address")).toBeUndefined();
     expect(parseFactoryAddress("  ")).toBeUndefined();
     expect(parseFactoryAddress(undefined)).toBeUndefined();
+  });
+});
+
+describe("parseFactoryAddresses", () => {
+  it("parses and deduplicates a comma-separated factory list", () => {
+    expect(
+      parseFactoryAddresses(
+        " 0x0000000000000000000000000000000000000001, 0x0000000000000000000000000000000000000002,0x0000000000000000000000000000000000000001 ",
+      ),
+    ).toEqual([
+      "0x0000000000000000000000000000000000000001",
+      "0x0000000000000000000000000000000000000002",
+    ]);
+  });
+
+  it("rejects the complete list when any entry is invalid", () => {
+    expect(
+      parseFactoryAddresses(
+        "0x0000000000000000000000000000000000000001,invalid",
+      ),
+    ).toEqual([]);
   });
 });

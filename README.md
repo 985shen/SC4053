@@ -15,7 +15,7 @@ npm run dev
 Configure `.env.local` without committing it:
 
 ```dotenv
-NEXT_PUBLIC_FACTORY_ADDRESS=0xDeployedFactoryAddress
+NEXT_PUBLIC_FACTORY_ADDRESS=0xReplacementFactoryAddress,0xOriginalFactoryAddress
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -34,7 +34,7 @@ Browser-injected wallets are always available. Set `NEXT_PUBLIC_WALLETCONNECT_PR
 The frontend uses viem's default Sepolia transport when `NEXT_PUBLIC_SEPOLIA_RPC_URL` is empty. Set it to a credential-free public Sepolia endpoint if that default is unavailable in the local environment; never expose an authenticated RPC URL through a `NEXT_PUBLIC_` variable.
 On narrow screens, the navigation condenses its brand and keeps both wallet choices in a single compact row; connection errors expand the navigation instead of overlapping page content.
 
-Set `NEXT_PUBLIC_FACTORY_ADDRESS` after deploying `PredictionMarketFactory`. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it discovers markets from the factory and supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
+Set `NEXT_PUBLIC_FACTORY_ADDRESS` to a comma-separated, newest-first list after deploying `PredictionMarketFactory`. The first address receives new market creation transactions, while the interface discovers markets from every listed factory so earlier liabilities remain accessible. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
 
 The configured factory address is validated before any RPC request. Contract-read failures show retryable error states instead of indefinite loading placeholders, and unknown demo-market IDs show a dedicated not-found page. All contract writes are pinned to Sepolia and remain disabled while the connected wallet is on another network.
 
@@ -60,7 +60,7 @@ set +a
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment script reads `PRIVATE_KEY` directly from the environment and never prints it. The command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Copy only the factory address into `NEXT_PUBLIC_FACTORY_ADDRESS`, restart the frontend, and verify that the home page says it is loading live Sepolia markets.
+Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment script reads `PRIVATE_KEY` directly from the environment and never prints it. The command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Prepend the new factory to `NEXT_PUBLIC_FACTORY_ADDRESS` without removing factories that still own liabilities, restart the frontend, and verify that the home page loads markets from every configured factory.
 
 Run all local checks before deployment:
 
@@ -79,7 +79,7 @@ npm run build
 3. Open the new live market, request quotes for variable ETH amounts, and purchase outcomes from separate test wallets. Confirm that shares and implied probabilities update after confirmation.
 4. Confirm purchases stop at the trading deadline. After the resolution timestamp, connect the nominated arbitrator and resolve one outcome.
 5. Connect a winning participant to claim winning shares, then connect the creator to claim the remaining liquidity using the separate creator action.
-6. For cancellation testing, leave another market unresolved until seven days after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
+6. For cancellation testing on the replacement V1 deployment, leave another market unresolved until one hour after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
 7. Record the factory, market, and transaction links from Sepolia Etherscan for the walkthrough.
 
 ## Sepolia V1 deployment
@@ -105,6 +105,25 @@ Public happy-path transactions:
 - [Winner claim](https://sepolia.etherscan.io/tx/0x189b6e711b20a1bbf380612140fd0d5552fd9e1b8c697d886a026565737ec537) and [creator remainder claim](https://sepolia.etherscan.io/tx/0x72cdbae2c5463142e51cf6e713b78d2466e2f622023dcf83e6866e9c32a37537)
 
 The [cancellation-path market creation](https://sepolia.etherscan.io/tx/0x78c778976438cbaf334cacc8074b49da9749400fb2c5ec29e41b48c526820ca2) was deliberately left unresolved after [Yes](https://sepolia.etherscan.io/tx/0x7dd8fdeb6c69296cb7a5aad4f7f7cbb7f75c5b9bb1d76b2f00d76e48fc73f7e2) and [No](https://sepolia.etherscan.io/tx/0xe176bdb87d53b106bb8c86477cf50300f75c44f45d7d97c5284d5091d3336a29) purchases. Early cancellation was rejected, and its immutable seven-day grace period ends at **September 10, 2026 10:49:24 UTC**. Cancellation, participant refunds, creator remainder withdrawal, and repeat-claim rejection remain pending until that timestamp; the grace period was not shortened for testing.
+
+### Replacement V1 deployment
+
+The replacement V1 source at commit `90529479ffffa75f694f301e253ab0a720323a3d` reduces the cancellation grace period for newly deployed markets from seven days to one hour so the complete public cancellation workflow can be tested in a single session. This required a new factory deployment: the original factory and its markets are immutable and retain their seven-day grace period. The original pending market remains an active liability and must still be cancelled and settled through its original contract after its existing deadline, even though the replacement deployment's accelerated market completes the V1 cancellation milestone.
+
+- Factory: [`0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144`](https://sepolia.etherscan.io/address/0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144)
+- Deployment transaction: [`0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6`](https://sepolia.etherscan.io/tx/0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6)
+- Accelerated cancellation-path market: [`0x47e0393D0BcF7ef30C002f830C55a54eef992f87`](https://sepolia.etherscan.io/address/0x47e0393D0BcF7ef30C002f830C55a54eef992f87)
+
+The replacement factory was deployed in block `11630976` on September 4, 2026 at 03:49:24 UTC. Its address contains 8,646 bytes of runtime code, and `marketCount()` and `allMarkets()` return the accelerated market. The market reports a 3,600-second grace period. Trading closed at September 4, 2026 03:57:24 UTC, resolution began at 03:59:24 UTC, and cancellation became eligible at 04:59:24 UTC. Read-only simulations confirmed that an early cancellation reverted with `TooEarly` and a post-close purchase reverted with `TradingClosed`.
+
+The creator supplied 0.0001 ETH of liquidity, and two participants made opposing 0.00005 ETH purchases. The resulting market recorded 0.0002 ETH total collateral, 0.0001 ETH volume, and two bets. It was deliberately left unresolved. Participant one permissionlessly [cancelled it](https://sepolia.etherscan.io/tx/0xdf32b6d0ffc46b3d0e9eba31feab1affa077150dc969bcdf30f1d97a67a51249) at September 4, 2026 04:59:48 UTC, after which [participant one](https://sepolia.etherscan.io/tx/0xe6a1c7fa3b5db6f87c1d406df6b82709fe734e1e31bb0c25067c1f290798ffc5) and [participant two](https://sepolia.etherscan.io/tx/0x290ade67089ee4790a9f941482882c39f2e8b2a41ab50d652c1d28fa58bfebfe) each pulled their exact 0.00005 ETH refund, and the [creator pulled the 0.0001 ETH remainder](https://sepolia.etherscan.io/tx/0x530660665823e65dbe13502123c894f7e51791dd660fcd5bc8fbffde4c4a78c5). The final status is `Cancelled`, both participant contributions are zero, `creatorClaimed` is true, and the contract balance is zero. Read-only repeat participant and creator claim simulations reverted with `NothingToClaim`.
+
+Public setup transactions:
+
+- [Create accelerated market](https://sepolia.etherscan.io/tx/0x47c913b28c9fdbf4dc605b12fd0c524c1cdc560c9e648fe8b320d0beafdfc7cd)
+- [Buy Yes](https://sepolia.etherscan.io/tx/0x9994a9d43215d7e29a21f3c2d098cc6dfe4c87e59fd1b2de38545df143845e85) and [buy No](https://sepolia.etherscan.io/tx/0xfbbddfc4c6cfd61d7a40e5e16a4125c3afa0a75233204079390f9d39c1978f12)
+
+The run used 0.004100115744351425 Sepolia ETH in gas and sent 0.0002 Sepolia ETH in gross collateral, for a conservative gross spend of **0.004300115744351425 Sepolia ETH**, below the authorized 0.02 Sepolia ETH cap. Refunds were not netted against this total. Explorer source-code verification has not been submitted.
 
 The deployment and initial lifecycle charged approximately 0.007519 Sepolia ETH in gas plus sent collateral, below the authorized 0.025 ETH cap. A complete public-testnet lifecycle still requires externally supplied deployment credentials, test ETH, and independent creator/arbitrator/participant wallets. Local tests do not substitute for the public-network smoke test.
 

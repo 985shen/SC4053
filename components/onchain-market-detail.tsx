@@ -435,7 +435,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         {status === 0 && resolutionReady && !cancellationReady && (
           <p className="fine">
             Awaiting arbitrator resolution. Cancellation becomes available after
-            the seven-day grace period.
+            the on-chain grace period.
           </p>
         )}
         {status !== 0 && (
