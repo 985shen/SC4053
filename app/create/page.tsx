@@ -14,6 +14,7 @@ import {
   factoryAbi,
   factoryAddress,
   factoryConfigurationError,
+  v2FactoryAddress,
 } from "@/lib/contracts";
 
 export default function Create() {
@@ -23,11 +24,13 @@ export default function Create() {
   const [outcomes, setOutcomes] = useState(["Yes", "No"]);
   const [validationError, setValidationError] = useState<string>();
   const isSepolia = chainId === sepolia.id;
+  const creationFactory = v2FactoryAddress ?? factoryAddress;
+  const creationVersion = v2FactoryAddress ? "V2" : "V1";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(undefined);
-    if (!factoryAddress || !account || !isSepolia) return;
+    if (!creationFactory || !account || !isSepolia) return;
     const data = new FormData(event.currentTarget);
     const arbitrator = String(data.get("arbitrator"));
     const normalizedOutcomes = outcomes.map((outcome) => outcome.trim());
@@ -80,7 +83,7 @@ export default function Create() {
     }
 
     writeContract({
-      address: factoryAddress,
+      address: creationFactory,
       abi: factoryAbi,
       functionName: "createMarket",
       args: [
@@ -114,15 +117,16 @@ export default function Create() {
         <h1>Create a market</h1>
         <p>
           Define a clear question, seed its liquidity, and choose an independent
-          arbitrator.
+          arbitrator. New markets currently use {creationVersion}.
         </p>
         {factoryConfigurationError ? (
           <p className="formMessage error">
-            NEXT_PUBLIC_FACTORY_ADDRESS is not a valid Ethereum address.
+            NEXT_PUBLIC_FACTORY_ADDRESS or NEXT_PUBLIC_V2_FACTORY_ADDRESS is not
+            a valid Ethereum address.
           </p>
-        ) : !factoryAddress ? (
+        ) : !creationFactory ? (
           <p className="formMessage error">
-            Set NEXT_PUBLIC_FACTORY_ADDRESS before creating an on-chain market.
+            Set a V1 or V2 factory address before creating an on-chain market.
           </p>
         ) : null}
         <form onSubmit={submit}>
@@ -222,7 +226,7 @@ export default function Create() {
           <button
             className="primary wide"
             disabled={
-              !factoryAddress || !isConnected || !isSepolia || isPending
+              !creationFactory || !isConnected || !isSepolia || isPending
             }
           >
             {!isConnected

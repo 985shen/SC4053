@@ -24,8 +24,19 @@ vi.mock("@/lib/contracts", () => ({
     "0x0000000000000000000000000000000000000001",
     "0x0000000000000000000000000000000000000003",
   ],
+  configuredFactories: [
+    {
+      address: "0x0000000000000000000000000000000000000001",
+      version: "v1",
+    },
+    {
+      address: "0x0000000000000000000000000000000000000003",
+      version: "v1",
+    },
+  ],
   factoryConfigurationError: false,
   marketAbi: [],
+  v2MarketAbi: [],
 }));
 
 vi.mock("wagmi", () => ({

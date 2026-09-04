@@ -16,6 +16,7 @@ Configure `.env.local` without committing it:
 
 ```dotenv
 NEXT_PUBLIC_FACTORY_ADDRESS=0xReplacementFactoryAddress,0xOriginalFactoryAddress
+NEXT_PUBLIC_V2_FACTORY_ADDRESS=0xV2FactoryAddress
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -28,17 +29,17 @@ Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls 
 
 The repository-managed `.cursor/environment.json` prepares Cursor Cloud Agent environments automatically. Its install step runs `npm ci` and `npm run contracts:compile`, and its `dev` terminal starts `npm run dev` with the Next.js application exposed on port 3000. The first environment build requires internet access to download npm packages and the pinned Solidity compiler.
 
-Cloud Agents start in the safe demo-catalog mode unless `NEXT_PUBLIC_FACTORY_ADDRESS` is supplied through the environment. Live Sepolia discovery and contract deployment still require the externally configured variables described above. Add secrets through the Cloud Agent environment settings; never place a private key, seed phrase, or credentialed RPC URL in `.cursor/environment.json` or any committed file.
+Cloud Agents start in the safe demo-catalog mode unless a V1 or V2 factory address is supplied through the environment. Live Sepolia discovery and contract deployment still require the externally configured variables described above. Add secrets through the Cloud Agent environment settings; never place a private key, seed phrase, or credentialed RPC URL in `.cursor/environment.json` or any committed file.
 
 Browser-injected wallets are always available. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` to a project ID from WalletConnect Cloud to additionally enable the WalletConnect QR-code option; when it is empty, the application omits WalletConnect without disabling injected wallets.
 The frontend uses viem's default Sepolia transport when `NEXT_PUBLIC_SEPOLIA_RPC_URL` is empty. Set it to a credential-free public Sepolia endpoint if that default is unavailable in the local environment; never expose an authenticated RPC URL through a `NEXT_PUBLIC_` variable.
 On narrow screens, the navigation condenses its brand and keeps both wallet choices in a single compact row; connection errors expand the navigation instead of overlapping page content.
 
-Set `NEXT_PUBLIC_FACTORY_ADDRESS` to a comma-separated, newest-first list after deploying `PredictionMarketFactory`. The first address receives new market creation transactions, while the interface discovers markets from every listed factory so earlier liabilities remain accessible. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
+Set `NEXT_PUBLIC_FACTORY_ADDRESS` to the comma-separated, newest-first V1 factory list and `NEXT_PUBLIC_V2_FACTORY_ADDRESS` to the separately versioned V2 list. When V2 is configured, its first factory receives new market creation transactions; otherwise creation falls back to the first V1 factory. The interface discovers markets from every configured factory and routes each market through its matching ABI so earlier liabilities remain accessible. Until a factory is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data.
 
 The configured factory address is validated before any RPC request. Contract-read failures show retryable error states instead of indefinite loading placeholders, and unknown demo-market IDs show a dedicated not-found page. All contract writes are pinned to Sepolia and remain disabled while the connected wallet is on another network.
 
-Live market cards participate in the Open/Closed filters and show lifecycle status, outcome probabilities, trading and resolution dates, collateral, and total bet count. Cards move between the filters at the exact trading deadline. Market details also display cumulative trading volume, the connected wallet's non-transferable shares for every outcome, and a market-wide purchase history reconstructed from public `SharesBought` events using provider-friendly bounded block ranges, with links to the Sepolia transactions. Participant settlement remains pull-based; displaying events does not require storing or iterating over a bettor list in the contract.
+Live market cards participate in the Open/Closed filters and show lifecycle status, outcome probabilities, trading and resolution dates, collateral, and total bet count. Cards move between the filters at the exact trading deadline. Market details also display cumulative trading volume, the connected wallet's available shares for every outcome, and a market-wide purchase history reconstructed from public `SharesBought` events using provider-friendly bounded block ranges, with links to the Sepolia transactions. V2 pages additionally show escrowed shares and reconstruct sell orders from public events before confirming their current contract state. Participant settlement remains pull-based; displaying events does not require storing or iterating over a bettor list in the contract.
 
 Market creation validates unique non-empty outcomes, future ordered timestamps, positive liquidity, and an arbitrator address independent from the creator before requesting a transaction. The contract independently enforces the creator/arbitrator separation. Multi-outcome probabilities are normalized to exactly 100% at contract precision and displayed with two decimal places.
 
@@ -58,9 +59,11 @@ set -a
 source .env.local
 set +a
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+# V2 only, after a separate preflight and explicit spending authorization:
+bash scripts/forge.sh script script/DeployV2.s.sol:DeployV2 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment script reads `PRIVATE_KEY` directly from the environment and never prints it. The command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Prepend the new factory to `NEXT_PUBLIC_FACTORY_ADDRESS` without removing factories that still own liabilities, restart the frontend, and verify that the home page loads markets from every configured factory.
+Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment scripts read `PRIVATE_KEY` directly from the environment and never print it. Each command prints its public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). After an authorized V1 deployment, prepend its factory to `NEXT_PUBLIC_FACTORY_ADDRESS`; after an authorized V2 deployment, prepend its factory to `NEXT_PUBLIC_V2_FACTORY_ADDRESS`. Never remove a factory that still owns liabilities. Restart the frontend and verify that the home page labels and loads markets from every configured factory version.
 
 Run all local checks before deployment:
 
@@ -129,16 +132,16 @@ The deployment and initial lifecycle charged approximately 0.007519 Sepolia ETH 
 
 ## V2 roadmap: fully on-chain order book
 
-V2 will satisfy the position-exit requirement with a fully on-chain peer-to-peer order book, not AMM sell-back. A seller will escrow existing outcome shares in a fixed-price order stored by ID in the market contract. A buyer will fill a specified order directly, with support for partial fills, seller cancellation, expiry no later than the trading deadline, and protection against stale or changed orders. The contract will not iterate over orders or bettors to find matches.
+V2 satisfies the position-exit requirement with a fully on-chain peer-to-peer order book, not AMM sell-back. A seller escrows existing outcome shares in a fixed-price order stored by ID in the market contract. A buyer fills a specified order directly, with support for partial fills, seller cancellation, expiry no later than the trading deadline, and protection against stale or changed orders. The contract does not iterate over orders or bettors to find matches.
 
-Order creation, fills, cancellations, and escrow recovery will emit sufficient events for the frontend to reconstruct the active book from bounded Sepolia log scans and then confirm current contract state. No database will be required for correctness. A future indexer may cache public order data for faster discovery, but contract storage will remain authoritative and all fills, cancellations, ownership changes, and settlement rights will be enforced on-chain.
+Order creation, fills, cancellations, and escrow recovery emit sufficient events for the frontend to reconstruct the active book from bounded Sepolia log scans and then confirm current contract state. No database is required for correctness. A future indexer may cache public order data for faster discovery, but contract storage remains authoritative and all fills, cancellations, ownership changes, and settlement rights are enforced on-chain.
 
-Buyer payments will accrue as seller-specific pull payments rather than being pushed during a fill. Secondary trades will transfer only shares that were already issued, must not create additional redemption liability, and will stop exactly at `closeTime`. Unfilled escrowed shares will remain recoverable after trading closes. V2 will use separately versioned contracts, factory configuration, and ABIs so existing V1 markets and liabilities remain unchanged and accessible.
+Buyer payments accrue as fee-free, seller-specific pull payments rather than being pushed during a fill. A proportional per-outcome cancellation cost basis moves with every fill so a cancellation refund follows the current holder. Secondary trades transfer only shares that were already issued, cannot create additional redemption liability, and stop exactly at `closeTime`. Unfilled escrowed shares remain recoverable after trading closes. V2 uses separately versioned contracts, factory configuration, and ABIs so existing V1 markets and liabilities remain unchanged and accessible.
 
 ## Known limitations
 
-CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. It has no selling, transferable shares, ERC-20 collateral, fees, reputation system, or decentralized dispute process. The fixed-product arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. Deployed V1 markets have no selling or transferable shares; the separately versioned, currently undeployed V2 adds only sell-side order-book transfers. The project has no ERC-20 collateral, protocol fees, reputation system, or decentralized dispute process. The fixed-product and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. The MVP intentionally excludes selling shares, ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.
+Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. V1 excludes selling shares, while V2 remains disabled until validation, review, deployment authorization, and a live smoke test are complete. All current versions exclude ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.

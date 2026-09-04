@@ -24,6 +24,12 @@ const mockState = vi.hoisted(() => ({
   shares: 15n * 10n ** 17n,
   status: 1,
   winningOutcome: 0n,
+  version: 1n,
+  secondaryVolume: 0n,
+}));
+
+vi.mock("@/components/v2-order-book", () => ({
+  V2OrderBook: () => <p>V2 order book</p>,
 }));
 
 vi.mock("wagmi", () => ({
@@ -31,6 +37,14 @@ vi.mock("wagmi", () => ({
     address: mockState.account,
     chainId: mockState.chainId,
   })),
+  useReadContract: vi.fn(({ functionName }: { functionName: string }) => {
+    if (functionName === "totalSecondaryVolume") {
+      return { data: mockState.secondaryVolume, isError: false };
+    }
+    return mockState.version === 2n
+      ? { data: 2n, isError: false }
+      : { data: undefined, isError: true };
+  }),
   useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
     contracts.length === 1
       ? {
@@ -39,12 +53,15 @@ vi.mock("wagmi", () => ({
           isSuccess: mockState.quoteReady,
           refetch: vi.fn(),
         }
-      : contracts.length === 3
+      : contracts.length === 3 || contracts.length === 5
         ? {
             data: [
               { result: mockState.shares },
               { result: 0n },
               { result: mockState.contribution },
+              ...(contracts.length === 5
+                ? [{ result: 0n }, { result: 0n }]
+                : []),
             ],
             refetch: vi.fn(),
           }
@@ -123,7 +140,33 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.shares = 15n * 10n ** 17n;
     mockState.status = 1;
     mockState.winningOutcome = 0n;
+    mockState.version = 1n;
+    mockState.secondaryVolume = 0n;
     writeContract.mockClear();
+  });
+
+  it("detects a V2 contract without a version query parameter", () => {
+    mockState.version = 2n;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("V2 order book")).toBeInTheDocument();
+    expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("preserves a configured V2 hint during a transient version-read failure", () => {
+    mockState.version = 1n;
+    render(<OnchainMarketDetail address={market} version="v2" />);
+
+    expect(screen.getByText("V2 order book")).toBeInTheDocument();
+    expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("includes V2 secondary fills in displayed trading volume", () => {
+    mockState.version = 2n;
+    mockState.secondaryVolume = 5n * 10n ** 17n;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("1.5 ETH")).toBeInTheDocument();
   });
   afterEach(() => {
     cleanup();

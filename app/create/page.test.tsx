@@ -15,6 +15,7 @@ vi.mock("@/components/wallet-button", () => ({
 vi.mock("@/lib/contracts", () => ({
   factoryAbi: [],
   factoryAddress: "0x0000000000000000000000000000000000000001",
+  v2FactoryAddress: undefined,
   factoryConfigurationError: false,
 }));
 
