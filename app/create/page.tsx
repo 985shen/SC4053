@@ -121,7 +121,8 @@ export default function Create() {
         </p>
         {factoryConfigurationError ? (
           <p className="formMessage error">
-            NEXT_PUBLIC_FACTORY_ADDRESS is not a valid Ethereum address.
+            NEXT_PUBLIC_FACTORY_ADDRESS or NEXT_PUBLIC_V2_FACTORY_ADDRESS is not
+            a valid Ethereum address.
           </p>
         ) : !creationFactory ? (
           <p className="formMessage error">

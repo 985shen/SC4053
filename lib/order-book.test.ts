@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyOrderLifecycleUpdates,
   formatLocalDateTime,
   parsePricePercentage,
   orderIdsToRefresh,
@@ -44,11 +45,27 @@ describe("V2 order pricing", () => {
     expect(
       orderIdsToRefresh(
         [
-          { id: 1n, sharesRemaining: 0n },
-          { id: 2n, sharesRemaining: 5n },
+          { id: 1n, sharesRemaining: 0n, expiry: 200n },
+          { id: 2n, sharesRemaining: 5n, expiry: 200n },
         ],
         [1n, 2n, 3n],
+        100n,
+        300n,
       ),
     ).toEqual([2n, 3n]);
+  });
+
+  it("stops polling expired orders and applies terminal lifecycle events", () => {
+    const cached = [
+      { id: 1n, sharesRemaining: 5n, expiry: 100n },
+      { id: 2n, sharesRemaining: 5n, expiry: 300n },
+    ];
+    expect(orderIdsToRefresh(cached, [], 100n, 400n)).toEqual([2n]);
+    expect(
+      applyOrderLifecycleUpdates(cached, [{ id: 1n, sharesRemaining: 0n }]),
+    ).toEqual([
+      { id: 1n, sharesRemaining: 0n, expiry: 100n },
+      { id: 2n, sharesRemaining: 5n, expiry: 300n },
+    ]);
   });
 });

@@ -14,6 +14,7 @@ import { sepolia } from "wagmi/chains";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
 import { v2MarketAbi } from "@/lib/contracts";
 import {
+  applyOrderLifecycleUpdates,
   formatLocalDateTime,
   orderIdsToRefresh,
   parsePricePercentage,
@@ -74,7 +75,7 @@ export function V2OrderBook({
     queryFn: async () => {
       const cached =
         queryClient.getQueryData<Order[]>(["v2-orders", address]) ?? [];
-      return loadOrders(publicClient!, address, nextOrderId, cached);
+      return loadOrders(publicClient!, address, nextOrderId, closeTime, cached);
     },
     enabled: Boolean(publicClient),
     refetchInterval: 15_000,
@@ -83,7 +84,35 @@ export function V2OrderBook({
   useWatchContractEvent({
     address,
     abi: v2MarketAbi,
-    onLogs: () => {
+    onLogs: (logs) => {
+      const updates = logs.flatMap((log) => {
+        const lifecycle = log as {
+          eventName?: string;
+          args?: { orderId?: bigint; sharesRemaining?: bigint };
+        };
+        if (lifecycle.args?.orderId === undefined) return [];
+        if (lifecycle.eventName === "SellOrderFilled") {
+          return [
+            {
+              id: lifecycle.args.orderId,
+              sharesRemaining: lifecycle.args.sharesRemaining ?? 0n,
+            },
+          ];
+        }
+        if (
+          lifecycle.eventName === "SellOrderCancelled" ||
+          lifecycle.eventName === "SellOrderRecovered"
+        ) {
+          return [{ id: lifecycle.args.orderId, sharesRemaining: 0n }];
+        }
+        return [];
+      });
+      if (updates.length) {
+        queryClient.setQueryData<Order[]>(
+          ["v2-orders", address],
+          (cached = []) => applyOrderLifecycleUpdates(cached, updates),
+        );
+      }
       void state.refetch();
       void proceedsState.refetch();
       void orders.refetch();
@@ -340,6 +369,7 @@ async function loadOrders(
   client: PublicClient,
   address: Address,
   nextOrderId: bigint,
+  closeTime: bigint,
   cached: Order[],
 ): Promise<Order[]> {
   if (nextOrderId <= 1n) return cached;
@@ -360,7 +390,12 @@ async function loadOrders(
     });
     discoveredIds = created.map((event) => event.args.orderId!);
   }
-  const ids = orderIdsToRefresh(cached, discoveredIds);
+  const ids = orderIdsToRefresh(
+    cached,
+    discoveredIds,
+    BigInt(Math.floor(Date.now() / 1000)),
+    closeTime,
+  );
   if (!ids.length) return cached;
   const states = await Promise.all(
     ids.map((orderId) =>

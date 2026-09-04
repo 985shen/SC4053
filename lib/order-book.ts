@@ -39,14 +39,40 @@ export function validateOrderExpiry(
 
 /** Returns active cached IDs plus IDs that have not been loaded before. */
 export function orderIdsToRefresh(
-  cached: ReadonlyArray<{ id: bigint; sharesRemaining: bigint }>,
+  cached: ReadonlyArray<{
+    id: bigint;
+    sharesRemaining: bigint;
+    expiry: bigint;
+  }>,
   discoveredIds: readonly bigint[],
+  now: bigint,
+  closeTime: bigint,
 ): bigint[] {
   const cachedIds = new Set(cached.map((order) => order.id));
   return [
     ...cached
-      .filter((order) => order.sharesRemaining > 0n)
+      .filter(
+        (order) =>
+          order.sharesRemaining > 0n && order.expiry > now && now < closeTime,
+      )
       .map((order) => order.id),
     ...discoveredIds.filter((id) => !cachedIds.has(id)),
   ];
+}
+
+export function applyOrderLifecycleUpdates<
+  T extends { id: bigint; sharesRemaining: bigint },
+>(
+  cached: readonly T[],
+  updates: readonly { id: bigint; sharesRemaining: bigint }[],
+): T[] {
+  const remainingById = new Map(
+    updates.map((update) => [update.id, update.sharesRemaining]),
+  );
+  return cached.map((order) => {
+    const sharesRemaining = remainingById.get(order.id);
+    return sharesRemaining === undefined
+      ? order
+      : { ...order, sharesRemaining };
+  });
 }
