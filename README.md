@@ -58,9 +58,9 @@ npm run contracts:test
 set -a
 source .env.local
 set +a
-bash scripts/forge.sh script contracts/script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 # V2 only, after a separate preflight and explicit spending authorization:
-bash scripts/forge.sh script contracts/script/DeployV2.s.sol:DeployV2 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+bash scripts/forge.sh script script/DeployV2.s.sol:DeployV2 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
 Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment scripts read `PRIVATE_KEY` directly from the environment and never print it. Each command prints its public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). After an authorized V1 deployment, prepend its factory to `NEXT_PUBLIC_FACTORY_ADDRESS`; after an authorized V2 deployment, prepend its factory to `NEXT_PUBLIC_V2_FACTORY_ADDRESS`. Never remove a factory that still owns liabilities. Restart the frontend and verify that the home page labels and loads markets from every configured factory version.
