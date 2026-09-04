@@ -16,6 +16,7 @@ import { v2MarketAbi } from "@/lib/contracts";
 import {
   applyOrderLifecycleUpdates,
   formatLocalDateTime,
+  hasLifecycleCounterRollback,
   orderIdsToRefresh,
   parsePricePercentage,
   quoteOrderPayment,
@@ -94,12 +95,18 @@ export function V2OrderBook({
         totalRecoveries,
       ] as const;
       const previousLifecycleCounts = lastLifecycleCounts.current;
-      const lifecycleAdvanced =
+      const lifecycleChanged =
         cached.length > 0 &&
         (previousLifecycleCounts === undefined ||
           currentLifecycleCounts.some(
-            (count, index) => count > previousLifecycleCounts[index],
+            (count, index) => count !== previousLifecycleCounts[index],
           ));
+      const lifecycleRolledBack =
+        previousLifecycleCounts !== undefined &&
+        hasLifecycleCounterRollback(
+          previousLifecycleCounts,
+          currentLifecycleCounts,
+        );
       const loaded = await loadOrders(
         publicClient!,
         address,
@@ -109,7 +116,8 @@ export function V2OrderBook({
         totalRecoveries,
         closeTime,
         cached,
-        lifecycleAdvanced,
+        lifecycleChanged,
+        lifecycleRolledBack,
       );
       lastLifecycleCounts.current = [...currentLifecycleCounts];
       return loaded;
@@ -431,10 +439,11 @@ async function loadOrders(
   totalRecoveries: bigint,
   closeTime: bigint,
   cached: Order[],
-  lifecycleAdvanced: boolean,
+  lifecycleChanged: boolean,
+  lifecycleRolledBack: boolean,
 ): Promise<Order[]> {
   if (nextOrderId <= 1n) return cached;
-  if (BigInt(cached.length) < nextOrderId - 1n) {
+  if (lifecycleRolledBack || BigInt(cached.length) < nextOrderId - 1n) {
     return reconstructOrderHistory(
       client,
       address,
@@ -449,7 +458,7 @@ async function loadOrders(
     [],
     BigInt(Math.floor(Date.now() / 1000)),
     closeTime,
-    lifecycleAdvanced,
+    lifecycleChanged,
   );
   if (!ids.length) return cached;
   const states = await Promise.all(
