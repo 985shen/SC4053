@@ -8,14 +8,16 @@ Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
 only and must never be treated as production- or mainnet-ready.
 
 V1 implements Requirements 1 and 2 and is deployed on Sepolia. Its happy-path
-live test is complete, but the V1 live-testing milestone remains open until the
-cancellation-path market reaches the immutable seven-day grace deadline, its
-cancellation and pull-payment transactions are completed, and the public
+live test is complete. The project has approved a replacement V1 deployment
+whose newly created markets use a one-hour cancellation grace period so the
+remaining cancellation and pull-payment workflow can be completed in one
+session. The replacement live-test evidence is not complete until its public
 results are documented.
 
-The immediate outstanding objective is to finish that V1 cancellation follow-up
-after **September 10, 2026 10:49:24 UTC**. Do not start V2 implementation until
-the follow-up is complete and documented. Afterward, preserve V1 as an
+The immediate outstanding objective is to deploy and finish the replacement V1
+cancellation follow-up under the authorized **0.02 Sepolia ETH** aggregate cap.
+Do not start V2 implementation until the follow-up is complete and documented.
+Afterward, preserve V1 as an
 immutable, supported version while the remaining requirements are delivered as
 separately versioned contracts:
 
@@ -41,8 +43,8 @@ independently deployable, testable, and selectable by the frontend.
   independent arbitrator.
 - Buy outcome shares using variable ETH amounts, quote gating, and three-percent
   slippage protection.
-- Resolve as the nominated arbitrator, cancel unresolved markets after the
-  seven-day grace period, and claim winner payouts, cancellation refunds, and
+- Resolve as the nominated arbitrator, cancel unresolved replacement-V1 markets
+  after the one-hour grace period, and claim winner payouts, cancellation refunds, and
   creator remainders through pull payments.
 - Use injected wallets without WalletConnect configuration. WalletConnect is
   optional, wrong-network writes are blocked, and all writes target Sepolia.
@@ -71,11 +73,12 @@ live-test evidence.
 - The live workflow covered creation, opposing purchases, quotes and slippage,
   deadline enforcement, authorization failures, resolution, pull claims,
   repeat-claim rejection, event history, and locally hosted frontend discovery.
-- The immutable seven-day cancellation delay was preserved rather than shortened
-  for testing. After September 10, 2026 10:49:24 UTC, cancel the market, have
-  both participants pull their refunds, have the creator pull the remainder,
-  confirm repeat claims fail, and add every public transaction to `README.md`.
-  This is an outstanding V1 objective, not deferred V2 work.
+- The original market's immutable seven-day cancellation delay remains unchanged.
+  After September 10, 2026 10:49:24 UTC, cancel that market, have both
+  participants pull their refunds, have the creator pull the remainder, confirm
+  repeat claims fail, and add every public transaction to `README.md`. Those
+  liabilities remain outstanding even though the replacement one-hour market is
+  now the evidence used to complete the V1 live-testing milestone.
 - Initial deployment and lifecycle activity charged approximately 0.007519
   Sepolia ETH in gas plus sent collateral, within the authorized 0.025 ETH cap.
 
@@ -112,7 +115,8 @@ all immutable deployments and their liabilities.
 - Never iterate over bettors; keep settlement pull-based.
 - Trading ends exactly at `closeTime`; resolution begins at `resolutionTime`.
 - Only the nominated arbitrator resolves.
-- Anyone may cancel an unresolved market after the seven-day grace period.
+- Anyone may cancel an unresolved replacement-V1 market after the one-hour grace
+  period; original deployed markets retain their immutable seven-day period.
 - Creator and arbitrator remain independent.
 - One winning share redeems for one wei.
 - Quote rounding favors pool solvency.
@@ -128,10 +132,11 @@ all immutable deployments and their liabilities.
 
 ### Outstanding V1 follow-up — Requirements 1 and 2
 
-Complete and document the cancellation-path transactions after the seven-day
-grace deadline. V1 live testing is not complete until cancellation, both
+Deploy and document a replacement-V1 cancellation-path market using the one-hour
+grace period. V1 live testing is not complete until cancellation, both
 participant refunds, the creator remainder claim, and repeat-claim rejection are
-verified on Sepolia and their public evidence is recorded.
+verified on Sepolia and their public evidence is recorded. Continue to track and
+settle the original seven-day market through its immutable contract.
 
 ### V2 — Requirement 3
 

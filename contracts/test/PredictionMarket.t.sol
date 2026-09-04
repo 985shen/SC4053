@@ -80,6 +80,7 @@ contract PredictionMarketTest {
     }
 
     function testInitialisesBalancedPool() public view {
+        require(market.GRACE_PERIOD() == 1 hours, "grace period");
         require(market.outcomeCount() == 2, "outcome count");
         require(market.poolBalances(0) == 1 ether, "yes balance");
         require(market.poolBalances(1) == 1 ether, "no balance");

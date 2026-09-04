@@ -103,7 +103,7 @@ function stateData() {
     { result: mockState.status },
     { result: mockState.winningOutcome },
     { result: mockState.creatorClaimed },
-    { result: 7n * 24n * 60n * 60n },
+    { result: 60n * 60n },
     { result: 2n * 10n ** 18n },
     { result: 1n * 10n ** 18n },
     { result: 2n },
@@ -241,7 +241,7 @@ describe("OnchainMarketDetail settlement", () => {
 
     cleanup();
     mockState.resolutionTime = BigInt(
-      Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60 - 1,
+      Math.floor(Date.now() / 1000) - 60 * 60 - 1,
     );
     render(<OnchainMarketDetail address={market} />);
     expect(

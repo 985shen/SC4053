@@ -79,7 +79,7 @@ npm run build
 3. Open the new live market, request quotes for variable ETH amounts, and purchase outcomes from separate test wallets. Confirm that shares and implied probabilities update after confirmation.
 4. Confirm purchases stop at the trading deadline. After the resolution timestamp, connect the nominated arbitrator and resolve one outcome.
 5. Connect a winning participant to claim winning shares, then connect the creator to claim the remaining liquidity using the separate creator action.
-6. For cancellation testing, leave another market unresolved until seven days after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
+6. For cancellation testing on the replacement V1 deployment, leave another market unresolved until one hour after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
 7. Record the factory, market, and transaction links from Sepolia Etherscan for the walkthrough.
 
 ## Sepolia V1 deployment
@@ -105,6 +105,12 @@ Public happy-path transactions:
 - [Winner claim](https://sepolia.etherscan.io/tx/0x189b6e711b20a1bbf380612140fd0d5552fd9e1b8c697d886a026565737ec537) and [creator remainder claim](https://sepolia.etherscan.io/tx/0x72cdbae2c5463142e51cf6e713b78d2466e2f622023dcf83e6866e9c32a37537)
 
 The [cancellation-path market creation](https://sepolia.etherscan.io/tx/0x78c778976438cbaf334cacc8074b49da9749400fb2c5ec29e41b48c526820ca2) was deliberately left unresolved after [Yes](https://sepolia.etherscan.io/tx/0x7dd8fdeb6c69296cb7a5aad4f7f7cbb7f75c5b9bb1d76b2f00d76e48fc73f7e2) and [No](https://sepolia.etherscan.io/tx/0xe176bdb87d53b106bb8c86477cf50300f75c44f45d7d97c5284d5091d3336a29) purchases. Early cancellation was rejected, and its immutable seven-day grace period ends at **September 10, 2026 10:49:24 UTC**. Cancellation, participant refunds, creator remainder withdrawal, and repeat-claim rejection remain pending until that timestamp; the grace period was not shortened for testing.
+
+### Replacement V1 deployment
+
+The replacement V1 source reduces the cancellation grace period for newly deployed markets from seven days to one hour so the complete public cancellation workflow can be tested in a single session. This requires a new factory deployment: the original factory and its markets are immutable and retain their seven-day grace period. The original pending market remains an active liability and must still be cancelled and settled through its original contract after its existing deadline, even though the replacement deployment's accelerated market will serve as the V1 cancellation milestone evidence.
+
+Replacement factory, accelerated cancellation-market, transaction, and result metadata will be added after the authorized Sepolia run. The run is limited to **0.02 Sepolia ETH** in aggregate gas and sent collateral.
 
 The deployment and initial lifecycle charged approximately 0.007519 Sepolia ETH in gas plus sent collateral, below the authorized 0.025 ETH cap. A complete public-testnet lifecycle still requires externally supplied deployment credentials, test ETH, and independent creator/arbitrator/participant wallets. Local tests do not substitute for the public-network smoke test.
 
