@@ -5,6 +5,7 @@ import { formatEther, parseEther, type Address } from "viem";
 import {
   useAccount,
   usePublicClient,
+  useReadContract,
   useReadContracts,
   useWaitForTransactionReceipt,
   useWatchContractEvent,
@@ -18,12 +19,24 @@ import { scanEventLogsInChunks } from "@/lib/event-logs";
 
 export function OnchainMarketDetail({
   address,
-  version = "v1",
+  version,
 }: {
   address: Address;
   version?: ContractVersion;
 }) {
-  const contractAbi = version === "v2" ? v2MarketAbi : marketAbi;
+  const versionRead = useReadContract({
+    address,
+    abi: v2MarketAbi,
+    functionName: "VERSION",
+    query: { enabled: true, retry: false },
+  });
+  const detectedVersion: ContractVersion =
+    versionRead.data === 2n
+      ? "v2"
+      : versionRead.isError
+        ? "v1"
+        : (version ?? "v1");
+  const contractAbi = detectedVersion === "v2" ? v2MarketAbi : marketAbi;
   const { address: account, chainId } = useAccount();
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
@@ -62,12 +75,12 @@ export function OnchainMarketDetail({
             address,
             abi: contractAbi,
             functionName:
-              version === "v2"
+              detectedVersion === "v2"
                 ? ("cancellationBasis" as const)
                 : ("contributions" as const),
             args: [account] as const,
           },
-          ...(version === "v2"
+          ...(detectedVersion === "v2"
             ? outcomes.map((_, index) => ({
                 address,
                 abi: v2MarketAbi,
@@ -250,7 +263,7 @@ export function OnchainMarketDetail({
     <div className="detail">
       <section>
         <span className={`badge ${status === 0 ? "live" : ""}`}>
-          V{version === "v2" ? "2" : "1"} · {statusLabel}
+          V{detectedVersion === "v2" ? "2" : "1"} · {statusLabel}
         </span>
         <h1>{question}</h1>
         <p className="lead">{description}</p>
@@ -326,7 +339,7 @@ export function OnchainMarketDetail({
                     (positions.data?.[index]?.result as bigint | undefined) ??
                       0n,
                   )}
-                  {version === "v2" && (
+                  {detectedVersion === "v2" && (
                     <small>
                       {" "}
                       available ·{" "}
@@ -342,7 +355,7 @@ export function OnchainMarketDetail({
             ))}
           </div>
         )}
-        {version === "v2" && closeTime && (
+        {detectedVersion === "v2" && closeTime && (
           <V2OrderBook
             address={address}
             outcomes={outcomes}

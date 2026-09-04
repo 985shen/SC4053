@@ -7,12 +7,17 @@ import {
   useAccount,
   useReadContracts,
   useWaitForTransactionReceipt,
+  useWatchContractEvent,
   useWriteContract,
 } from "wagmi";
 import { sepolia } from "wagmi/chains";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
 import { v2MarketAbi } from "@/lib/contracts";
-import { parsePricePercentage, quoteOrderPayment } from "@/lib/order-book";
+import {
+  formatLocalDateTime,
+  parsePricePercentage,
+  quoteOrderPayment,
+} from "@/lib/order-book";
 
 type Order = {
   id: bigint;
@@ -64,6 +69,16 @@ export function V2OrderBook({
     queryKey: ["v2-orders", address, nextOrderId.toString()],
     queryFn: async () => loadOrders(publicClient!, address, nextOrderId),
     enabled: Boolean(publicClient),
+    refetchInterval: 15_000,
+  });
+  useWatchContractEvent({
+    address,
+    abi: v2MarketAbi,
+    onLogs: () => {
+      void state.refetch();
+      void proceedsState.refetch();
+      void orders.refetch();
+    },
   });
   const visibleOrders = useMemo(
     () =>
@@ -175,7 +190,7 @@ export function V2OrderBook({
             id="sell-expiry"
             name="expiry"
             type="datetime-local"
-            max={new Date(Number(closeTime) * 1000).toISOString().slice(0, 16)}
+            max={formatLocalDateTime(Number(closeTime) * 1000)}
             required
           />
           <button

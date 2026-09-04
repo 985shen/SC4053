@@ -18,3 +18,10 @@ export function quoteOrderPayment(shares: bigint, priceWad: bigint): bigint {
   }
   return (shares * priceWad + PRICE_SCALE - 1n) / PRICE_SCALE;
 }
+
+/** Formats a Unix timestamp for a datetime-local input without converting it to UTC fields. */
+export function formatLocalDateTime(timestampMs: number): string {
+  const value = new Date(timestampMs);
+  const pad = (part: number) => part.toString().padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+}

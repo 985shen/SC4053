@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parsePricePercentage, quoteOrderPayment } from "./order-book";
+import {
+  formatLocalDateTime,
+  parsePricePercentage,
+  quoteOrderPayment,
+} from "./order-book";
 
 describe("V2 order pricing", () => {
   it("converts percentages to the contract price scale", () => {
@@ -17,5 +21,10 @@ describe("V2 order pricing", () => {
   it("rounds fill payments upward", () => {
     expect(quoteOrderPayment(3n, 5n * 10n ** 17n)).toBe(2n);
     expect(quoteOrderPayment(2n, 5n * 10n ** 17n)).toBe(1n);
+  });
+
+  it("formats datetime bounds from local wall-clock fields", () => {
+    const localClose = new Date(2030, 4, 6, 7, 8).getTime();
+    expect(formatLocalDateTime(localClose)).toBe("2030-05-06T07:08");
   });
 });
