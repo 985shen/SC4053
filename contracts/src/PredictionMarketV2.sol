@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 /// @title A fully-collateralised, multi-outcome prediction market
-/// @notice V2 adds a fully on-chain, sell-only secondary order book.
+/// @notice V2 preserves V1.2 functionality and adds a fully on-chain sell-only order book.
 contract PredictionMarketV2 {
     uint256 public constant VERSION = 2;
     uint256 public constant PRICE_SCALE = 1e18;

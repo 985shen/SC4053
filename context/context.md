@@ -7,35 +7,50 @@ Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
 Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
 only and must never be treated as production- or mainnet-ready.
 
-V1 implements Requirements 1 and 2 and is deployed on Sepolia. Its happy-path
-live test is complete. A replacement V1 deployment whose newly created markets
-use a one-hour cancellation grace period has completed the remaining public
-cancellation and pull-payment workflow, and the evidence is documented in
-`README.md`.
+V1.1 implements Requirements 1 and 2 with a seven-day cancellation grace period.
+V1.2 preserves those features with a one-hour grace period. Both are deployed on
+Sepolia. V1.2 completed the public cancellation and pull-payment workflow, and
+the evidence is documented in `README.md`.
 
-The V1 and V2 live-testing milestones are complete. Preserve both as immutable,
-supported versions while the remaining requirements are delivered as separately
-versioned contracts. The original seven-day V1 cancellation market remains an
-active liability that must be settled after September 10, 2026 10:49:24 UTC; it
+The V1-family and V2 live-testing milestones are complete. Preserve every
+deployment as an immutable, supported version while the remaining requirements
+are delivered cumulatively in separately versioned contracts. The V1.1
+cancellation market remains an active liability that must be settled after
+September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:
 
-1. **V2 (complete):** Requirement 3 lets holders exit positions before trading
-   closes through a fully on-chain peer-to-peer order book.
+1. **V2 (complete, V1.2 + Requirement 3):** holders can exit positions before
+   trading closes through a fully on-chain peer-to-peer order book.
 2. **V3 (current objective):** implement Requirement 4 — let markets use
    supported ERC-20 tokens as collateral instead of being limited to native ETH.
 3. **V4:** implement Requirement 5 — maintain topic-specific forecasting
    reputations and derive an outcome signal from reputation-weighted bets.
 
 Do not combine these milestones into one contract upgrade. Each version must be
-independently deployable, testable, and selectable by the frontend.
+independently deployable, testable, and selectable by the frontend. Functional
+scope is cumulative even though deployments and liabilities remain separate:
+
+- **V1.1:** native-ETH prediction markets with a seven-day cancellation grace
+  period.
+- **V1.2:** all V1.1 functionality with a one-hour cancellation grace period.
+- **V2:** all V1.2 functionality plus the peer-to-peer sell order book.
+- **V3:** all V2 functionality plus supported ERC-20 collateral, while retaining
+  native-ETH markets.
+- **V4:** all V3 functionality plus topic reputation and reputation-weighted
+  signals.
+
+Every new implementation must rerun the preceding version's behavioral and
+safety test matrix in addition to tests for its new requirement. Removing prior
+functionality requires an explicit requirements change; it is never implicit in
+a new version number.
 
 The V2 codebase contains separately versioned market, factory, deployment, and
 frontend support for the fully on-chain sell-order book. V2 was deployed and
 successfully exercised on Sepolia from commit
 `194553c4bc13d6ecaa2b2199ad6044e43957b211`; enable it with its separately
-configured factory address while retaining all V1 factories.
+configured factory address while retaining all V1.1 and V1.2 factories.
 
-## V1 implemented functionality
+## V1.1 and V1.2 implemented functionality
 
 - Browse demonstration markets when no factory is configured, or discover live
   markets through a configured Sepolia factory.
@@ -47,9 +62,9 @@ configured factory address while retaining all V1 factories.
   independent arbitrator.
 - Buy outcome shares using variable ETH amounts, quote gating, and three-percent
   slippage protection.
-- Resolve as the nominated arbitrator, cancel unresolved replacement-V1 markets
-  after the one-hour grace period, and claim winner payouts, cancellation refunds, and
-  creator remainders through pull payments.
+- Resolve as the nominated arbitrator, cancel unresolved V1.1 markets after seven
+  days or V1.2 markets after one hour, and claim winner payouts, cancellation
+  refunds, and creator remainders through pull payments.
 - Use injected wallets without WalletConnect configuration. WalletConnect is
   optional, wrong-network writes are blocked, and all writes target Sepolia.
 
@@ -59,14 +74,14 @@ deadline refreshes, market-wide event history, and a bounded backward event-log
 scanner in `lib/event-logs.ts`.
 
 PR #13 was merged at commit `32a2c55372f48becfa89af33b3c1abf422ee4e1a`
-with the credential-free browser RPC override and the public V1 deployment and
+with the credential-free browser RPC override and the public V1.1 deployment and
 live-test evidence.
 
-The replacement V1 factory was deployed from commit
+The V1.2 factory was deployed from commit
 `90529479ffffa75f694f301e253ab0a720323a3d` with a one-hour cancellation grace
 period. Its accelerated cancellation test completed on September 4, 2026.
 
-## V1 Sepolia deployment and testing
+## V1.1 Sepolia deployment and testing — seven-day grace period
 
 - Source commit deployed: `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a`.
 - Factory: `0x3864F1Cc752a428167C86840B1E139F2e51998Bf`.
@@ -81,16 +96,16 @@ period. Its accelerated cancellation test completed on September 4, 2026.
 - The live workflow covered creation, opposing purchases, quotes and slippage,
   deadline enforcement, authorization failures, resolution, pull claims,
   repeat-claim rejection, event history, and locally hosted frontend discovery.
-- The original market's immutable seven-day cancellation delay remains unchanged.
+- The V1.1 market's immutable seven-day cancellation delay remains unchanged.
   After September 10, 2026 10:49:24 UTC, cancel that market, have both
   participants pull their refunds, have the creator pull the remainder, confirm
   repeat claims fail, and add every public transaction to `README.md`. Those
-  liabilities remain outstanding even though the replacement one-hour market is
-  now the evidence used to complete the V1 live-testing milestone.
+  liabilities remain outstanding even though the V1.2 one-hour market is
+  now the evidence used to complete the V1-family live-testing milestone.
 - Initial deployment and lifecycle activity charged approximately 0.007519
   Sepolia ETH in gas plus sent collateral, within the authorized 0.025 ETH cap.
 
-## Replacement V1 Sepolia deployment and testing
+## V1.2 Sepolia deployment and testing — one-hour grace period
 
 - Source commit deployed: `90529479ffffa75f694f301e253ab0a720323a3d`.
 - Factory: `0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144`.
@@ -142,26 +157,29 @@ period. Its accelerated cancellation test completed on September 4, 2026.
 
 Configure
 `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`
-to enable V2. Do not remove any V1 factory because V1 positions and liabilities
-remain independent.
+to enable V2. Do not remove any V1.1 or V1.2 factory because positions and
+liabilities remain independent.
 
 ## Versioning and fallback policy
 
-V1 is an immutable deployment without a proxy. Deploying V2, V3, or V4 does not
-modify or disable V1. A failed or unsuitable newer version can therefore be
-removed from the frontend's default creation flow while V1 remains available at
-its existing factory and market addresses.
+V1.1, V1.2, and every later version are immutable deployments without proxies.
+Deploying a new version does not modify or disable an earlier one. A failed or
+unsuitable newer version can therefore be removed from the frontend's default
+creation flow while earlier versions remain available at their existing factory
+and market addresses.
 
 Fallback must be explicit and version-aware:
 
 - Keep every deployed factory address and ABI associated with its contract
-  version; never point a V1 ABI at a newer factory or vice versa.
+  version; label seven-day factories V1.1 and one-hour factories V1.2, and never
+  point a V1-family ABI at a newer factory or vice versa.
 - Let the frontend select a supported version or route users to the version that
   owns their market. Existing positions and liabilities must always be settled
   through the exact contract version where they were created.
 - Never migrate, reinterpret, or abandon live liabilities automatically.
-  “Fallback to V1” means directing new compatible activity back to V1 and
-  retaining access to V1 markets, not moving V2/V3/V4 positions into V1.
+  “Fallback to V1” means directing new compatible activity back to V1.2 (or V1.1
+  if explicitly selected) and retaining access to all markets, not moving newer
+  positions into an earlier version.
 - Prefer a frontend registry/configuration layer over an upgradeable proxy. Add
   an on-chain registry only if its trust, ownership, and failure behavior are
   deliberately designed and tested.
@@ -178,8 +196,8 @@ all immutable deployments and their liabilities.
 - Never iterate over bettors; keep settlement pull-based.
 - Trading ends exactly at `closeTime`; resolution begins at `resolutionTime`.
 - Only the nominated arbitrator resolves.
-- Anyone may cancel an unresolved replacement-V1 market after the one-hour grace
-  period; original deployed markets retain their immutable seven-day period.
+- Anyone may cancel an unresolved V1.1 market after seven days or a V1.2 and V2
+  market after one hour.
 - Creator and arbitrator remain independent.
 - One winning share redeems for one wei.
 - Quote rounding favors pool solvency.
@@ -193,12 +211,12 @@ all immutable deployments and their liabilities.
 
 ## Requirements roadmap
 
-### Completed V1 live-testing milestone — Requirements 1 and 2
+### Completed V1.1 and V1.2 live-testing milestone — Requirements 1 and 2
 
-The replacement-V1 cancellation-path market using the one-hour grace period was
+The V1.2 cancellation-path market using the one-hour grace period was
 cancelled and settled on Sepolia. Both participant refunds, the creator remainder
 claim, repeat-claim rejection, and public evidence are complete. Continue to
-track and settle the original seven-day market through its immutable contract.
+track and settle the V1.1 seven-day market through its immutable contract.
 
 ### Completed V2 live-testing milestone — Requirement 3
 
@@ -227,8 +245,9 @@ The frontend reconstructs active orders from bounded event-log scans and
 confirms their current on-chain state. A database or external indexer may be
 added later only as a disposable discovery cache: contract storage remains
 authoritative, and correctness, cancellation, filling, and settlement must not
-depend on that service. V1 remains available after rollout, and V2 positions and
-liabilities are never moved into V1 as part of a fallback.
+depend on that service. V1.1 and V1.2 remain available after rollout, and V2
+positions and liabilities are never moved into the V1 family as part of a
+fallback.
 
 The selected V2 design is sell-only and fee-free. Each primary purchase records
 per-outcome cancellation cost basis. A fill transfers basis in proportion to
@@ -237,11 +256,12 @@ so cancellation refunds follow current ownership without changing aggregate
 collateral liability. Seller proceeds accrue as independent pull balances and
 must never be included in creator liquidity.
 
-### V3 — Requirement 4
+### V3 — V2 + Requirement 4
 
-Let a market use a supported ERC-20 token for liquidity, purchases, sales, and
-settlement instead of being limited to native ETH. Define whether each market
-selects one collateral token and whether native-ETH markets remain available in
+V3 must preserve the complete V2 feature and safety surface, including
+native-ETH markets and the sell order book, and additionally let a market use a
+supported ERC-20 token for liquidity, purchases, sales, and settlement. Each
+market selects one collateral asset, and native-ETH markets remain available in
 V3. Start with a known Sepolia test token or a controlled mock and explicitly
 define the supported-token policy.
 
@@ -252,12 +272,15 @@ rebasing, callback-enabled, and otherwise non-standard tokens; never assume that
 the requested transfer amount equals the received amount. Apply
 checks-effects-interactions and reentrancy protection to token transfers, retain
 pull-based settlement, and test solvency across tokens with different decimals.
-Do not reinterpret or migrate the ETH-denominated liabilities of V1 or V2.
+Do not reinterpret or migrate the ETH-denominated liabilities of V1.1, V1.2, or
+V2.
 
-### V4 — Requirement 5
+### V4 — V3 + Requirement 5
 
-Assign each forecaster a reputation score per defined topic, such as politics,
-sports, economics, or technology, based only on an auditable history of resolved
+V4 must preserve the complete V3 feature and safety surface, including both
+collateral modes and the sell order book, and additionally assign each
+forecaster a reputation score per defined topic, such as politics, sports,
+economics, or technology, based only on an auditable history of resolved
 forecasts in that topic. A strong politics record must not automatically confer
 the same weight in unrelated topics. Specify the initial score, minimum evidence
 threshold, scoring and update rules, calibration measurement, decay or
@@ -309,7 +332,7 @@ The secret-manager variable names are:
 - `PARTICIPANT_ONE_PRIVATE_KEY`
 - `PARTICIPANT_TWO_PRIVATE_KEY`
 
-The V1 deployment script expects `PRIVATE_KEY`, not `DEPLOYER_PRIVATE_KEY`. If a
+The V1.2 deployment script expects `PRIVATE_KEY`, not `DEPLOYER_PRIVATE_KEY`. If a
 future deployment uses the same script pattern, map it only in process memory:
 
 ```bash

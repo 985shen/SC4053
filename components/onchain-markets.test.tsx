@@ -77,6 +77,7 @@ vi.mock("wagmi", () => ({
                   result: [60n * 10n ** 16n, 40n * 10n ** 16n],
                 },
                 { status: "success", result: 3n },
+                { status: "success", result: 60n * 60n },
                 { status: "success", result: "Will this also load?" },
                 { status: "success", result: ["Up", "Down"] },
                 { status: "success", result: 2n * 10n ** 18n },
@@ -88,6 +89,7 @@ vi.mock("wagmi", () => ({
                   result: [50n * 10n ** 16n, 50n * 10n ** 16n],
                 },
                 { status: "success", result: 1n },
+                { status: "success", result: 7n * 24n * 60n * 60n },
               ],
           isError: false,
           refetch: state.marketsRefetch,
@@ -141,6 +143,8 @@ describe("OnchainMarkets read states", () => {
     expect(screen.getAllByText("Bets")).toHaveLength(2);
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Will this also load?")).toBeInTheDocument();
+    expect(screen.getByText(/V1.2 · 1 ETH/)).toBeInTheDocument();
+    expect(screen.getByText(/V1.1 · 2 ETH/)).toBeInTheDocument();
   });
 
   it("applies the closed filter to Sepolia markets", () => {

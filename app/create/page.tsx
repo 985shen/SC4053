@@ -25,7 +25,7 @@ export default function Create() {
   const [validationError, setValidationError] = useState<string>();
   const isSepolia = chainId === sepolia.id;
   const creationFactory = v2FactoryAddress ?? factoryAddress;
-  const creationVersion = v2FactoryAddress ? "V2" : "V1";
+  const creationVersion = v2FactoryAddress ? "V2" : "the configured V1 factory";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,7 +126,8 @@ export default function Create() {
           </p>
         ) : !creationFactory ? (
           <p className="formMessage error">
-            Set a V1 or V2 factory address before creating an on-chain market.
+            Set a V1-family or V2 factory address before creating an on-chain
+            market.
           </p>
         ) : null}
         <form onSubmit={submit}>

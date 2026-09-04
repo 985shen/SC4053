@@ -29,13 +29,13 @@ Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls 
 
 The repository-managed `.cursor/environment.json` prepares Cursor Cloud Agent environments automatically. Its install step runs `npm ci` and `npm run contracts:compile`, and its `dev` terminal starts `npm run dev` with the Next.js application exposed on port 3000. The first environment build requires internet access to download npm packages and the pinned Solidity compiler.
 
-Cloud Agents start in the safe demo-catalog mode unless a V1 or V2 factory address is supplied through the environment. Live Sepolia discovery and contract deployment still require the externally configured variables described above. Add secrets through the Cloud Agent environment settings; never place a private key, seed phrase, or credentialed RPC URL in `.cursor/environment.json` or any committed file.
+Cloud Agents start in the safe demo-catalog mode unless a V1-family or V2 factory address is supplied through the environment. Live Sepolia discovery and contract deployment still require the externally configured variables described above. Add secrets through the Cloud Agent environment settings; never place a private key, seed phrase, or credentialed RPC URL in `.cursor/environment.json` or any committed file.
 
 Browser-injected wallets are always available. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` to a project ID from WalletConnect Cloud to additionally enable the WalletConnect QR-code option; when it is empty, the application omits WalletConnect without disabling injected wallets.
 The frontend uses viem's default Sepolia transport when `NEXT_PUBLIC_SEPOLIA_RPC_URL` is empty. Set it to a credential-free public Sepolia endpoint if that default is unavailable in the local environment; never expose an authenticated RPC URL through a `NEXT_PUBLIC_` variable.
 On narrow screens, the navigation condenses its brand and keeps both wallet choices in a single compact row; connection errors expand the navigation instead of overlapping page content.
 
-Set `NEXT_PUBLIC_FACTORY_ADDRESS` to the comma-separated, newest-first V1 factory list and `NEXT_PUBLIC_V2_FACTORY_ADDRESS` to the separately versioned V2 list. When V2 is configured, its first factory receives new market creation transactions; otherwise creation falls back to the first V1 factory. The interface discovers markets from every configured factory and routes each market through its matching ABI so earlier liabilities remain accessible. Until a factory is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data.
+Set `NEXT_PUBLIC_FACTORY_ADDRESS` to the comma-separated, newest-first V1-family factory list (V1.2 before V1.1) and `NEXT_PUBLIC_V2_FACTORY_ADDRESS` to the separately versioned V2 list. When V2 is configured, its first factory receives new market creation transactions; otherwise creation falls back to the first V1-family factory. The interface discovers markets from every configured factory and routes each market through its matching ABI so earlier liabilities remain accessible. Until a factory is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data.
 
 The configured factory address is validated before any RPC request. Contract-read failures show retryable error states instead of indefinite loading placeholders, and unknown demo-market IDs show a dedicated not-found page. All contract writes are pinned to Sepolia and remain disabled while the connected wallet is on another network.
 
@@ -63,7 +63,7 @@ bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_
 bash scripts/forge.sh script script/DeployV2.s.sol:DeployV2 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment scripts read `PRIVATE_KEY` directly from the environment and never print it. Each command prints its public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). After an authorized V1 deployment, prepend its factory to `NEXT_PUBLIC_FACTORY_ADDRESS`; after an authorized V2 deployment, prepend its factory to `NEXT_PUBLIC_V2_FACTORY_ADDRESS`. Never remove a factory that still owns liabilities. Restart the frontend and verify that the home page labels and loads markets from every configured factory version.
+Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment scripts read `PRIVATE_KEY` directly from the environment and never print it. Each command prints its public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). After an authorized V1-family deployment, prepend its factory to `NEXT_PUBLIC_FACTORY_ADDRESS`; after an authorized V2 deployment, prepend its factory to `NEXT_PUBLIC_V2_FACTORY_ADDRESS`. Never remove a factory that still owns liabilities. Restart the frontend and verify that the home page labels and loads markets from every configured factory version.
 
 Run all local checks before deployment:
 
@@ -82,12 +82,12 @@ npm run build
 3. Open the new live market, request quotes for variable ETH amounts, and purchase outcomes from separate test wallets. Confirm that shares and implied probabilities update after confirmation.
 4. Confirm purchases stop at the trading deadline. After the resolution timestamp, connect the nominated arbitrator and resolve one outcome.
 5. Connect a winning participant to claim winning shares, then connect the creator to claim the remaining liquidity using the separate creator action.
-6. For cancellation testing on the replacement V1 deployment, leave another market unresolved until one hour after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
+6. For cancellation testing on V1.2, leave another market unresolved until one hour after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
 7. Record the factory, market, and transaction links from Sepolia Etherscan for the walkthrough.
 
-## Sepolia V1 deployment
+## Sepolia V1.1 deployment — seven-day grace period
 
-The immutable V1 contracts from source commit `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a` were deployed and exercised on Sepolia on September 3, 2026. This is an unaudited testnet demonstration, not a production deployment.
+The immutable V1.1 contracts from source commit `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a` use a seven-day cancellation grace period and were deployed and exercised on Sepolia on September 3, 2026. This is an unaudited testnet demonstration, not a production deployment.
 
 - Factory: [`0x3864F1Cc752a428167C86840B1E139F2e51998Bf`](https://sepolia.etherscan.io/address/0x3864F1Cc752a428167C86840B1E139F2e51998Bf)
 - Deployment transaction: [`0xb3d643738e7191ac027f71417c8d8f3916c6148c0241b577290bb4effdc586e6`](https://sepolia.etherscan.io/tx/0xb3d643738e7191ac027f71417c8d8f3916c6148c0241b577290bb4effdc586e6)
@@ -109,9 +109,9 @@ Public happy-path transactions:
 
 The [cancellation-path market creation](https://sepolia.etherscan.io/tx/0x78c778976438cbaf334cacc8074b49da9749400fb2c5ec29e41b48c526820ca2) was deliberately left unresolved after [Yes](https://sepolia.etherscan.io/tx/0x7dd8fdeb6c69296cb7a5aad4f7f7cbb7f75c5b9bb1d76b2f00d76e48fc73f7e2) and [No](https://sepolia.etherscan.io/tx/0xe176bdb87d53b106bb8c86477cf50300f75c44f45d7d97c5284d5091d3336a29) purchases. Early cancellation was rejected, and its immutable seven-day grace period ends at **September 10, 2026 10:49:24 UTC**. Cancellation, participant refunds, creator remainder withdrawal, and repeat-claim rejection remain pending until that timestamp; the grace period was not shortened for testing.
 
-### Replacement V1 deployment
+### Sepolia V1.2 deployment — one-hour grace period
 
-The replacement V1 source at commit `90529479ffffa75f694f301e253ab0a720323a3d` reduces the cancellation grace period for newly deployed markets from seven days to one hour so the complete public cancellation workflow can be tested in a single session. This required a new factory deployment: the original factory and its markets are immutable and retain their seven-day grace period. The original pending market remains an active liability and must still be cancelled and settled through its original contract after its existing deadline, even though the replacement deployment's accelerated market completes the V1 cancellation milestone.
+V1.2 source commit `90529479ffffa75f694f301e253ab0a720323a3d` reduces the cancellation grace period for newly deployed markets from seven days to one hour so the complete public cancellation workflow can be tested in a single session. This required a new factory deployment: V1.1 and its markets are immutable and retain their seven-day grace period. The pending V1.1 market remains an active liability and must still be cancelled and settled through its original contract after its existing deadline, even though the accelerated V1.2 market completes the V1-family cancellation milestone.
 
 - Factory: [`0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144`](https://sepolia.etherscan.io/address/0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144)
 - Deployment transaction: [`0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6`](https://sepolia.etherscan.io/tx/0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6)
@@ -136,7 +136,18 @@ V2 satisfies the position-exit requirement with a fully on-chain peer-to-peer or
 
 Order creation, fills, cancellations, and escrow recovery emit sufficient events for the frontend to reconstruct the active book from bounded Sepolia log scans and then confirm current contract state. No database is required for correctness. A future indexer may cache public order data for faster discovery, but contract storage remains authoritative and all fills, cancellations, ownership changes, and settlement rights are enforced on-chain.
 
-Buyer payments accrue as fee-free, seller-specific pull payments rather than being pushed during a fill. A proportional per-outcome cancellation cost basis moves with every fill so a cancellation refund follows the current holder. Secondary trades transfer only shares that were already issued, cannot create additional redemption liability, and stop exactly at `closeTime`. Unfilled escrowed shares remain recoverable after trading closes. V2 uses separately versioned contracts, factory configuration, and ABIs so existing V1 markets and liabilities remain unchanged and accessible.
+Buyer payments accrue as fee-free, seller-specific pull payments rather than being pushed during a fill. A proportional per-outcome cancellation cost basis moves with every fill so a cancellation refund follows the current holder. Secondary trades transfer only shares that were already issued, cannot create additional redemption liability, and stop exactly at `closeTime`. Unfilled escrowed shares remain recoverable after trading closes. V2 uses separately versioned contracts, factory configuration, and ABIs so existing V1.1 and V1.2 markets and liabilities remain unchanged and accessible.
+
+## Cumulative version policy
+
+CrowdCast versions are cumulative product baselines, not isolated feature demonstrations: **V1.2 = A**, **V2 = A + B**, **V3 = A + B + C**, and **V4 = A + B + C + D**. Every new version must preserve all supported user-facing behavior and safety invariants of the immediately preceding version, then add its own requirement. Separate immutable deployments remain necessary for rollback and liability isolation; cumulative functionality does not permit moving positions or collateral between versions.
+
+- V1.1 and V1.2 provide the native-ETH primary market, with seven-day and one-hour cancellation grace periods respectively. V1.2 is the V1-family baseline carried into V2.
+- V2 retains all V1.2 behavior and adds the sell-only peer-to-peer order book.
+- V3 must retain native-ETH markets and the complete V2 order book while adding supported ERC-20 collateral as an additional per-market option.
+- V4 must retain every V3 market, trading, collateral, order-book, lifecycle, and settlement capability while adding topic-specific reputation and reputation-weighted signals.
+
+A future version may remove prior behavior only through an explicit, separately approved requirement change with migration and fallback consequences documented before implementation. Its test suite must rerun the preceding version's behavioral matrix against the new implementation, plus tests for the new feature.
 
 ### Sepolia V2 deployment and live test
 
@@ -145,12 +156,12 @@ V2 source commit `194553c4bc13d6ecaa2b2199ad6044e43957b211` was deployed and exe
 - The [resolution market](https://sepolia.etherscan.io/address/0x1dDf74C4b09cF546d5c630D9fEB53fB920cC46Cd) was created in [transaction `0xf453…81b`](https://sepolia.etherscan.io/tx/0xf45342e2e3bc63f492fdad884acfd612c46ee6172a6b49a73820ca5274ebc81b). Its test covered opposing primary purchases, partial and complete order fills, seller cancellation, post-close escrow recovery, seller-proceeds withdrawal, a simulated post-close purchase rejection, arbitrator resolution, winner claims by both current holders, and the creator remainder. It finished resolved with zero balance and zero pending proceeds.
 - The [cancellation market](https://sepolia.etherscan.io/address/0x8058c561Fc7CDD149c487E216529fa7FF487e5e6) was created in [transaction `0xe687…f5d`](https://sepolia.etherscan.io/tx/0xe6877eb36e412dd573ea87937872d5220b160d674b1abf7c59d942b165e62f5d). It covered opposing purchases, a full secondary fill, seller-proceeds withdrawal, permissionless cancellation after the 3,600-second grace period in [transaction `0xf888…6ca7`](https://sepolia.etherscan.io/tx/0xf888b58ee9d8770f4479935b19da57db1b05e73dde0237495bdaeb2d1d1e6ca7), current-holder refunds, and the creator remainder. It finished cancelled with zero balance and zero pending proceeds.
 
-The complete authorized run consumed `0.010004627044935792` Sepolia ETH in gas and sent `0.000249545454545455` Sepolia ETH in gross collateral and order payments. The conservative gross spend was **`0.010254172499481247` Sepolia ETH**, without netting returned claims or proceeds, below the authorized `0.030` Sepolia ETH cap. Configure `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E` to enable this deployment while retaining every configured V1 factory.
+The complete authorized run consumed `0.010004627044935792` Sepolia ETH in gas and sent `0.000249545454545455` Sepolia ETH in gross collateral and order payments. The conservative gross spend was **`0.010254172499481247` Sepolia ETH**, without netting returned claims or proceeds, below the authorized `0.030` Sepolia ETH cap. Configure `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E` to enable this deployment while retaining every configured V1.1 and V1.2 factory.
 
 ## Known limitations
 
-CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. Deployed V1 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. The project has no ERC-20 collateral, protocol fees, reputation system, or decentralized dispute process. The fixed-product and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. The project has no ERC-20 collateral, protocol fees, reputation system, or decentralized dispute process. The fixed-product and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. V1 excludes selling shares, and V2 should be enabled only with its separately configured factory address. All current versions exclude ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.
+Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. All current versions exclude ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.

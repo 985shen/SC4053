@@ -55,6 +55,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
         { address, abi, functionName: "status" as const },
         { address, abi, functionName: "probabilities" as const },
         { address, abi, functionName: "totalBets" as const },
+        { address, abi, functionName: "GRACE_PERIOD" as const },
       ];
     }),
     query: { enabled: Boolean(marketEntries.length) },
@@ -62,7 +63,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
 
   useEffect(() => {
     const boundaries = marketEntries
-      .map((_, index) => markets.data?.[index * 8 + 3]?.result)
+      .map((_, index) => markets.data?.[index * 9 + 3]?.result)
       .filter((closeTime): closeTime is bigint => typeof closeTime === "bigint")
       .map((closeTime) => Number(closeTime) * 1000)
       .filter((boundary) => boundary > now);
@@ -80,7 +81,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (factoryConfigurationError) {
     return (
       <p className="chainNotice error" role="alert">
-        A configured V1 or V2 factory is not a valid Ethereum address.
+        A configured V1-family or V2 factory is not a valid Ethereum address.
       </p>
     );
   }
@@ -129,7 +130,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
     filter === "Open" || filter === "Closed" ? filter : "All";
   const visibleEntries = marketEntries.filter((_, index) => {
     if (normalizedFilter === "All") return true;
-    const offset = index * 8;
+    const offset = index * 9;
     const closeTime = markets.data?.[offset + 3]?.result as bigint;
     const status = Number(markets.data?.[offset + 5]?.result ?? 0);
     const isOpen = status === 0 && now < Number(closeTime) * 1000;
@@ -144,7 +145,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
           const index = marketEntries.findIndex(
             (entry) => entry.address === address && entry.version === version,
           );
-          const offset = index * 8;
+          const offset = index * 9;
           const question = markets.data?.[offset]?.result as string | undefined;
           const outcomes = markets.data?.[offset + 1]?.result as
             | string[]
@@ -165,6 +166,17 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
           const totalBets = markets.data?.[offset + 7]?.result as
             | bigint
             | undefined;
+          const gracePeriod = markets.data?.[offset + 8]?.result as
+            | bigint
+            | undefined;
+          const versionLabel =
+            version === "v2"
+              ? "V2"
+              : gracePeriod === 7n * 24n * 60n * 60n
+                ? "V1.1"
+                : gracePeriod === 60n * 60n
+                  ? "V1.2"
+                  : "V1";
           const tradingClosed = closeTime
             ? now >= Number(closeTime) * 1000
             : false;
@@ -189,8 +201,8 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                   {statusLabel}
                 </span>
                 <span className="volume">
-                  V{version === "v2" ? "2" : "1"} ·{" "}
-                  {collateral ? formatEther(collateral) : "0"} ETH
+                  {versionLabel} · {collateral ? formatEther(collateral) : "0"}{" "}
+                  ETH
                 </span>
               </div>
               <h3>{question ?? "Loading market…"}</h3>
