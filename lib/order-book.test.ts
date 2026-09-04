@@ -61,6 +61,7 @@ describe("V2 order pricing", () => {
       { id: 2n, sharesRemaining: 5n, expiry: 300n },
     ];
     expect(orderIdsToRefresh(cached, [], 100n, 400n)).toEqual([2n]);
+    expect(orderIdsToRefresh(cached, [], 100n, 400n, true)).toEqual([1n, 2n]);
     expect(
       applyOrderLifecycleUpdates(cached, [{ id: 1n, sharesRemaining: 0n }]),
     ).toEqual([

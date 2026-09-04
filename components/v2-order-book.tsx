@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatEther, parseEther, type Address, type PublicClient } from "viem";
 import {
@@ -80,12 +80,27 @@ export function V2OrderBook({
   const totalRecoveries = (state.data?.[3]?.result as bigint | undefined) ?? 0n;
   const proceeds =
     (proceedsState.data?.[0]?.result as bigint | undefined) ?? 0n;
+  const lastLifecycleCounts = useRef<
+    [fills: bigint, cancellations: bigint, recoveries: bigint] | undefined
+  >(undefined);
   const orders = useQuery({
     queryKey: ["v2-orders", address],
     queryFn: async () => {
       const cached =
         queryClient.getQueryData<Order[]>(["v2-orders", address]) ?? [];
-      return loadOrders(
+      const currentLifecycleCounts = [
+        totalFills,
+        totalCancellations,
+        totalRecoveries,
+      ] as const;
+      const previousLifecycleCounts = lastLifecycleCounts.current;
+      const lifecycleAdvanced =
+        cached.length > 0 &&
+        (previousLifecycleCounts === undefined ||
+          currentLifecycleCounts.some(
+            (count, index) => count > previousLifecycleCounts[index],
+          ));
+      const loaded = await loadOrders(
         publicClient!,
         address,
         nextOrderId,
@@ -94,7 +109,10 @@ export function V2OrderBook({
         totalRecoveries,
         closeTime,
         cached,
+        lifecycleAdvanced,
       );
+      lastLifecycleCounts.current = [...currentLifecycleCounts];
+      return loaded;
     },
     enabled: Boolean(publicClient),
     refetchInterval: 15_000,
@@ -413,6 +431,7 @@ async function loadOrders(
   totalRecoveries: bigint,
   closeTime: bigint,
   cached: Order[],
+  lifecycleAdvanced: boolean,
 ): Promise<Order[]> {
   if (nextOrderId <= 1n) return cached;
   if (BigInt(cached.length) < nextOrderId - 1n) {
@@ -430,6 +449,7 @@ async function loadOrders(
     [],
     BigInt(Math.floor(Date.now() / 1000)),
     closeTime,
+    lifecycleAdvanced,
   );
   if (!ids.length) return cached;
   const states = await Promise.all(
