@@ -338,6 +338,27 @@ export const v2MarketAbi = [
   },
   {
     type: "function",
+    name: "totalSecondaryVolume",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalOrderCancellations",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalOrderRecoveries",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
     name: "nextOrderId",
     stateMutability: "view",
     inputs: [],

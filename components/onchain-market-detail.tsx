@@ -33,6 +33,12 @@ export function OnchainMarketDetail({
   const detectedVersion: ContractVersion =
     versionRead.data === 2n ? "v2" : (version ?? "v1");
   const contractAbi = detectedVersion === "v2" ? v2MarketAbi : marketAbi;
+  const secondaryVolume = useReadContract({
+    address,
+    abi: v2MarketAbi,
+    functionName: "totalSecondaryVolume",
+    query: { enabled: detectedVersion === "v2" },
+  });
   const { address: account, chainId } = useAccount();
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
@@ -151,6 +157,8 @@ export function OnchainMarketDetail({
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
+  const displayedVolume =
+    (volume ?? 0n) + ((secondaryVolume.data as bigint | undefined) ?? 0n);
   const probabilities = data?.[14]?.result as bigint[] | undefined;
   const quotedShares = quote.data?.[0]?.result as bigint | undefined;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
@@ -317,7 +325,7 @@ export function OnchainMarketDetail({
           </div>
           <div>
             <span>Trading volume</span>
-            <b>{volume ? formatEther(volume) : "0"} ETH</b>
+            <b>{formatEther(displayedVolume)} ETH</b>
           </div>
           <div>
             <span>Total bets</span>

@@ -25,6 +25,7 @@ const mockState = vi.hoisted(() => ({
   status: 1,
   winningOutcome: 0n,
   version: 1n,
+  secondaryVolume: 0n,
 }));
 
 vi.mock("@/components/v2-order-book", () => ({
@@ -36,11 +37,14 @@ vi.mock("wagmi", () => ({
     address: mockState.account,
     chainId: mockState.chainId,
   })),
-  useReadContract: vi.fn(() =>
-    mockState.version === 2n
+  useReadContract: vi.fn(({ functionName }: { functionName: string }) => {
+    if (functionName === "totalSecondaryVolume") {
+      return { data: mockState.secondaryVolume, isError: false };
+    }
+    return mockState.version === 2n
       ? { data: 2n, isError: false }
-      : { data: undefined, isError: true },
-  ),
+      : { data: undefined, isError: true };
+  }),
   useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
     contracts.length === 1
       ? {
@@ -137,6 +141,7 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.status = 1;
     mockState.winningOutcome = 0n;
     mockState.version = 1n;
+    mockState.secondaryVolume = 0n;
     writeContract.mockClear();
   });
 
@@ -154,6 +159,14 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("includes V2 secondary fills in displayed trading volume", () => {
+    mockState.version = 2n;
+    mockState.secondaryVolume = 5n * 10n ** 17n;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("1.5 ETH")).toBeInTheDocument();
   });
   afterEach(() => {
     cleanup();

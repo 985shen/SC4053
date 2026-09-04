@@ -86,6 +86,8 @@ contract PredictionMarketV2Test {
         market.cancelSellOrder(orderId);
         require(market.shares(SELLER, 0) == originalShares, "shares returned");
         require(market.escrowedShares(SELLER, 0) == 0, "escrow cleared");
+        require(market.totalOrderCancellations() == 1, "cancellation count");
+        require(market.totalOrderRecoveries() == 0, "recovery count");
     }
 
     function testPartialFillsTransferSharesBasisAndProceeds() public {
@@ -175,6 +177,7 @@ contract PredictionMarketV2Test {
         vm.prank(SELLER);
         market.recoverSellOrder(orderId);
         require(market.shares(SELLER, 0) == originalShares, "expired shares not recovered");
+        require(market.totalOrderRecoveries() == 1, "recovery count");
     }
 
     function testCancellationRefundFollowsCurrentHolder() public {

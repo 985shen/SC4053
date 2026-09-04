@@ -52,7 +52,12 @@ export function V2OrderBook({
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
   const state = useReadContracts({
-    contracts: [{ address, abi: v2MarketAbi, functionName: "nextOrderId" }],
+    contracts: [
+      { address, abi: v2MarketAbi, functionName: "nextOrderId" },
+      { address, abi: v2MarketAbi, functionName: "totalSecondaryTrades" },
+      { address, abi: v2MarketAbi, functionName: "totalOrderCancellations" },
+      { address, abi: v2MarketAbi, functionName: "totalOrderRecoveries" },
+    ],
   });
   const proceedsState = useReadContracts({
     contracts: account
@@ -68,6 +73,10 @@ export function V2OrderBook({
     query: { enabled: Boolean(account) },
   });
   const nextOrderId = (state.data?.[0]?.result as bigint | undefined) ?? 1n;
+  const totalFills = (state.data?.[1]?.result as bigint | undefined) ?? 0n;
+  const totalCancellations =
+    (state.data?.[2]?.result as bigint | undefined) ?? 0n;
+  const totalRecoveries = (state.data?.[3]?.result as bigint | undefined) ?? 0n;
   const proceeds =
     (proceedsState.data?.[0]?.result as bigint | undefined) ?? 0n;
   const orders = useQuery({
@@ -75,7 +84,16 @@ export function V2OrderBook({
     queryFn: async () => {
       const cached =
         queryClient.getQueryData<Order[]>(["v2-orders", address]) ?? [];
-      return loadOrders(publicClient!, address, nextOrderId, closeTime, cached);
+      return loadOrders(
+        publicClient!,
+        address,
+        nextOrderId,
+        totalFills,
+        totalCancellations,
+        totalRecoveries,
+        closeTime,
+        cached,
+      );
     },
     enabled: Boolean(publicClient),
     refetchInterval: 15_000,
@@ -120,7 +138,13 @@ export function V2OrderBook({
   });
   useEffect(() => {
     void refetchOrders();
-  }, [nextOrderId, refetchOrders]);
+  }, [
+    nextOrderId,
+    totalFills,
+    totalCancellations,
+    totalRecoveries,
+    refetchOrders,
+  ]);
   const visibleOrders = useMemo(
     () =>
       (orders.data ?? [])
@@ -369,30 +393,26 @@ async function loadOrders(
   client: PublicClient,
   address: Address,
   nextOrderId: bigint,
+  totalFills: bigint,
+  totalCancellations: bigint,
+  totalRecoveries: bigint,
   closeTime: bigint,
   cached: Order[],
 ): Promise<Order[]> {
   if (nextOrderId <= 1n) return cached;
-  let discoveredIds: bigint[] = [];
   if (BigInt(cached.length) < nextOrderId - 1n) {
-    const latestBlock = await client.getBlockNumber();
-    const created = await scanEventLogsInChunks({
-      latestBlock,
-      totalEvents: nextOrderId - 1n,
-      getLogs: ({ fromBlock, toBlock }) =>
-        client.getContractEvents({
-          address,
-          abi: v2MarketAbi,
-          eventName: "SellOrderCreated",
-          fromBlock,
-          toBlock,
-        }),
-    });
-    discoveredIds = created.map((event) => event.args.orderId!);
+    return reconstructOrderHistory(
+      client,
+      address,
+      nextOrderId - 1n,
+      totalFills,
+      totalCancellations,
+      totalRecoveries,
+    );
   }
   const ids = orderIdsToRefresh(
     cached,
-    discoveredIds,
+    [],
     BigInt(Math.floor(Date.now() / 1000)),
     closeTime,
   );
@@ -426,4 +446,82 @@ async function loadOrders(
       .filter((id) => !cached.some((order) => order.id === id))
       .map((id) => refreshed.get(id)!),
   ];
+}
+
+async function reconstructOrderHistory(
+  client: PublicClient,
+  address: Address,
+  totalOrders: bigint,
+  totalFills: bigint,
+  totalCancellations: bigint,
+  totalRecoveries: bigint,
+): Promise<Order[]> {
+  const latestBlock = await client.getBlockNumber();
+  const [created, filled, cancelled, recovered] = await Promise.all([
+    scanEventLogsInChunks({
+      latestBlock,
+      totalEvents: totalOrders,
+      getLogs: ({ fromBlock, toBlock }) =>
+        client.getContractEvents({
+          address,
+          abi: v2MarketAbi,
+          eventName: "SellOrderCreated",
+          fromBlock,
+          toBlock,
+        }),
+    }),
+    scanEventLogsInChunks({
+      latestBlock,
+      totalEvents: totalFills,
+      getLogs: ({ fromBlock, toBlock }) =>
+        client.getContractEvents({
+          address,
+          abi: v2MarketAbi,
+          eventName: "SellOrderFilled",
+          fromBlock,
+          toBlock,
+        }),
+    }),
+    scanEventLogsInChunks({
+      latestBlock,
+      totalEvents: totalCancellations,
+      getLogs: ({ fromBlock, toBlock }) =>
+        client.getContractEvents({
+          address,
+          abi: v2MarketAbi,
+          eventName: "SellOrderCancelled",
+          fromBlock,
+          toBlock,
+        }),
+    }),
+    scanEventLogsInChunks({
+      latestBlock,
+      totalEvents: totalRecoveries,
+      getLogs: ({ fromBlock, toBlock }) =>
+        client.getContractEvents({
+          address,
+          abi: v2MarketAbi,
+          eventName: "SellOrderRecovered",
+          fromBlock,
+          toBlock,
+        }),
+    }),
+  ]);
+  const orders = created.map((event) => ({
+    id: event.args.orderId!,
+    seller: event.args.seller!,
+    expiry: event.args.expiry!,
+    outcome: Number(event.args.outcome!),
+    sharesRemaining: event.args.shares!,
+    priceWad: event.args.priceWad!,
+  }));
+  const fillUpdates = filled.map((event) => ({
+    id: event.args.orderId!,
+    sharesRemaining: event.args.sharesRemaining!,
+  }));
+  const closeUpdates = [...cancelled, ...recovered].map((event) => ({
+    id: event.args.orderId!,
+    sharesRemaining: 0n,
+  }));
+  return applyOrderLifecycleUpdates(orders, [...fillUpdates, ...closeUpdates]);
 }

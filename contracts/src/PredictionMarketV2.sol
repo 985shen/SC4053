@@ -72,6 +72,8 @@ contract PredictionMarketV2 {
     uint256 public nextOrderId = 1;
     uint256 public totalSecondaryVolume;
     uint256 public totalSecondaryTrades;
+    uint256 public totalOrderCancellations;
+    uint256 public totalOrderRecoveries;
     uint256 public totalPendingProceeds;
 
     bool private _entered;
@@ -417,6 +419,8 @@ contract PredictionMarketV2 {
     function _releaseOrder(uint256 orderId, SellOrder storage order, bool recovered) private {
         uint256 returned = order.sharesRemaining;
         order.sharesRemaining = 0;
+        if (recovered) totalOrderRecoveries += 1;
+        else totalOrderCancellations += 1;
 
         if (!(status == Status.Resolved && order.outcome == winningOutcome && escrowConsumed[order.seller][order.outcome])) {
             escrowedShares[order.seller][order.outcome] -= returned;
