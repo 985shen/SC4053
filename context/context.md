@@ -8,18 +8,16 @@ Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
 only and must never be treated as production- or mainnet-ready.
 
 V1 implements Requirements 1 and 2 and is deployed on Sepolia. Its happy-path
-live test is complete. The project has approved a replacement V1 deployment
-whose newly created markets use a one-hour cancellation grace period so the
-remaining cancellation and pull-payment workflow can be completed in one
-session. The replacement live-test evidence is not complete until its public
-results are documented.
+live test is complete. A replacement V1 deployment whose newly created markets
+use a one-hour cancellation grace period has completed the remaining public
+cancellation and pull-payment workflow, and the evidence is documented in
+`README.md`.
 
-The immediate outstanding objective is to deploy and finish the replacement V1
-cancellation follow-up under the authorized **0.02 Sepolia ETH** aggregate cap.
-Do not start V2 implementation until the follow-up is complete and documented.
-Afterward, preserve V1 as an
-immutable, supported version while the remaining requirements are delivered as
-separately versioned contracts:
+The V1 live-testing milestone is complete. Preserve V1 as an immutable,
+supported version while the remaining requirements are delivered as separately
+versioned contracts. The original seven-day cancellation market remains an
+active liability that must be settled after September 10, 2026 10:49:24 UTC; it
+does not block V2 implementation but must not be abandoned:
 
 1. **V2:** implement Requirement 3 — let holders exit positions before trading
    closes through sell-back or a secondary market.
@@ -58,6 +56,10 @@ PR #13 was merged at commit `32a2c55372f48becfa89af33b3c1abf422ee4e1a`
 with the credential-free browser RPC override and the public V1 deployment and
 live-test evidence.
 
+The replacement V1 factory was deployed from commit
+`90529479ffffa75f694f301e253ab0a720323a3d` with a one-hour cancellation grace
+period. Its accelerated cancellation test completed on September 4, 2026.
+
 ## V1 Sepolia deployment and testing
 
 - Source commit deployed: `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a`.
@@ -81,6 +83,31 @@ live-test evidence.
   now the evidence used to complete the V1 live-testing milestone.
 - Initial deployment and lifecycle activity charged approximately 0.007519
   Sepolia ETH in gas plus sent collateral, within the authorized 0.025 ETH cap.
+
+## Replacement V1 Sepolia deployment and testing
+
+- Source commit deployed: `90529479ffffa75f694f301e253ab0a720323a3d`.
+- Factory: `0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144`.
+- Deployment transaction:
+  `0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6`.
+- Accelerated cancellation-path market:
+  `0x47e0393D0BcF7ef30C002f830C55a54eef992f87`.
+- The factory runtime bytecode, `marketCount()`, and `allMarkets()` were verified
+  against Sepolia, and the market reported `GRACE_PERIOD() == 3600`.
+- The market held 0.0002 ETH total collateral from 0.0001 ETH initial liquidity
+  and two opposing 0.00005 ETH purchases.
+- Read-only simulations confirmed early cancellation and post-close trading
+  failures without spending gas on transactions expected to revert.
+- Participant one cancelled permissionlessly after the exact grace boundary;
+  both participants pulled their exact refunds, and the creator pulled the
+  initial-liquidity remainder.
+- Final reads showed `Cancelled` status, zero participant contributions, a set
+  creator-claim flag, and a zero contract balance. Repeat claims reverted with
+  `NothingToClaim` in read-only simulations.
+- Gas cost 0.004100115744351425 Sepolia ETH and gross sent collateral was 0.0002
+  Sepolia ETH. The conservative gross spend was 0.004300115744351425 Sepolia
+  ETH, within the authorized 0.02 Sepolia ETH cap.
+- Complete public transaction links and timestamps are recorded in `README.md`.
 
 ## Versioning and fallback policy
 
@@ -130,13 +157,12 @@ all immutable deployments and their liabilities.
 
 ## Requirements roadmap
 
-### Outstanding V1 follow-up — Requirements 1 and 2
+### Completed V1 live-testing milestone — Requirements 1 and 2
 
-Deploy and document a replacement-V1 cancellation-path market using the one-hour
-grace period. V1 live testing is not complete until cancellation, both
-participant refunds, the creator remainder claim, and repeat-claim rejection are
-verified on Sepolia and their public evidence is recorded. Continue to track and
-settle the original seven-day market through its immutable contract.
+The replacement-V1 cancellation-path market using the one-hour grace period was
+cancelled and settled on Sepolia. Both participant refunds, the creator remainder
+claim, repeat-claim rejection, and public evidence are complete. Continue to
+track and settle the original seven-day market through its immutable contract.
 
 ### V2 — Requirement 3
 

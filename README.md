@@ -108,9 +108,22 @@ The [cancellation-path market creation](https://sepolia.etherscan.io/tx/0x78c778
 
 ### Replacement V1 deployment
 
-The replacement V1 source reduces the cancellation grace period for newly deployed markets from seven days to one hour so the complete public cancellation workflow can be tested in a single session. This requires a new factory deployment: the original factory and its markets are immutable and retain their seven-day grace period. The original pending market remains an active liability and must still be cancelled and settled through its original contract after its existing deadline, even though the replacement deployment's accelerated market will serve as the V1 cancellation milestone evidence.
+The replacement V1 source at commit `90529479ffffa75f694f301e253ab0a720323a3d` reduces the cancellation grace period for newly deployed markets from seven days to one hour so the complete public cancellation workflow can be tested in a single session. This required a new factory deployment: the original factory and its markets are immutable and retain their seven-day grace period. The original pending market remains an active liability and must still be cancelled and settled through its original contract after its existing deadline, even though the replacement deployment's accelerated market completes the V1 cancellation milestone.
 
-Replacement factory, accelerated cancellation-market, transaction, and result metadata will be added after the authorized Sepolia run. The run is limited to **0.02 Sepolia ETH** in aggregate gas and sent collateral.
+- Factory: [`0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144`](https://sepolia.etherscan.io/address/0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144)
+- Deployment transaction: [`0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6`](https://sepolia.etherscan.io/tx/0x9e7e26d3d451e0e02a209664d41b10142f33e34a2cd430a6ef7a48ab2f4573b6)
+- Accelerated cancellation-path market: [`0x47e0393D0BcF7ef30C002f830C55a54eef992f87`](https://sepolia.etherscan.io/address/0x47e0393D0BcF7ef30C002f830C55a54eef992f87)
+
+The replacement factory was deployed in block `11630976` on September 4, 2026 at 03:49:24 UTC. Its address contains 8,646 bytes of runtime code, and `marketCount()` and `allMarkets()` return the accelerated market. The market reports a 3,600-second grace period. Trading closed at September 4, 2026 03:57:24 UTC, resolution began at 03:59:24 UTC, and cancellation became eligible at 04:59:24 UTC. Read-only simulations confirmed that an early cancellation reverted with `TooEarly` and a post-close purchase reverted with `TradingClosed`.
+
+The creator supplied 0.0001 ETH of liquidity, and two participants made opposing 0.00005 ETH purchases. The resulting market recorded 0.0002 ETH total collateral, 0.0001 ETH volume, and two bets. It was deliberately left unresolved. Participant one permissionlessly [cancelled it](https://sepolia.etherscan.io/tx/0xdf32b6d0ffc46b3d0e9eba31feab1affa077150dc969bcdf30f1d97a67a51249) at September 4, 2026 04:59:48 UTC, after which [participant one](https://sepolia.etherscan.io/tx/0xe6a1c7fa3b5db6f87c1d406df6b82709fe734e1e31bb0c25067c1f290798ffc5) and [participant two](https://sepolia.etherscan.io/tx/0x290ade67089ee4790a9f941482882c39f2e8b2a41ab50d652c1d28fa58bfebfe) each pulled their exact 0.00005 ETH refund, and the [creator pulled the 0.0001 ETH remainder](https://sepolia.etherscan.io/tx/0x530660665823e65dbe13502123c894f7e51791dd660fcd5bc8fbffde4c4a78c5). The final status is `Cancelled`, both participant contributions are zero, `creatorClaimed` is true, and the contract balance is zero. Read-only repeat participant and creator claim simulations reverted with `NothingToClaim`.
+
+Public setup transactions:
+
+- [Create accelerated market](https://sepolia.etherscan.io/tx/0x47c913b28c9fdbf4dc605b12fd0c524c1cdc560c9e648fe8b320d0beafdfc7cd)
+- [Buy Yes](https://sepolia.etherscan.io/tx/0x9994a9d43215d7e29a21f3c2d098cc6dfe4c87e59fd1b2de38545df143845e85) and [buy No](https://sepolia.etherscan.io/tx/0xfbbddfc4c6cfd61d7a40e5e16a4125c3afa0a75233204079390f9d39c1978f12)
+
+The run used 0.004100115744351425 Sepolia ETH in gas and sent 0.0002 Sepolia ETH in gross collateral, for a conservative gross spend of **0.004300115744351425 Sepolia ETH**, below the authorized 0.02 Sepolia ETH cap. Refunds were not netted against this total. Explorer source-code verification has not been submitted.
 
 The deployment and initial lifecycle charged approximately 0.007519 Sepolia ETH in gas plus sent collateral, below the authorized 0.025 ETH cap. A complete public-testnet lifecycle still requires externally supplied deployment credentials, test ETH, and independent creator/arbitrator/participant wallets. Local tests do not substitute for the public-network smoke test.
 
