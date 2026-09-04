@@ -25,3 +25,14 @@ export function formatLocalDateTime(timestampMs: number): string {
   const pad = (part: number) => part.toString().padStart(2, "0");
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
 }
+
+/** Enforces the same open interval used by createSellOrder. */
+export function validateOrderExpiry(
+  expiry: bigint,
+  now: bigint,
+  closeTime: bigint,
+): void {
+  if (expiry <= now) throw new Error("Choose an order expiry in the future.");
+  if (expiry > closeTime)
+    throw new Error("Order expiry cannot be after trading closes.");
+}

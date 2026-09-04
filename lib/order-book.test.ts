@@ -3,6 +3,7 @@ import {
   formatLocalDateTime,
   parsePricePercentage,
   quoteOrderPayment,
+  validateOrderExpiry,
 } from "./order-book";
 
 describe("V2 order pricing", () => {
@@ -26,5 +27,15 @@ describe("V2 order pricing", () => {
   it("formats datetime bounds from local wall-clock fields", () => {
     const localClose = new Date(2030, 4, 6, 7, 8).getTime();
     expect(formatLocalDateTime(localClose)).toBe("2030-05-06T07:08");
+  });
+
+  it("requires expiry after now and no later than close", () => {
+    expect(() => validateOrderExpiry(101n, 100n, 200n)).not.toThrow();
+    expect(() => validateOrderExpiry(100n, 100n, 200n)).toThrow(
+      "Choose an order expiry in the future.",
+    );
+    expect(() => validateOrderExpiry(201n, 100n, 200n)).toThrow(
+      "Order expiry cannot be after trading closes.",
+    );
   });
 });

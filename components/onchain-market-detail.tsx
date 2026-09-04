@@ -136,9 +136,10 @@ export function OnchainMarketDetail({
   useWatchContractEvent({
     address,
     abi: contractAbi,
-    eventName: "SharesBought",
     onLogs: () => {
       void refetch();
+      void positions.refetch();
+      void betHistory.refetch();
     },
   });
 

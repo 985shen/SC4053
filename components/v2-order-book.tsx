@@ -17,6 +17,7 @@ import {
   formatLocalDateTime,
   parsePricePercentage,
   quoteOrderPayment,
+  validateOrderExpiry,
 } from "@/lib/order-book";
 
 type Order = {
@@ -44,6 +45,7 @@ export function V2OrderBook({
   const { address: account, chainId } = useAccount();
   const [selectedOutcome, setSelectedOutcome] = useState(0);
   const [fillAmounts, setFillAmounts] = useState<Record<string, string>>({});
+  const [orderError, setOrderError] = useState<string>();
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
   const state = useReadContracts({
@@ -98,12 +100,18 @@ export function V2OrderBook({
   function createOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!account || !isSepolia) return;
+    setOrderError(undefined);
     const data = new FormData(event.currentTarget);
     try {
       const shares = parseEther(String(data.get("shares")));
       const priceWad = parsePricePercentage(String(data.get("price")));
       const expiry = BigInt(
         Math.floor(new Date(String(data.get("expiry"))).getTime() / 1000),
+      );
+      validateOrderExpiry(
+        expiry,
+        BigInt(Math.floor(Date.now() / 1000)),
+        closeTime,
       );
       if (shares <= 0n || priceWad <= 0n || priceWad > 10n ** 18n) return;
       writeContract({
@@ -113,8 +121,10 @@ export function V2OrderBook({
         args: [BigInt(selectedOutcome), shares, priceWad, expiry],
         chainId: sepolia.id,
       });
-    } catch {
-      return;
+    } catch (caught) {
+      setOrderError(
+        caught instanceof Error ? caught.message : "Enter a valid sell order.",
+      );
     }
   }
 
@@ -190,6 +200,7 @@ export function V2OrderBook({
             id="sell-expiry"
             name="expiry"
             type="datetime-local"
+            min={formatLocalDateTime(Date.now())}
             max={formatLocalDateTime(Number(closeTime) * 1000)}
             required
           />
@@ -200,6 +211,11 @@ export function V2OrderBook({
             Create sell order
           </button>
         </form>
+      )}
+      {orderError && (
+        <p className="formMessage error" role="alert">
+          {orderError}
+        </p>
       )}
       {orders.isLoading && <p className="fine">Loading on-chain orders…</p>}
       {orders.isError && (
