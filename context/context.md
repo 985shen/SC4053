@@ -224,7 +224,7 @@ never create new redemption liability. Settlement and sale proceeds remain
 pull-based without iterating over traders or orders.
 
 The frontend reconstructs active orders from bounded event-log scans and
-confirm their current on-chain state. A database or external indexer may be
+confirms their current on-chain state. A database or external indexer may be
 added later only as a disposable discovery cache: contract storage remains
 authoritative, and correctness, cancellation, filling, and settlement must not
 depend on that service. V1 remains available after rollout, and V2 positions and
