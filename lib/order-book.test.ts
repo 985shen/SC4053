@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatLocalDateTime,
   parsePricePercentage,
+  orderIdsToRefresh,
   quoteOrderPayment,
   validateOrderExpiry,
 } from "./order-book";
@@ -37,5 +38,17 @@ describe("V2 order pricing", () => {
     expect(() => validateOrderExpiry(201n, 100n, 200n)).toThrow(
       "Order expiry cannot be after trading closes.",
     );
+  });
+
+  it("refreshes active and newly discovered orders without polling inactive history", () => {
+    expect(
+      orderIdsToRefresh(
+        [
+          { id: 1n, sharesRemaining: 0n },
+          { id: 2n, sharesRemaining: 5n },
+        ],
+        [1n, 2n, 3n],
+      ),
+    ).toEqual([2n, 3n]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatEther, parseEther, type Address, type PublicClient } from "viem";
 import {
   useAccount,
@@ -15,6 +15,7 @@ import { scanEventLogsInChunks } from "@/lib/event-logs";
 import { v2MarketAbi } from "@/lib/contracts";
 import {
   formatLocalDateTime,
+  orderIdsToRefresh,
   parsePricePercentage,
   quoteOrderPayment,
   validateOrderExpiry,
@@ -43,6 +44,7 @@ export function V2OrderBook({
   publicClient?: PublicClient;
 }) {
   const { address: account, chainId } = useAccount();
+  const queryClient = useQueryClient();
   const [selectedOutcome, setSelectedOutcome] = useState(0);
   const [fillAmounts, setFillAmounts] = useState<Record<string, string>>({});
   const [orderError, setOrderError] = useState<string>();
@@ -68,11 +70,16 @@ export function V2OrderBook({
   const proceeds =
     (proceedsState.data?.[0]?.result as bigint | undefined) ?? 0n;
   const orders = useQuery({
-    queryKey: ["v2-orders", address, nextOrderId.toString()],
-    queryFn: async () => loadOrders(publicClient!, address, nextOrderId),
+    queryKey: ["v2-orders", address],
+    queryFn: async () => {
+      const cached =
+        queryClient.getQueryData<Order[]>(["v2-orders", address]) ?? [];
+      return loadOrders(publicClient!, address, nextOrderId, cached);
+    },
     enabled: Boolean(publicClient),
     refetchInterval: 15_000,
   });
+  const refetchOrders = orders.refetch;
   useWatchContractEvent({
     address,
     abi: v2MarketAbi,
@@ -82,6 +89,9 @@ export function V2OrderBook({
       void orders.refetch();
     },
   });
+  useEffect(() => {
+    void refetchOrders();
+  }, [nextOrderId, refetchOrders]);
   const visibleOrders = useMemo(
     () =>
       (orders.data ?? [])
@@ -330,37 +340,55 @@ async function loadOrders(
   client: PublicClient,
   address: Address,
   nextOrderId: bigint,
+  cached: Order[],
 ): Promise<Order[]> {
-  if (nextOrderId <= 1n) return [];
-  const latestBlock = await client.getBlockNumber();
-  const created = await scanEventLogsInChunks({
-    latestBlock,
-    totalEvents: nextOrderId - 1n,
-    getLogs: ({ fromBlock, toBlock }) =>
-      client.getContractEvents({
-        address,
-        abi: v2MarketAbi,
-        eventName: "SellOrderCreated",
-        fromBlock,
-        toBlock,
-      }),
-  });
+  if (nextOrderId <= 1n) return cached;
+  let discoveredIds: bigint[] = [];
+  if (BigInt(cached.length) < nextOrderId - 1n) {
+    const latestBlock = await client.getBlockNumber();
+    const created = await scanEventLogsInChunks({
+      latestBlock,
+      totalEvents: nextOrderId - 1n,
+      getLogs: ({ fromBlock, toBlock }) =>
+        client.getContractEvents({
+          address,
+          abi: v2MarketAbi,
+          eventName: "SellOrderCreated",
+          fromBlock,
+          toBlock,
+        }),
+    });
+    discoveredIds = created.map((event) => event.args.orderId!);
+  }
+  const ids = orderIdsToRefresh(cached, discoveredIds);
+  if (!ids.length) return cached;
   const states = await Promise.all(
-    created.map((event) =>
+    ids.map((orderId) =>
       client.readContract({
         address,
         abi: v2MarketAbi,
         functionName: "sellOrders",
-        args: [event.args.orderId!],
+        args: [orderId],
       }),
     ),
   );
-  return states.map((state, index) => ({
-    id: created[index].args.orderId!,
-    seller: state[0],
-    expiry: state[1],
-    outcome: Number(state[2]),
-    sharesRemaining: state[3],
-    priceWad: state[4],
-  }));
+  const refreshed = new Map(
+    states.map((state, index) => [
+      ids[index],
+      {
+        id: ids[index],
+        seller: state[0],
+        expiry: state[1],
+        outcome: Number(state[2]),
+        sharesRemaining: state[3],
+        priceWad: state[4],
+      } satisfies Order,
+    ]),
+  );
+  return [
+    ...cached.map((order) => refreshed.get(order.id) ?? order),
+    ...ids
+      .filter((id) => !cached.some((order) => order.id === id))
+      .map((id) => refreshed.get(id)!),
+  ];
 }

@@ -79,6 +79,24 @@ export const marketAbi = [
     ],
   },
   {
+    type: "event",
+    name: "Resolved",
+    inputs: [{ name: "outcome", type: "uint256", indexed: true }],
+  },
+  {
+    type: "event",
+    name: "Cancelled",
+    inputs: [],
+  },
+  {
+    type: "event",
+    name: "Claimed",
+    inputs: [
+      { name: "user", type: "address", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+    ],
+  },
+  {
     type: "function",
     name: "question",
     stateMutability: "view",

@@ -36,3 +36,17 @@ export function validateOrderExpiry(
   if (expiry > closeTime)
     throw new Error("Order expiry cannot be after trading closes.");
 }
+
+/** Returns active cached IDs plus IDs that have not been loaded before. */
+export function orderIdsToRefresh(
+  cached: ReadonlyArray<{ id: bigint; sharesRemaining: bigint }>,
+  discoveredIds: readonly bigint[],
+): bigint[] {
+  const cachedIds = new Set(cached.map((order) => order.id));
+  return [
+    ...cached
+      .filter((order) => order.sharesRemaining > 0n)
+      .map((order) => order.id),
+    ...discoveredIds.filter((id) => !cachedIds.has(id)),
+  ];
+}
