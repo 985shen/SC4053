@@ -1,0 +1,335 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { formatEther, parseEther, type Address, type PublicClient } from "viem";
+import {
+  useAccount,
+  useReadContracts,
+  useWaitForTransactionReceipt,
+  useWriteContract,
+} from "wagmi";
+import { sepolia } from "wagmi/chains";
+import { scanEventLogsInChunks } from "@/lib/event-logs";
+import { v2MarketAbi } from "@/lib/contracts";
+import { parsePricePercentage, quoteOrderPayment } from "@/lib/order-book";
+
+type Order = {
+  id: bigint;
+  seller: Address;
+  expiry: bigint;
+  outcome: number;
+  sharesRemaining: bigint;
+  priceWad: bigint;
+};
+
+export function V2OrderBook({
+  address,
+  outcomes,
+  closeTime,
+  tradingClosed,
+  publicClient,
+}: {
+  address: Address;
+  outcomes: string[];
+  closeTime: bigint;
+  tradingClosed: boolean;
+  publicClient?: PublicClient;
+}) {
+  const { address: account, chainId } = useAccount();
+  const [selectedOutcome, setSelectedOutcome] = useState(0);
+  const [fillAmounts, setFillAmounts] = useState<Record<string, string>>({});
+  const { data: hash, error, isPending, writeContract } = useWriteContract();
+  const receipt = useWaitForTransactionReceipt({ hash });
+  const state = useReadContracts({
+    contracts: [{ address, abi: v2MarketAbi, functionName: "nextOrderId" }],
+  });
+  const proceedsState = useReadContracts({
+    contracts: account
+      ? [
+          {
+            address,
+            abi: v2MarketAbi,
+            functionName: "claimableProceeds" as const,
+            args: [account] as const,
+          },
+        ]
+      : [],
+    query: { enabled: Boolean(account) },
+  });
+  const nextOrderId = (state.data?.[0]?.result as bigint | undefined) ?? 1n;
+  const proceeds =
+    (proceedsState.data?.[0]?.result as bigint | undefined) ?? 0n;
+  const orders = useQuery({
+    queryKey: ["v2-orders", address, nextOrderId.toString()],
+    queryFn: async () => loadOrders(publicClient!, address, nextOrderId),
+    enabled: Boolean(publicClient),
+  });
+  const visibleOrders = useMemo(
+    () =>
+      (orders.data ?? [])
+        .filter((order) => order.sharesRemaining > 0n)
+        .sort((left, right) =>
+          left.priceWad < right.priceWad
+            ? -1
+            : left.priceWad > right.priceWad
+              ? 1
+              : 0,
+        ),
+    [orders.data],
+  );
+  const isSepolia = chainId === sepolia.id;
+
+  function createOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!account || !isSepolia) return;
+    const data = new FormData(event.currentTarget);
+    try {
+      const shares = parseEther(String(data.get("shares")));
+      const priceWad = parsePricePercentage(String(data.get("price")));
+      const expiry = BigInt(
+        Math.floor(new Date(String(data.get("expiry"))).getTime() / 1000),
+      );
+      if (shares <= 0n || priceWad <= 0n || priceWad > 10n ** 18n) return;
+      writeContract({
+        address,
+        abi: v2MarketAbi,
+        functionName: "createSellOrder",
+        args: [BigInt(selectedOutcome), shares, priceWad, expiry],
+        chainId: sepolia.id,
+      });
+    } catch {
+      return;
+    }
+  }
+
+  function fill(order: Order) {
+    if (!account || !isSepolia) return;
+    try {
+      const shares = parseEther(fillAmounts[order.id.toString()] ?? "");
+      if (shares <= 0n || shares > order.sharesRemaining) return;
+      const payment = quoteOrderPayment(shares, order.priceWad);
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
+      writeContract({
+        address,
+        abi: v2MarketAbi,
+        functionName: "fillSellOrder",
+        args: [order.id, shares, payment, deadline],
+        value: payment,
+        chainId: sepolia.id,
+      });
+    } catch {
+      return;
+    }
+  }
+
+  function orderAction(
+    functionName: "cancelSellOrder" | "recoverSellOrder",
+    orderId: bigint,
+  ) {
+    if (!account || !isSepolia) return;
+    writeContract({
+      address,
+      abi: v2MarketAbi,
+      functionName,
+      args: [orderId],
+      chainId: sepolia.id,
+    });
+  }
+
+  return (
+    <div className="chart orderBook">
+      <p>V2 ON-CHAIN SELL ORDERS</p>
+      <p className="fine">
+        Orders and escrow are stored by this Sepolia contract. No database is
+        required to fill or cancel them.
+      </p>
+      {!tradingClosed && (
+        <form onSubmit={createOrder} className="orderForm">
+          <label htmlFor="sell-outcome">Outcome</label>
+          <select
+            id="sell-outcome"
+            value={selectedOutcome}
+            onChange={(event) => setSelectedOutcome(Number(event.target.value))}
+          >
+            {outcomes.map((name, index) => (
+              <option value={index} key={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="sell-shares">Shares to escrow</label>
+          <input id="sell-shares" name="shares" inputMode="decimal" required />
+          <label htmlFor="sell-price">Price (% of one-wei payout)</label>
+          <input
+            id="sell-price"
+            name="price"
+            type="number"
+            min="0.01"
+            max="100"
+            step="0.01"
+            required
+          />
+          <label htmlFor="sell-expiry">Order expiry</label>
+          <input
+            id="sell-expiry"
+            name="expiry"
+            type="datetime-local"
+            max={new Date(Number(closeTime) * 1000).toISOString().slice(0, 16)}
+            required
+          />
+          <button
+            className="secondary"
+            disabled={!account || !isSepolia || isPending}
+          >
+            Create sell order
+          </button>
+        </form>
+      )}
+      {orders.isLoading && <p className="fine">Loading on-chain orders…</p>}
+      {orders.isError && (
+        <div role="alert" className="formMessage error">
+          Unable to reconstruct the order book from Sepolia.
+          <button className="add" onClick={() => orders.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
+      {orders.isSuccess && !visibleOrders.length && (
+        <p className="fine">No active sell orders.</p>
+      )}
+      {visibleOrders.map((order) => {
+        const expired = Number(order.expiry) * 1000 <= Date.now();
+        const ownOrder = account?.toLowerCase() === order.seller.toLowerCase();
+        return (
+          <article className="betRow" key={order.id.toString()}>
+            <div>
+              <b>{outcomes[order.outcome] ?? `Outcome ${order.outcome}`}</b>
+              <span>
+                {Number(order.priceWad) / 1e16}% ·{" "}
+                {formatEther(order.sharesRemaining)} shares · expires{" "}
+                {new Date(Number(order.expiry) * 1000).toLocaleString()}
+              </span>
+            </div>
+            {ownOrder ? (
+              <button
+                className="add"
+                disabled={!isSepolia || isPending}
+                onClick={() =>
+                  orderAction(
+                    tradingClosed || expired
+                      ? "recoverSellOrder"
+                      : "cancelSellOrder",
+                    order.id,
+                  )
+                }
+              >
+                {tradingClosed || expired ? "Recover" : "Cancel"}
+              </button>
+            ) : (
+              <div>
+                <label htmlFor={`fill-${order.id}`}>Shares to buy</label>
+                <input
+                  id={`fill-${order.id}`}
+                  inputMode="decimal"
+                  value={fillAmounts[order.id.toString()] ?? ""}
+                  onChange={(event) =>
+                    setFillAmounts((current) => ({
+                      ...current,
+                      [order.id.toString()]: event.target.value,
+                    }))
+                  }
+                />
+                <button
+                  className="add"
+                  disabled={
+                    !account ||
+                    !isSepolia ||
+                    isPending ||
+                    tradingClosed ||
+                    expired
+                  }
+                  onClick={() => fill(order)}
+                >
+                  Fill order
+                </button>
+              </div>
+            )}
+          </article>
+        );
+      })}
+      {proceeds > 0n && (
+        <button
+          className="secondary"
+          disabled={!isSepolia || isPending}
+          onClick={() =>
+            writeContract({
+              address,
+              abi: v2MarketAbi,
+              functionName: "claimProceeds",
+              chainId: sepolia.id,
+            })
+          }
+        >
+          Claim {formatEther(proceeds)} ETH sale proceeds
+        </button>
+      )}
+      {receipt.isSuccess && (
+        <button
+          className="add"
+          onClick={() => {
+            state.refetch();
+            proceedsState.refetch();
+            orders.refetch();
+          }}
+        >
+          Transaction confirmed · refresh orders
+        </button>
+      )}
+      {error && (
+        <p className="formMessage error" role="alert">
+          {error.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+async function loadOrders(
+  client: PublicClient,
+  address: Address,
+  nextOrderId: bigint,
+): Promise<Order[]> {
+  if (nextOrderId <= 1n) return [];
+  const latestBlock = await client.getBlockNumber();
+  const created = await scanEventLogsInChunks({
+    latestBlock,
+    totalEvents: nextOrderId - 1n,
+    getLogs: ({ fromBlock, toBlock }) =>
+      client.getContractEvents({
+        address,
+        abi: v2MarketAbi,
+        eventName: "SellOrderCreated",
+        fromBlock,
+        toBlock,
+      }),
+  });
+  const states = await Promise.all(
+    created.map((event) =>
+      client.readContract({
+        address,
+        abi: v2MarketAbi,
+        functionName: "sellOrders",
+        args: [event.args.orderId!],
+      }),
+    ),
+  );
+  return states.map((state, index) => ({
+    id: created[index].args.orderId!,
+    seller: state[0],
+    expiry: state[1],
+    outcome: Number(state[2]),
+    sharesRemaining: state[3],
+    priceWad: state[4],
+  }));
+}

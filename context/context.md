@@ -29,6 +29,11 @@ does not block V2 implementation but must not be abandoned:
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend.
 
+The V2 codebase now contains separately versioned market, factory, deployment,
+and frontend support for the fully on-chain sell-order book. V2 remains
+undeployed and disabled until the complete validation suite, review, Sepolia
+preflight, explicit transaction authorization, and live smoke test are complete.
+
 ## V1 implemented functionality
 
 - Browse demonstration markets when no factory is configured, or discover live
@@ -193,6 +198,13 @@ added later only as a disposable discovery cache: contract storage remains
 authoritative, and correctness, cancellation, filling, and settlement must not
 depend on that service. Keep V1 available throughout development and rollout;
 V2 positions and liabilities must never be moved into V1 as part of a fallback.
+
+The selected V2 design is sell-only and fee-free. Each primary purchase records
+per-outcome cancellation cost basis. A fill transfers basis in proportion to
+the shares sold, with the final full exit transferring any rounding remainder,
+so cancellation refunds follow current ownership without changing aggregate
+collateral liability. Seller proceeds accrue as independent pull balances and
+must never be included in creator liquidity.
 
 ### V3 — Requirement 4
 

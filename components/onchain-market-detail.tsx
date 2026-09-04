@@ -12,31 +12,39 @@ import {
 } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { sepolia } from "wagmi/chains";
-import { marketAbi } from "@/lib/contracts";
+import { marketAbi, v2MarketAbi, type ContractVersion } from "@/lib/contracts";
+import { V2OrderBook } from "@/components/v2-order-book";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
 
-export function OnchainMarketDetail({ address }: { address: Address }) {
+export function OnchainMarketDetail({
+  address,
+  version = "v1",
+}: {
+  address: Address;
+  version?: ContractVersion;
+}) {
+  const contractAbi = version === "v2" ? v2MarketAbi : marketAbi;
   const { address: account, chainId } = useAccount();
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
   const market = useReadContracts({
     contracts: [
-      { address, abi: marketAbi, functionName: "question" },
-      { address, abi: marketAbi, functionName: "description" },
-      { address, abi: marketAbi, functionName: "outcomes" },
-      { address, abi: marketAbi, functionName: "closeTime" },
-      { address, abi: marketAbi, functionName: "resolutionTime" },
-      { address, abi: marketAbi, functionName: "arbitrator" },
-      { address, abi: marketAbi, functionName: "creator" },
-      { address, abi: marketAbi, functionName: "status" },
-      { address, abi: marketAbi, functionName: "winningOutcome" },
-      { address, abi: marketAbi, functionName: "creatorClaimed" },
-      { address, abi: marketAbi, functionName: "GRACE_PERIOD" },
-      { address, abi: marketAbi, functionName: "totalCollateral" },
-      { address, abi: marketAbi, functionName: "totalVolume" },
-      { address, abi: marketAbi, functionName: "totalBets" },
-      { address, abi: marketAbi, functionName: "probabilities" },
+      { address, abi: contractAbi, functionName: "question" },
+      { address, abi: contractAbi, functionName: "description" },
+      { address, abi: contractAbi, functionName: "outcomes" },
+      { address, abi: contractAbi, functionName: "closeTime" },
+      { address, abi: contractAbi, functionName: "resolutionTime" },
+      { address, abi: contractAbi, functionName: "arbitrator" },
+      { address, abi: contractAbi, functionName: "creator" },
+      { address, abi: contractAbi, functionName: "status" },
+      { address, abi: contractAbi, functionName: "winningOutcome" },
+      { address, abi: contractAbi, functionName: "creatorClaimed" },
+      { address, abi: contractAbi, functionName: "GRACE_PERIOD" },
+      { address, abi: contractAbi, functionName: "totalCollateral" },
+      { address, abi: contractAbi, functionName: "totalVolume" },
+      { address, abi: contractAbi, functionName: "totalBets" },
+      { address, abi: contractAbi, functionName: "probabilities" },
     ],
   });
   const { data, refetch } = market;
@@ -46,16 +54,27 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       ? [
           ...outcomes.map((_, index) => ({
             address,
-            abi: marketAbi,
+            abi: contractAbi,
             functionName: "shares" as const,
             args: [account, BigInt(index)] as const,
           })),
           {
             address,
-            abi: marketAbi,
-            functionName: "contributions" as const,
+            abi: contractAbi,
+            functionName:
+              version === "v2"
+                ? ("cancellationBasis" as const)
+                : ("contributions" as const),
             args: [account] as const,
           },
+          ...(version === "v2"
+            ? outcomes.map((_, index) => ({
+                address,
+                abi: v2MarketAbi,
+                functionName: "escrowedShares" as const,
+                args: [account, BigInt(index)] as const,
+              }))
+            : []),
         ]
       : [],
     query: { enabled: Boolean(account && outcomes.length) },
@@ -71,7 +90,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
     contracts: [
       {
         address,
-        abi: marketAbi,
+        abi: contractAbi,
         functionName: "quote",
         args: [BigInt(outcome), investment],
       },
@@ -92,7 +111,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
         getLogs: ({ fromBlock, toBlock }) =>
           publicClient!.getContractEvents({
             address,
-            abi: marketAbi,
+            abi: contractAbi,
             eventName: "SharesBought",
             fromBlock,
             toBlock,
@@ -103,7 +122,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
   });
   useWatchContractEvent({
     address,
-    abi: marketAbi,
+    abi: contractAbi,
     eventName: "SharesBought",
     onLogs: () => {
       void refetch();
@@ -156,7 +175,10 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       ? now >= Number(resolutionTime + gracePeriod) * 1000
       : false;
   const winningShares =
-    (positions.data?.[winningOutcome]?.result as bigint | undefined) ?? 0n;
+    ((positions.data?.[winningOutcome]?.result as bigint | undefined) ?? 0n) +
+    ((positions.data?.[outcomes.length + 1 + winningOutcome]?.result as
+      | bigint
+      | undefined) ?? 0n);
   const contribution =
     (positions.data?.[outcomes.length]?.result as bigint | undefined) ?? 0n;
   const participantClaimable =
@@ -187,7 +209,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
       const minShares = (quotedShares * 97n) / 100n;
       writeContract({
         address,
-        abi: marketAbi,
+        abi: contractAbi,
         functionName,
         args: [BigInt(outcome), minShares],
         value: investment,
@@ -196,7 +218,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
     } else if (functionName === "resolve") {
       writeContract({
         address,
-        abi: marketAbi,
+        abi: contractAbi,
         functionName,
         args: [BigInt(outcome)],
         chainId: sepolia.id,
@@ -204,7 +226,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
     } else {
       writeContract({
         address,
-        abi: marketAbi,
+        abi: contractAbi,
         functionName,
         chainId: sepolia.id,
       });
@@ -228,7 +250,7 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
     <div className="detail">
       <section>
         <span className={`badge ${status === 0 ? "live" : ""}`}>
-          {statusLabel}
+          V{version === "v2" ? "2" : "1"} · {statusLabel}
         </span>
         <h1>{question}</h1>
         <p className="lead">{description}</p>
@@ -304,10 +326,30 @@ export function OnchainMarketDetail({ address }: { address: Address }) {
                     (positions.data?.[index]?.result as bigint | undefined) ??
                       0n,
                   )}
+                  {version === "v2" && (
+                    <small>
+                      {" "}
+                      available ·{" "}
+                      {formatEther(
+                        (positions.data?.[outcomes.length + 1 + index]
+                          ?.result as bigint | undefined) ?? 0n,
+                      )}{" "}
+                      escrowed
+                    </small>
+                  )}
                 </strong>
               </div>
             ))}
           </div>
+        )}
+        {version === "v2" && closeTime && (
+          <V2OrderBook
+            address={address}
+            outcomes={outcomes}
+            closeTime={closeTime}
+            tradingClosed={tradingClosed}
+            publicClient={publicClient}
+          />
         )}
         <div className="chart betHistory">
           <p>MARKET BET HISTORY</p>

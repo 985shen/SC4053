@@ -1,0 +1,20 @@
+export const PRICE_SCALE = 10n ** 18n;
+
+/** Converts a percentage string (0, 100] into the contract's 1e18 price scale. */
+export function parsePricePercentage(value: string): bigint {
+  const trimmed = value.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) throw new Error("Invalid price");
+  const [whole, fraction = ""] = trimmed.split(".");
+  const hundredths = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  if (hundredths <= 0n || hundredths > 10_000n)
+    throw new Error("Invalid price");
+  return hundredths * 10n ** 14n;
+}
+
+/** Quotes a fill with the same upward rounding used by PredictionMarketV2. */
+export function quoteOrderPayment(shares: bigint, priceWad: bigint): bigint {
+  if (shares <= 0n || priceWad <= 0n || priceWad > PRICE_SCALE) {
+    throw new Error("Invalid order amount");
+  }
+  return (shares * priceWad + PRICE_SCALE - 1n) / PRICE_SCALE;
+}

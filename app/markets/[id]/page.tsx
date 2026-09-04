@@ -7,12 +7,17 @@ import { WalletButton } from "@/components/wallet-button";
 import { OnchainMarketDetail } from "@/components/onchain-market-detail";
 import { markets } from "@/lib/markets";
 
+const emptySearchParams: Promise<{ version?: string }> = Promise.resolve({});
+
 export default function Detail({
   params,
+  searchParams = emptySearchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ version?: string }>;
 }) {
   const { id } = use(params);
+  const { version } = use(searchParams);
   const isOnchainMarket = isAddress(id);
   const market = markets.find((item) => item.id === Number(id));
   const [choice, setChoice] = useState(0);
@@ -37,7 +42,10 @@ export default function Detail({
         <WalletButton />
       </nav>
       {isOnchainMarket ? (
-        <OnchainMarketDetail address={id} />
+        <OnchainMarketDetail
+          address={id}
+          version={version === "v2" ? "v2" : "v1"}
+        />
       ) : market ? (
         <div className="detail">
           <section>

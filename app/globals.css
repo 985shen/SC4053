@@ -385,6 +385,48 @@ footer {
   color: var(--green);
   font-weight: 600;
 }
+
+.orderBook {
+  margin-top: 24px;
+}
+
+.orderForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.orderForm label {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.orderForm input,
+.orderForm select,
+.orderBook .betRow input {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 10px;
+}
+
+.orderForm button {
+  grid-column: 1 / -1;
+}
+
+.orderBook .betRow > div:last-child {
+  align-items: end;
+}
+
+.orderBook .betRow label {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
 .info {
   display: grid;
   grid-template-columns: 1fr 1fr;

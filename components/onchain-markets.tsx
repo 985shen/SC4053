@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useReadContracts } from "wagmi";
 import { useEffect, useMemo, useState } from "react";
-import { formatEther, type Address } from "viem";
+import { formatEther } from "viem";
 import {
+  configuredFactories,
   factoryAbi,
-  factoryAddresses,
   factoryConfigurationError,
   marketAbi,
+  v2MarketAbi,
 } from "@/lib/contracts";
 
 type MarketFilter = "All" | "Open" | "Closed";
@@ -16,40 +17,51 @@ type MarketFilter = "All" | "Open" | "Closed";
 export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   const [now, setNow] = useState(() => Date.now());
   const factories = useReadContracts({
-    contracts: factoryAddresses.map((address) => ({
-      address,
+    contracts: configuredFactories.map((factory) => ({
+      address: factory.address,
       abi: factoryAbi,
       functionName: "allMarkets" as const,
     })),
-    query: { enabled: Boolean(factoryAddresses.length) },
+    query: { enabled: Boolean(configuredFactories.length) },
   });
-  const addresses = useMemo(
-    () => [
-      ...new Set(
-        (factories.data ?? []).flatMap((result) =>
-          result.status === "success" ? result.result : [],
-        ),
-      ),
-    ],
-    [factories.data],
-  );
+  const marketEntries = useMemo(() => {
+    const entries = (factories.data ?? []).flatMap((result, index) =>
+      result.status === "success"
+        ? result.result.map((address) => ({
+            address,
+            version: configuredFactories[index].version,
+          }))
+        : [],
+    );
+    return entries.filter(
+      (entry, index) =>
+        entries.findIndex(
+          (candidate) =>
+            candidate.address.toLowerCase() === entry.address.toLowerCase() &&
+            candidate.version === entry.version,
+        ) === index,
+    );
+  }, [factories.data]);
 
   const markets = useReadContracts({
-    contracts: (addresses ?? []).flatMap((address) => [
-      { address, abi: marketAbi, functionName: "question" as const },
-      { address, abi: marketAbi, functionName: "outcomes" as const },
-      { address, abi: marketAbi, functionName: "totalCollateral" as const },
-      { address, abi: marketAbi, functionName: "closeTime" as const },
-      { address, abi: marketAbi, functionName: "resolutionTime" as const },
-      { address, abi: marketAbi, functionName: "status" as const },
-      { address, abi: marketAbi, functionName: "probabilities" as const },
-      { address, abi: marketAbi, functionName: "totalBets" as const },
-    ]),
-    query: { enabled: Boolean(addresses?.length) },
+    contracts: marketEntries.flatMap(({ address, version }) => {
+      const abi = version === "v2" ? v2MarketAbi : marketAbi;
+      return [
+        { address, abi, functionName: "question" as const },
+        { address, abi, functionName: "outcomes" as const },
+        { address, abi, functionName: "totalCollateral" as const },
+        { address, abi, functionName: "closeTime" as const },
+        { address, abi, functionName: "resolutionTime" as const },
+        { address, abi, functionName: "status" as const },
+        { address, abi, functionName: "probabilities" as const },
+        { address, abi, functionName: "totalBets" as const },
+      ];
+    }),
+    query: { enabled: Boolean(marketEntries.length) },
   });
 
   useEffect(() => {
-    const boundaries = (addresses ?? [])
+    const boundaries = marketEntries
       .map((_, index) => markets.data?.[index * 8 + 3]?.result)
       .filter((closeTime): closeTime is bigint => typeof closeTime === "bigint")
       .map((closeTime) => Number(closeTime) * 1000)
@@ -63,16 +75,16 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
       Math.min(nextBoundary - now + 50, maximumDelay),
     );
     return () => window.clearTimeout(timeout);
-  }, [addresses, markets.data, now]);
+  }, [marketEntries, markets.data, now]);
 
   if (factoryConfigurationError) {
     return (
       <p className="chainNotice error" role="alert">
-        NEXT_PUBLIC_FACTORY_ADDRESS is not a valid Ethereum address.
+        A configured V1 or V2 factory is not a valid Ethereum address.
       </p>
     );
   }
-  if (!factoryAddresses.length) {
+  if (!configuredFactories.length) {
     return (
       <p className="chainNotice">
         Demo catalog · configure a Sepolia factory address to load live markets.
@@ -93,7 +105,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
     );
   if (factories.isLoading)
     return <p className="chainNotice">Loading Sepolia markets…</p>;
-  if (!addresses?.length)
+  if (!marketEntries.length)
     return (
       <p className="chainNotice">
         No on-chain markets yet. Create the first one.
@@ -115,7 +127,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
 
   const normalizedFilter: MarketFilter =
     filter === "Open" || filter === "Closed" ? filter : "All";
-  const visibleAddresses = addresses.filter((_, index) => {
+  const visibleEntries = marketEntries.filter((_, index) => {
     if (normalizedFilter === "All") return true;
     const offset = index * 8;
     const closeTime = markets.data?.[offset + 3]?.result as bigint;
@@ -128,8 +140,10 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
     <div className="chainSection">
       <p className="eyebrow">LIVE ON SEPOLIA</p>
       <div className="grid">
-        {visibleAddresses.map((address: Address) => {
-          const index = addresses.indexOf(address);
+        {visibleEntries.map(({ address, version }) => {
+          const index = marketEntries.findIndex(
+            (entry) => entry.address === address && entry.version === version,
+          );
           const offset = index * 8;
           const question = markets.data?.[offset]?.result as string | undefined;
           const outcomes = markets.data?.[offset + 1]?.result as
@@ -163,7 +177,11 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                   ? "Awaiting resolution"
                   : "Open";
           return (
-            <Link className="card" href={`/markets/${address}`} key={address}>
+            <Link
+              className="card"
+              href={`/markets/${address}?version=${version}`}
+              key={`${version}-${address}`}
+            >
               <div className="cardTop">
                 <span
                   className={`badge ${statusLabel === "Open" ? "live" : ""}`}
@@ -171,6 +189,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                   {statusLabel}
                 </span>
                 <span className="volume">
+                  V{version === "v2" ? "2" : "1"} ·{" "}
                   {collateral ? formatEther(collateral) : "0"} ETH
                 </span>
               </div>
@@ -219,7 +238,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
           );
         })}
       </div>
-      {!visibleAddresses.length && (
+      {!visibleEntries.length && (
         <p className="chainNotice">
           No {normalizedFilter.toLowerCase()} live markets.
         </p>

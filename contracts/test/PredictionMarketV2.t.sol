@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {PredictionMarketV2} from "../src/PredictionMarketV2.sol";
+import {PredictionMarketFactoryV2} from "../src/PredictionMarketFactoryV2.sol";
+
+interface VmV2Test {
+    function deal(address account, uint256 balance) external;
+    function expectRevert(bytes4 selector) external;
+    function prank(address sender) external;
+    function warp(uint256 timestamp) external;
+}
+
+contract RejectingProceedsSeller {
+    PredictionMarketV2 private immutable market;
+
+    constructor(PredictionMarketV2 target) {
+        market = target;
+    }
+
+    function buyAndList(uint64 expiry) external payable returns (uint256 orderId) {
+        uint256 bought = market.buy{value: msg.value}(0, 0);
+        orderId = market.createSellOrder(0, bought, 5e17, expiry);
+    }
+
+    function claimProceeds() external {
+        market.claimProceeds();
+    }
+
+    receive() external payable {
+        revert("reject ETH");
+    }
+}
+
+contract PredictionMarketV2Test {
+    VmV2Test private constant vm = VmV2Test(address(uint160(uint256(keccak256("hevm cheat code")))));
+    address private constant CREATOR = address(0xCAFE);
+    address private constant ARBITRATOR = address(0xA11CE);
+    address private constant SELLER = address(0xB0B);
+    address private constant BUYER = address(0xBEEF);
+    address private constant OTHER = address(0xD00D);
+
+    PredictionMarketV2 private market;
+    uint64 private closeTime;
+    uint64 private resolutionTime;
+
+    function setUp() public {
+        closeTime = uint64(block.timestamp + 1 days);
+        resolutionTime = uint64(block.timestamp + 2 days);
+        vm.deal(CREATOR, 10 ether);
+        vm.prank(CREATOR);
+        market = new PredictionMarketV2{value: 1 ether}(
+            "Will V2 work?",
+            "Resolves Yes when the V2 suite passes.",
+            _outcomes(),
+            closeTime,
+            resolutionTime,
+            ARBITRATOR,
+            CREATOR
+        );
+        vm.deal(SELLER, 2 ether);
+        vm.prank(SELLER);
+        market.buy{value: 1 ether}(0, 0);
+        vm.deal(BUYER, 2 ether);
+        vm.deal(OTHER, 2 ether);
+    }
+
+    function testV2TracksPrimaryCostBasis() public view {
+        require(market.VERSION() == 2, "version");
+        require(market.costBasis(SELLER, 0) == 1 ether, "outcome basis");
+        require(market.cancellationBasis(SELLER) == 1 ether, "cancellation basis");
+    }
+
+    function testCreatesAndCancelsSellOrder() public {
+        uint256 originalShares = market.shares(SELLER, 0);
+        uint256 listed = originalShares / 2;
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, listed, 5e17, closeTime);
+
+        require(market.shares(SELLER, 0) == originalShares - listed, "available shares");
+        require(market.escrowedShares(SELLER, 0) == listed, "escrow");
+        (address seller,,,, uint256 priceWad) = market.sellOrders(orderId);
+        require(seller == SELLER && priceWad == 5e17, "order state");
+
+        vm.prank(SELLER);
+        market.cancelSellOrder(orderId);
+        require(market.shares(SELLER, 0) == originalShares, "shares returned");
+        require(market.escrowedShares(SELLER, 0) == 0, "escrow cleared");
+    }
+
+    function testPartialFillsTransferSharesBasisAndProceeds() public {
+        uint256 originalShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, originalShares, 5e17, closeTime);
+        uint256 fill = originalShares / 3;
+        uint256 payment = market.quoteOrderFill(orderId, fill);
+        uint256 expectedBasis = 1 ether * fill / originalShares;
+
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(orderId, fill, payment, closeTime);
+
+        require(market.shares(BUYER, 0) == fill, "buyer shares");
+        require(market.costBasis(BUYER, 0) == expectedBasis, "buyer basis");
+        require(market.cancellationBasis(BUYER) == expectedBasis, "buyer cancellation basis");
+        require(market.claimableProceeds(SELLER) == payment, "seller proceeds");
+        require(market.totalPendingProceeds() == payment, "pending proceeds");
+        require(market.totalSecondaryTrades() == 1, "trade count");
+        require(market.issuedShares(0) == originalShares, "issued shares changed");
+    }
+
+    function testFullExitTransfersAllRoundingDust() public {
+        uint256 originalShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, originalShares, 333333333333333333, closeTime);
+        uint256 firstFill = originalShares - 1;
+        uint256 firstPayment = market.quoteOrderFill(orderId, firstFill);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: firstPayment}(orderId, firstFill, firstPayment, closeTime);
+
+        uint256 lastPayment = market.quoteOrderFill(orderId, 1);
+        vm.prank(OTHER);
+        market.fillSellOrder{value: lastPayment}(orderId, 1, lastPayment, closeTime);
+
+        require(market.costBasis(SELLER, 0) == 0, "basis dust stranded");
+        require(market.cancellationBasis(SELLER) == 0, "aggregate basis dust");
+        require(
+            market.cancellationBasis(BUYER) + market.cancellationBasis(OTHER) == 1 ether,
+            "basis not conserved"
+        );
+    }
+
+    function testFillRoundingAndPaymentProtection() public {
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, 3, 5e17, closeTime);
+        require(market.quoteOrderFill(orderId, 3) == 2, "quote must round up");
+
+        vm.prank(BUYER);
+        vm.expectRevert(PredictionMarketV2.PaymentMismatch.selector);
+        market.fillSellOrder{value: 1}(orderId, 3, 2, closeTime);
+
+        vm.prank(BUYER);
+        vm.expectRevert(PredictionMarketV2.PaymentMismatch.selector);
+        market.fillSellOrder{value: 2}(orderId, 3, 1, closeTime);
+    }
+
+    function testRejectsInvalidOrdersAndSelfFill() public {
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV2.InvalidPrice.selector);
+        market.createSellOrder(0, 1, 0, closeTime);
+
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV2.InvalidExpiry.selector);
+        market.createSellOrder(0, 1, 1e18, closeTime + 1);
+
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, 1, 1e18, closeTime);
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV2.SelfFill.selector);
+        market.fillSellOrder{value: 1}(orderId, 1, 1, closeTime);
+    }
+
+    function testTradingStopsAndEscrowRemainsRecoverableAtClose() public {
+        uint256 originalShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, originalShares, 5e17, closeTime);
+        vm.warp(closeTime);
+
+        vm.prank(BUYER);
+        vm.expectRevert(PredictionMarketV2.TradingClosed.selector);
+        market.fillSellOrder{value: 1}(orderId, 1, 1, closeTime);
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV2.TradingClosed.selector);
+        market.cancelSellOrder(orderId);
+
+        vm.prank(SELLER);
+        market.recoverSellOrder(orderId);
+        require(market.shares(SELLER, 0) == originalShares, "expired shares not recovered");
+    }
+
+    function testCancellationRefundFollowsCurrentHolder() public {
+        uint256 originalShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, originalShares, 5e17, closeTime);
+        uint256 payment = market.quoteOrderFill(orderId, originalShares);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(orderId, originalShares, payment, closeTime);
+
+        vm.warp(uint256(resolutionTime) + market.GRACE_PERIOD());
+        market.cancel();
+        uint256 beforeClaim = BUYER.balance;
+        vm.prank(BUYER);
+        market.claim();
+
+        require(BUYER.balance - beforeClaim == 1 ether, "buyer refund");
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV2.NothingToClaim.selector);
+        market.claim();
+    }
+
+    function testWinningEscrowCanBeClaimedWithoutRecovery() public {
+        uint256 winningShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, winningShares, 5e17, closeTime);
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+
+        uint256 beforeClaim = SELLER.balance;
+        vm.prank(SELLER);
+        market.claim();
+        require(SELLER.balance - beforeClaim == winningShares, "escrowed winner payout");
+
+        vm.prank(SELLER);
+        market.recoverSellOrder(orderId);
+        require(market.shares(SELLER, 0) == 0, "winning shares recreated");
+    }
+
+    function testSellerProceedsRemainSeparateFromCreatorRemainder() public {
+        uint256 sold = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, sold, 5e17, closeTime);
+        uint256 payment = market.quoteOrderFill(orderId, sold);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(orderId, sold, payment, closeTime);
+
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+        vm.prank(CREATOR);
+        market.claimCreatorRemainder();
+        require(address(market).balance >= payment, "creator consumed proceeds");
+
+        uint256 beforeClaim = SELLER.balance;
+        vm.prank(SELLER);
+        market.claimProceeds();
+        require(SELLER.balance - beforeClaim == payment, "proceeds payout");
+    }
+
+    function testRejectedProceedsTransferRestoresClaim() public {
+        RejectingProceedsSeller rejecting = new RejectingProceedsSeller(market);
+        vm.deal(address(this), 1 ether);
+        uint256 orderId = rejecting.buyAndList{value: 1 ether}(closeTime);
+        uint256 sold = market.escrowedShares(address(rejecting), 0);
+        uint256 payment = market.quoteOrderFill(orderId, sold);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(orderId, sold, payment, closeTime);
+
+        vm.expectRevert(PredictionMarketV2.TransferFailed.selector);
+        rejecting.claimProceeds();
+        require(market.claimableProceeds(address(rejecting)) == payment, "proceeds not restored");
+    }
+
+    function testFuzzPartialFillConservesBasis(uint96 rawFill) public {
+        uint256 originalShares = market.shares(SELLER, 0);
+        uint256 fill = uint256(rawFill) % originalShares + 1;
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, originalShares, 5e17, closeTime);
+        uint256 payment = market.quoteOrderFill(orderId, fill);
+        vm.prank(BUYER);
+        market.fillSellOrder{value: payment}(orderId, fill, payment, closeTime);
+
+        require(
+            market.cancellationBasis(SELLER) + market.cancellationBasis(BUYER) == 1 ether,
+            "basis conservation"
+        );
+        require(
+            market.shares(BUYER, 0) + market.escrowedShares(SELLER, 0) == originalShares,
+            "share conservation"
+        );
+    }
+
+    function _outcomes() private pure returns (string[] memory result) {
+        result = new string[](2);
+        result[0] = "Yes";
+        result[1] = "No";
+    }
+}
+
+contract PredictionMarketFactoryV2Test {
+    function testFactoryCreatesVersionTwoMarket() public {
+        PredictionMarketFactoryV2 factory = new PredictionMarketFactoryV2();
+        string[] memory outcomes = new string[](2);
+        outcomes[0] = "Yes";
+        outcomes[1] = "No";
+        address created = factory.createMarket{value: 1 ether}(
+            "Will V2 deploy?",
+            "Resolves Yes after a successful V2 deployment.",
+            outcomes,
+            uint64(block.timestamp + 1 days),
+            uint64(block.timestamp + 2 days),
+            address(0xA11CE)
+        );
+
+        require(factory.marketCount() == 1, "factory count");
+        require(PredictionMarketV2(created).VERSION() == 2, "version");
+        require(PredictionMarketV2(created).creator() == address(this), "creator");
+    }
+}
