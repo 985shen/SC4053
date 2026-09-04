@@ -140,6 +140,7 @@ export function OnchainMarketDetail({
     abi: contractAbi,
     onLogs: () => {
       void refetch();
+      void secondaryVolume.refetch();
       void positions.refetch();
       void betHistory.refetch();
     },
