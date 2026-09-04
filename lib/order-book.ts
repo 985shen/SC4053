@@ -78,3 +78,11 @@ export function applyOrderLifecycleUpdates<
       : { ...order, sharesRemaining };
   });
 }
+
+/** Detects a chain reorganization that removed a previously observed lifecycle event. */
+export function hasLifecycleCounterRollback(
+  previous: readonly bigint[],
+  current: readonly bigint[],
+): boolean {
+  return current.some((count, index) => count < previous[index]);
+}

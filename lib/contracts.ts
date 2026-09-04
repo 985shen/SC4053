@@ -33,7 +33,7 @@ export const v2FactoryAddress: Address | undefined = v2FactoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
   (configuredFactoryAddress && !factoryAddresses.length) ||
-  (configuredV2FactoryAddress && !v2FactoryAddresses.length),
+    (configuredV2FactoryAddress && !v2FactoryAddresses.length),
 );
 
 export type ContractVersion = "v1" | "v2";

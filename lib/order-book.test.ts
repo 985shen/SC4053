@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyOrderLifecycleUpdates,
   formatLocalDateTime,
+  hasLifecycleCounterRollback,
   parsePricePercentage,
   orderIdsToRefresh,
   quoteOrderPayment,
@@ -68,5 +69,11 @@ describe("V2 order pricing", () => {
       { id: 1n, sharesRemaining: 0n, expiry: 100n },
       { id: 2n, sharesRemaining: 5n, expiry: 300n },
     ]);
+  });
+
+  it("detects lifecycle counter rollbacks caused by a reorganization", () => {
+    expect(hasLifecycleCounterRollback([4n, 2n, 1n], [3n, 2n, 1n])).toBe(true);
+    expect(hasLifecycleCounterRollback([4n, 2n, 1n], [4n, 3n, 1n])).toBe(false);
+    expect(hasLifecycleCounterRollback([4n, 2n, 1n], [4n, 2n, 1n])).toBe(false);
   });
 });
