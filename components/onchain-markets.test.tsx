@@ -20,38 +20,68 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/contracts", () => ({
   factoryAbi: [],
   factoryAddress: "0x0000000000000000000000000000000000000001",
+  factoryAddresses: [
+    "0x0000000000000000000000000000000000000001",
+    "0x0000000000000000000000000000000000000003",
+  ],
   factoryConfigurationError: false,
   marketAbi: [],
 }));
 
 vi.mock("wagmi", () => ({
-  useReadContract: vi.fn(() => ({
-    data: state.factoryError
-      ? undefined
-      : ["0x0000000000000000000000000000000000000002"],
-    isError: state.factoryError,
-    isLoading: false,
-    refetch: state.factoryRefetch,
-  })),
-  useReadContracts: vi.fn(() => ({
-    data: state.marketError
-      ? [{ status: "failure", error: new Error("RPC failed") }]
-      : [
-          { status: "success", result: "Will this load?" },
-          { status: "success", result: ["Yes", "No"] },
-          { status: "success", result: 1n * 10n ** 18n },
-          { status: "success", result: state.closeTime },
-          { status: "success", result: 2_100_000_000n },
-          { status: "success", result: 0 },
-          {
-            status: "success",
-            result: [60n * 10n ** 16n, 40n * 10n ** 16n],
-          },
-          { status: "success", result: 3n },
-        ],
-    isError: false,
-    refetch: state.marketsRefetch,
-  })),
+  useReadContracts: vi.fn(({ contracts }) =>
+    contracts.length === 2
+      ? {
+          data: state.factoryError
+            ? [{ status: "failure", error: new Error("RPC failed") }]
+            : [
+                {
+                  status: "success",
+                  result: ["0x0000000000000000000000000000000000000002"],
+                },
+                {
+                  status: "success",
+                  result: [
+                    "0x0000000000000000000000000000000000000002",
+                    "0x0000000000000000000000000000000000000004",
+                  ],
+                },
+              ],
+          isError: false,
+          isLoading: false,
+          refetch: state.factoryRefetch,
+        }
+      : {
+          data: state.marketError
+            ? [{ status: "failure", error: new Error("RPC failed") }]
+            : [
+                { status: "success", result: "Will this load?" },
+                { status: "success", result: ["Yes", "No"] },
+                { status: "success", result: 1n * 10n ** 18n },
+                { status: "success", result: state.closeTime },
+                { status: "success", result: 2_100_000_000n },
+                { status: "success", result: 0 },
+                {
+                  status: "success",
+                  result: [60n * 10n ** 16n, 40n * 10n ** 16n],
+                },
+                { status: "success", result: 3n },
+                { status: "success", result: "Will this also load?" },
+                { status: "success", result: ["Up", "Down"] },
+                { status: "success", result: 2n * 10n ** 18n },
+                { status: "success", result: state.closeTime },
+                { status: "success", result: 2_100_000_000n },
+                { status: "success", result: 0 },
+                {
+                  status: "success",
+                  result: [50n * 10n ** 16n, 50n * 10n ** 16n],
+                },
+                { status: "success", result: 1n },
+              ],
+          isError: false,
+          refetch: state.marketsRefetch,
+        },
+  ),
 }));
 
 describe("OnchainMarkets read states", () => {
@@ -93,12 +123,13 @@ describe("OnchainMarkets read states", () => {
   it("shows status, probabilities, resolution date, and bet count", () => {
     render(<OnchainMarkets filter="Open" />);
 
-    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(screen.getAllByText("Open")).toHaveLength(2);
     expect(screen.getByText("60.00%")).toBeInTheDocument();
     expect(screen.getByText("40.00%")).toBeInTheDocument();
-    expect(screen.getByText("Resolves")).toBeInTheDocument();
-    expect(screen.getByText("Bets")).toBeInTheDocument();
+    expect(screen.getAllByText("Resolves")).toHaveLength(2);
+    expect(screen.getAllByText("Bets")).toHaveLength(2);
     expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("Will this also load?")).toBeInTheDocument();
   });
 
   it("applies the closed filter to Sepolia markets", () => {

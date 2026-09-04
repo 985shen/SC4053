@@ -15,7 +15,7 @@ npm run dev
 Configure `.env.local` without committing it:
 
 ```dotenv
-NEXT_PUBLIC_FACTORY_ADDRESS=0xDeployedFactoryAddress
+NEXT_PUBLIC_FACTORY_ADDRESS=0xReplacementFactoryAddress,0xOriginalFactoryAddress
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -34,7 +34,7 @@ Browser-injected wallets are always available. Set `NEXT_PUBLIC_WALLETCONNECT_PR
 The frontend uses viem's default Sepolia transport when `NEXT_PUBLIC_SEPOLIA_RPC_URL` is empty. Set it to a credential-free public Sepolia endpoint if that default is unavailable in the local environment; never expose an authenticated RPC URL through a `NEXT_PUBLIC_` variable.
 On narrow screens, the navigation condenses its brand and keeps both wallet choices in a single compact row; connection errors expand the navigation instead of overlapping page content.
 
-Set `NEXT_PUBLIC_FACTORY_ADDRESS` after deploying `PredictionMarketFactory`. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it discovers markets from the factory and supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
+Set `NEXT_PUBLIC_FACTORY_ADDRESS` to a comma-separated, newest-first list after deploying `PredictionMarketFactory`. The first address receives new market creation transactions, while the interface discovers markets from every listed factory so earlier liabilities remain accessible. Until it is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data. Once configured, it supports on-chain creation, quoting, purchases, arbitration, cancellation, and claims.
 
 The configured factory address is validated before any RPC request. Contract-read failures show retryable error states instead of indefinite loading placeholders, and unknown demo-market IDs show a dedicated not-found page. All contract writes are pinned to Sepolia and remain disabled while the connected wallet is on another network.
 
@@ -60,7 +60,7 @@ set +a
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment script reads `PRIVATE_KEY` directly from the environment and never prints it. The command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Copy only the factory address into `NEXT_PUBLIC_FACTORY_ADDRESS`, restart the frontend, and verify that the home page says it is loading live Sepolia markets.
+Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment script reads `PRIVATE_KEY` directly from the environment and never prints it. The command prints the public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). Prepend the new factory to `NEXT_PUBLIC_FACTORY_ADDRESS` without removing factories that still own liabilities, restart the frontend, and verify that the home page loads markets from every configured factory.
 
 Run all local checks before deployment:
 

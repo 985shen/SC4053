@@ -7,15 +7,25 @@ export function parseFactoryAddress(value: string | undefined) {
     : undefined;
 }
 
+export function parseFactoryAddresses(value: string | undefined): Address[] {
+  if (!value?.trim()) return [];
+
+  const addresses = value.split(",").map((entry) => entry.trim());
+  if (addresses.some((address) => !isAddress(address))) return [];
+
+  return [
+    ...new Set(addresses.map((address) => address.toLowerCase())),
+  ] as Address[];
+}
+
 const configuredFactoryAddress =
   process.env.NEXT_PUBLIC_FACTORY_ADDRESS?.trim();
 
-export const factoryAddress: Address | undefined = parseFactoryAddress(
-  configuredFactoryAddress,
-);
+export const factoryAddresses = parseFactoryAddresses(configuredFactoryAddress);
+export const factoryAddress: Address | undefined = factoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
-  configuredFactoryAddress && !factoryAddress,
+  configuredFactoryAddress && !factoryAddresses.length,
 );
 
 export const factoryAbi = [

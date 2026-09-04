@@ -71,13 +71,13 @@ cp .env.example .env.local
 
 Configure only the values needed for the selected workflow:
 
-| Variable                               | Required when          | Description                                                  |
-| -------------------------------------- | ---------------------- | ------------------------------------------------------------ |
-| `NEXT_PUBLIC_FACTORY_ADDRESS`          | Using live markets     | Address of the deployed `PredictionMarketFactory` on Sepolia |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect | Public WalletConnect Cloud project ID                        |
-| `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC | Credential-free public Sepolia endpoint                      |
-| `SEPOLIA_RPC_URL`                      | Deploying contracts    | HTTPS or WebSocket endpoint for Ethereum Sepolia             |
-| `PRIVATE_KEY`                          | Deploying contracts    | Private key for a dedicated Sepolia-only deployer            |
+| Variable                               | Required when          | Description                                             |
+| -------------------------------------- | ---------------------- | ------------------------------------------------------- |
+| `NEXT_PUBLIC_FACTORY_ADDRESS`          | Using live markets     | Comma-separated, newest-first Sepolia factory addresses |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect | Public WalletConnect Cloud project ID                   |
+| `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC | Credential-free public Sepolia endpoint                 |
+| `SEPOLIA_RPC_URL`                      | Deploying contracts    | HTTPS or WebSocket endpoint for Ethereum Sepolia        |
+| `PRIVATE_KEY`                          | Deploying contracts    | Private key for a dedicated Sepolia-only deployer       |
 
 `NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. In particular, only use a credential-free endpoint for `NEXT_PUBLIC_SEPOLIA_RPC_URL`. `PRIVATE_KEY`, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
 
@@ -108,7 +108,7 @@ The interface explicitly labels sample data as a demo and disables live contract
 
 ### Live Sepolia application
 
-Deploy or obtain the Sepolia factory address, set `NEXT_PUBLIC_FACTORY_ADDRESS`, and start the frontend:
+Deploy or obtain the Sepolia factory addresses, set `NEXT_PUBLIC_FACTORY_ADDRESS` to a comma-separated, newest-first list, and start the frontend. New markets use the first factory while discovery includes every factory:
 
 ```bash
 npm run dev
@@ -131,7 +131,7 @@ bash scripts/forge.sh script script/Deploy.s.sol:Deploy \
   --broadcast
 ```
 
-Copy only the resulting public factory address into `NEXT_PUBLIC_FACTORY_ADDRESS`. Foundry broadcast output may include public transaction metadata but is ignored by Git.
+Prepend the resulting public factory address to `NEXT_PUBLIC_FACTORY_ADDRESS`. Retain older factories that still own markets or liabilities. Foundry broadcast output may include public transaction metadata but is ignored by Git.
 
 ## 6. Validation checklist
 

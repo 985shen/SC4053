@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useReadContract, useReadContracts } from "wagmi";
-import { useEffect, useState } from "react";
+import { useReadContracts } from "wagmi";
+import { useEffect, useMemo, useState } from "react";
 import { formatEther, type Address } from "viem";
 import {
   factoryAbi,
-  factoryAddress,
+  factoryAddresses,
   factoryConfigurationError,
   marketAbi,
 } from "@/lib/contracts";
@@ -15,13 +15,24 @@ type MarketFilter = "All" | "Open" | "Closed";
 
 export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   const [now, setNow] = useState(() => Date.now());
-  const factory = useReadContract({
-    address: factoryAddress,
-    abi: factoryAbi,
-    functionName: "allMarkets",
-    query: { enabled: Boolean(factoryAddress) },
+  const factories = useReadContracts({
+    contracts: factoryAddresses.map((address) => ({
+      address,
+      abi: factoryAbi,
+      functionName: "allMarkets" as const,
+    })),
+    query: { enabled: Boolean(factoryAddresses.length) },
   });
-  const { data: addresses } = factory;
+  const addresses = useMemo(
+    () => [
+      ...new Set(
+        (factories.data ?? []).flatMap((result) =>
+          result.status === "success" ? result.result : [],
+        ),
+      ),
+    ],
+    [factories.data],
+  );
 
   const markets = useReadContracts({
     contracts: (addresses ?? []).flatMap((address) => [
@@ -61,23 +72,26 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
       </p>
     );
   }
-  if (!factoryAddress) {
+  if (!factoryAddresses.length) {
     return (
       <p className="chainNotice">
         Demo catalog · configure a Sepolia factory address to load live markets.
       </p>
     );
   }
-  if (factory.isError)
+  const factoryReadFailed =
+    factories.isError ||
+    factories.data?.some((result) => result.status === "failure");
+  if (factoryReadFailed)
     return (
       <div className="chainNotice" role="alert">
         <p>Unable to load the configured factory from Sepolia.</p>
-        <button className="add" onClick={() => factory.refetch()}>
+        <button className="add" onClick={() => factories.refetch()}>
           Retry
         </button>
       </div>
     );
-  if (factory.isLoading)
+  if (factories.isLoading)
     return <p className="chainNotice">Loading Sepolia markets…</p>;
   if (!addresses?.length)
     return (
