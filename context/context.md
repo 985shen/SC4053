@@ -13,26 +13,27 @@ use a one-hour cancellation grace period has completed the remaining public
 cancellation and pull-payment workflow, and the evidence is documented in
 `README.md`.
 
-The V1 live-testing milestone is complete. Preserve V1 as an immutable,
-supported version while the remaining requirements are delivered as separately
-versioned contracts. The original seven-day cancellation market remains an
+The V1 and V2 live-testing milestones are complete. Preserve both as immutable,
+supported versions while the remaining requirements are delivered as separately
+versioned contracts. The original seven-day V1 cancellation market remains an
 active liability that must be settled after September 10, 2026 10:49:24 UTC; it
-does not block V2 implementation but must not be abandoned:
+does not block later versions but must not be abandoned:
 
-1. **V2:** implement Requirement 3 — let holders exit positions before trading
+1. **V2 (complete):** Requirement 3 lets holders exit positions before trading
    closes through a fully on-chain peer-to-peer order book.
-2. **V3:** implement Requirement 4 — let markets use supported ERC-20 tokens as
-   collateral instead of being limited to native ETH.
+2. **V3 (current objective):** implement Requirement 4 — let markets use
+   supported ERC-20 tokens as collateral instead of being limited to native ETH.
 3. **V4:** implement Requirement 5 — maintain topic-specific forecasting
    reputations and derive an outcome signal from reputation-weighted bets.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend.
 
-The V2 codebase now contains separately versioned market, factory, deployment,
-and frontend support for the fully on-chain sell-order book. V2 remains
-undeployed and disabled until the complete validation suite, review, Sepolia
-preflight, explicit transaction authorization, and live smoke test are complete.
+The V2 codebase contains separately versioned market, factory, deployment, and
+frontend support for the fully on-chain sell-order book. V2 was deployed and
+successfully exercised on Sepolia from commit
+`194553c4bc13d6ecaa2b2199ad6044e43957b211`; enable it with its separately
+configured factory address while retaining all V1 factories.
 
 ## V1 implemented functionality
 
@@ -114,6 +115,36 @@ period. Its accelerated cancellation test completed on September 4, 2026.
   ETH, within the authorized 0.02 Sepolia ETH cap.
 - Complete public transaction links and timestamps are recorded in `README.md`.
 
+## V2 Sepolia deployment and testing
+
+- Source commit: `194553c4bc13d6ecaa2b2199ad6044e43957b211`.
+- Factory: `0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`, deployed by
+  `0xE6c918316412436194b27c807DC885BFaAbcAa85` in transaction
+  `0x2901a5b0ea99dba1fdbe47e7af57cbeac129351bf85fd9f8e8f9b73bc43f217e`,
+  block `11633712`, at `2026-09-04T13:22:24Z`.
+- Resolution market: `0x1dDf74C4b09cF546d5c630D9fEB53fB920cC46Cd`. Opposing
+  purchases, partial and complete fills, order cancellation and recovery,
+  pull-based proceeds, deadline rejection, arbitrator resolution, winner
+  claims, and creator settlement passed. Final status is Resolved, with zero
+  contract balance and zero pending proceeds.
+- Cancellation market: `0x8058c561Fc7CDD149c487E216529fa7FF487e5e6`. Opposing
+  purchases, a full secondary fill, pull-based proceeds, permissionless
+  cancellation after the 3,600-second grace period, current-holder refunds,
+  and creator settlement passed. Final status is Cancelled, with zero contract
+  balance and zero pending proceeds.
+- The factory has 12,407 bytes of runtime code, reports two markets, and returns
+  both expected addresses. Each market reports `VERSION() == 2` and
+  `GRACE_PERIOD() == 3600`. Explorer source verification has not been submitted.
+- Actual gas was `0.010004627044935792` Sepolia ETH. Gross collateral and order
+  payments were `0.000249545454545455` Sepolia ETH. Conservative gross spend,
+  without netting claims, was `0.010254172499481247` Sepolia ETH, below the
+  explicitly authorized `0.030` Sepolia ETH cap.
+
+Configure
+`NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`
+to enable V2. Do not remove any V1 factory because V1 positions and liabilities
+remain independent.
+
 ## Versioning and fallback policy
 
 V1 is an immutable deployment without a proxy. Deploying V2, V3, or V4 does not
@@ -169,35 +200,35 @@ cancelled and settled on Sepolia. Both participant refunds, the creator remainde
 claim, repeat-claim rejection, and public evidence are complete. Continue to
 track and settle the original seven-day market through its immutable contract.
 
-### V2 — Requirement 3
+### Completed V2 live-testing milestone — Requirement 3
 
-Let a holder exit or reduce an existing outcome position before `closeTime`
-through a fully on-chain peer-to-peer order book. V2 must not implement AMM
+V2 lets a holder exit or reduce an existing outcome position before `closeTime`
+through a fully on-chain peer-to-peer order book and does not implement AMM
 sell-back. Sellers create fixed-price orders stored by ID in contract state and
 escrow the offered shares. Buyers fill a specified order ID directly; the
-contract must never search or loop over orders to find a match. Orders may be
+contract never searches or loops over orders to find a match. Orders may be
 partially filled, and sellers may cancel an unfilled remainder. Every order must
 expire no later than `closeTime`, and creating, filling, or cancelling an order
 must emit enough information for clients to reconstruct the order book from
 Sepolia logs without requiring a trusted database.
 
-V2 must define price and payment rounding, exact-payment or maximum-input
+V2 defines price and payment rounding, exact-payment or maximum-input
 protection, order nonces or equivalent stale-order protection, share escrow and
 release, partial-fill accounting, expiry cleanup, and ownership of settlement
-rights after each fill. Buyer payments must accrue to seller-specific pull
-balances instead of being pushed during a fill. Filling and cancellation must
-stop exactly at `closeTime`; after that boundary, unfilled escrowed shares must
-remain recoverable without becoming tradable. Every successful fill must
-preserve full collateralization and may transfer only already issued shares, so
-secondary trades never create new redemption liability. Settlement and sale
-proceeds must remain pull-based without iterating over traders or orders.
+rights after each fill. Buyer payments accrue to seller-specific pull
+balances instead of being pushed during a fill. Filling and cancellation stop
+exactly at `closeTime`; after that boundary, unfilled escrowed shares remain
+recoverable without becoming tradable. Every successful fill preserves full
+collateralization and transfers only already issued shares, so secondary trades
+never create new redemption liability. Settlement and sale proceeds remain
+pull-based without iterating over traders or orders.
 
-The frontend may reconstruct active orders from bounded event-log scans and
-confirm their current on-chain state. A database or external indexer may be
+The frontend reconstructs active orders from bounded event-log scans and
+confirms their current on-chain state. A database or external indexer may be
 added later only as a disposable discovery cache: contract storage remains
 authoritative, and correctness, cancellation, filling, and settlement must not
-depend on that service. Keep V1 available throughout development and rollout;
-V2 positions and liabilities must never be moved into V1 as part of a fallback.
+depend on that service. V1 remains available after rollout, and V2 positions and
+liabilities are never moved into V1 as part of a fallback.
 
 The selected V2 design is sell-only and fee-free. Each primary purchase records
 per-outcome cancellation cost basis. A fill transfers basis in proportion to
