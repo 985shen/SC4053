@@ -156,6 +156,14 @@ export function OnchainMarketDetail({
   const winningOutcome = Number(data?.[8]?.result ?? 0);
   const creatorClaimed = Boolean(data?.[9]?.result);
   const gracePeriod = data?.[10]?.result as bigint | undefined;
+  const versionLabel =
+    detectedVersion === "v2"
+      ? "V2"
+      : gracePeriod === 7n * 24n * 60n * 60n
+        ? "V1.1"
+        : gracePeriod === 60n * 60n
+          ? "V1.2"
+          : "V1";
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
   const displayedVolume =
@@ -269,7 +277,7 @@ export function OnchainMarketDetail({
     <div className="detail">
       <section>
         <span className={`badge ${status === 0 ? "live" : ""}`}>
-          V{detectedVersion === "v2" ? "2" : "1"} · {statusLabel}
+          {versionLabel} · {statusLabel}
         </span>
         <h1>{question}</h1>
         <p className="lead">{description}</p>

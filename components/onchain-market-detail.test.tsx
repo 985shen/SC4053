@@ -18,6 +18,7 @@ const mockState = vi.hoisted(() => ({
   chainId: 11155111,
   contribution: 1n,
   creatorClaimed: false,
+  gracePeriod: 60n * 60n,
   marketReadError: false,
   quoteReady: true,
   resolutionTime: BigInt(Math.floor(Date.now() / 1000) + 7_200),
@@ -120,7 +121,7 @@ function stateData() {
     { result: mockState.status },
     { result: mockState.winningOutcome },
     { result: mockState.creatorClaimed },
-    { result: 60n * 60n },
+    { result: mockState.gracePeriod },
     { result: 2n * 10n ** 18n },
     { result: 1n * 10n ** 18n },
     { result: 2n },
@@ -134,6 +135,7 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.chainId = 11155111;
     mockState.contribution = 1n;
     mockState.creatorClaimed = false;
+    mockState.gracePeriod = 60n * 60n;
     mockState.marketReadError = false;
     mockState.quoteReady = true;
     mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) + 7_200);
@@ -151,6 +153,15 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("labels seven-day and one-hour V1 deployments separately", () => {
+    const { rerender } = render(<OnchainMarketDetail address={market} />);
+    expect(screen.getByText(/V1.2 · Resolved/)).toBeInTheDocument();
+
+    mockState.gracePeriod = 7n * 24n * 60n * 60n;
+    rerender(<OnchainMarketDetail address={market} />);
+    expect(screen.getByText(/V1.1 · Resolved/)).toBeInTheDocument();
   });
 
   it("preserves a configured V2 hint during a transient version-read failure", () => {

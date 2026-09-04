@@ -80,7 +80,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (factoryConfigurationError) {
     return (
       <p className="chainNotice error" role="alert">
-        A configured V1 or V2 factory is not a valid Ethereum address.
+        A configured V1-family or V2 factory is not a valid Ethereum address.
       </p>
     );
   }
