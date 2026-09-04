@@ -58,6 +58,7 @@ export function V2OrderBook({
       { address, abi: v2MarketAbi, functionName: "totalOrderCancellations" },
       { address, abi: v2MarketAbi, functionName: "totalOrderRecoveries" },
     ],
+    query: { refetchInterval: 15_000 },
   });
   const proceedsState = useReadContracts({
     contracts: account
@@ -99,6 +100,7 @@ export function V2OrderBook({
     refetchInterval: 15_000,
   });
   const refetchOrders = orders.refetch;
+  const [now, setNow] = useState(() => Date.now());
   useWatchContractEvent({
     address,
     abi: v2MarketAbi,
@@ -158,6 +160,19 @@ export function V2OrderBook({
         ),
     [orders.data],
   );
+  useEffect(() => {
+    const nextExpiry = Math.min(
+      ...visibleOrders
+        .map((order) => Number(order.expiry) * 1000)
+        .filter((expiry) => expiry > now),
+    );
+    if (!Number.isFinite(nextExpiry)) return;
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(nextExpiry - now + 50, 2_147_483_647),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [now, visibleOrders]);
   const isSepolia = chainId === sepolia.id;
 
   function createOrder(event: FormEvent<HTMLFormElement>) {
@@ -263,7 +278,7 @@ export function V2OrderBook({
             id="sell-expiry"
             name="expiry"
             type="datetime-local"
-            min={formatLocalDateTime(Date.now())}
+            min={formatLocalDateTime(now)}
             max={formatLocalDateTime(Number(closeTime) * 1000)}
             required
           />
@@ -293,7 +308,7 @@ export function V2OrderBook({
         <p className="fine">No active sell orders.</p>
       )}
       {visibleOrders.map((order) => {
-        const expired = Number(order.expiry) * 1000 <= Date.now();
+        const expired = Number(order.expiry) * 1000 <= now;
         const ownOrder = account?.toLowerCase() === order.seller.toLowerCase();
         return (
           <article className="betRow" key={order.id.toString()}>
