@@ -5,8 +5,12 @@ import Create from "./page";
 
 const state = vi.hoisted(() => ({
   chainId: 11155111,
+  receiptSuccess: false,
+  useV3: false,
   writeContract: vi.fn(),
 }));
+
+const token = "0x0000000000000000000000000000000000000004";
 
 vi.mock("@/components/wallet-button", () => ({
   WalletButton: () => <button>Wallet</button>,
@@ -17,7 +21,11 @@ vi.mock("@/lib/contracts", () => ({
   factoryAddress: "0x0000000000000000000000000000000000000001",
   v2FactoryAddress: undefined,
   factoryConfigurationError: false,
-  v3FactoryAddress: undefined,
+  get v3FactoryAddress() {
+    return state.useV3
+      ? "0x0000000000000000000000000000000000000003"
+      : undefined;
+  },
   v3FactoryAbi: [],
   erc20Abi: [],
 }));
@@ -28,9 +36,21 @@ vi.mock("wagmi", () => ({
     chainId: state.chainId,
     isConnected: true,
   })),
-  useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
-  useReadContract: vi.fn(() => ({ data: undefined, refetch: vi.fn() })),
-  useReadContracts: vi.fn(() => ({ data: undefined })),
+  useWaitForTransactionReceipt: vi.fn(() => ({
+    isSuccess: state.receiptSuccess,
+  })),
+  useReadContract: vi.fn(({ functionName }: { functionName: string }) => ({
+    data:
+      functionName === "allKnownTokens"
+        ? ["0x0000000000000000000000000000000000000004"]
+        : functionName === "allowance"
+          ? 0n
+          : undefined,
+    refetch: vi.fn(),
+  })),
+  useReadContracts: vi.fn(() => ({
+    data: [{ result: [true, 6] }, { result: "kSGD" }],
+  })),
   useWriteContract: vi.fn(() => ({
     data: undefined,
     error: undefined,
@@ -65,6 +85,8 @@ function completeForm() {
 describe("Create market", () => {
   beforeEach(() => {
     state.chainId = 11155111;
+    state.receiptSuccess = false;
+    state.useV3 = false;
     state.writeContract.mockClear();
   });
 
@@ -106,5 +128,25 @@ describe("Create market", () => {
         value: 100000000000000000n,
       }),
     );
+  });
+
+  it("does not report market creation after a token approval", () => {
+    state.useV3 = true;
+    state.receiptSuccess = true;
+    render(<Create />);
+
+    fireEvent.change(screen.getByLabelText("Collateral asset"), {
+      target: { value: token },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve kSGD" }));
+
+    expect(
+      screen.getByText(
+        "Token approval confirmed. You can now create the market.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Market created successfully/),
+    ).not.toBeInTheDocument();
   });
 });

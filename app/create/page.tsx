@@ -36,6 +36,9 @@ export default function Create() {
   const [validationError, setValidationError] = useState<string>();
   const [collateralToken, setCollateralToken] = useState<Address>(zeroAddress);
   const [liquidityAmount, setLiquidityAmount] = useState("0.1");
+  const [transactionKind, setTransactionKind] = useState<
+    "approval" | "creation"
+  >();
   const isSepolia = chainId === sepolia.id;
   const creationFactory =
     v3FactoryAddress ?? v2FactoryAddress ?? factoryAddress;
@@ -180,6 +183,7 @@ export default function Create() {
       BigInt(resolutionTime),
       arbitrator,
     ] as const;
+    setTransactionKind("creation");
     if (v3FactoryAddress) {
       if (collateralToken === zeroAddress) {
         writeContract({
@@ -371,17 +375,20 @@ export default function Create() {
               disabled={
                 !account || !isSepolia || parsedLiquidity <= 0n || isPending
               }
-              onClick={() =>
+              onClick={() => {
+                setTransactionKind("approval");
                 writeContract({
                   address: collateralToken,
                   abi: erc20Abi,
                   functionName: "approve",
                   args: [v3FactoryAddress!, parsedLiquidity],
                   chainId: sepolia.id,
-                })
-              }
+                });
+              }}
             >
-              Approve {selectedSymbol}
+              {isPending && transactionKind === "approval"
+                ? `Confirm ${selectedSymbol} approval…`
+                : `Approve ${selectedSymbol}`}
             </button>
           )}
           <button
@@ -409,7 +416,9 @@ export default function Create() {
           )}
           {hash && (
             <p className="formMessage">
-              Transaction submitted:{" "}
+              {transactionKind === "approval"
+                ? "Approval submitted: "
+                : "Market creation submitted: "}
               <a
                 href={`https://sepolia.etherscan.io/tx/${hash}`}
                 target="_blank"
@@ -419,7 +428,12 @@ export default function Create() {
               </a>
             </p>
           )}
-          {receipt.isSuccess && (
+          {receipt.isSuccess && transactionKind === "approval" && (
+            <p className="formMessage success">
+              Token approval confirmed. You can now create the market.
+            </p>
+          )}
+          {receipt.isSuccess && transactionKind === "creation" && (
             <p className="formMessage success">
               Market created successfully. Return to the market list to load it.
             </p>
