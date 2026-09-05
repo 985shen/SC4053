@@ -69,6 +69,31 @@ export default function Create() {
     ]),
     query: { enabled: Boolean(knownTokens.data?.length) },
   });
+  const knownTokensFailed = Boolean(v3FactoryAddress && knownTokens.isError);
+  const knownTokensLoading = Boolean(
+    v3FactoryAddress &&
+      !knownTokensFailed &&
+      (knownTokens.isLoading || knownTokens.data === undefined),
+  );
+  const tokenDetailsFailed = Boolean(
+    v3FactoryAddress &&
+      knownTokens.data?.length &&
+      (tokenDetails.isError ||
+        tokenDetails.data?.some((result) => result.status === "failure")),
+  );
+  const tokenDetailsLoading = Boolean(
+    v3FactoryAddress &&
+      knownTokens.data?.length &&
+      !tokenDetailsFailed &&
+      (tokenDetails.isLoading ||
+        !tokenDetails.data ||
+        tokenDetails.data.length !== knownTokens.data.length * 2),
+  );
+  const collateralConfigurationLoading =
+    knownTokensLoading || tokenDetailsLoading;
+  const collateralConfigurationFailed = knownTokensFailed || tokenDetailsFailed;
+  const collateralConfigurationUnavailable =
+    collateralConfigurationLoading || collateralConfigurationFailed;
   const selectedIndex = (knownTokens.data ?? []).findIndex(
     (token) => token.toLowerCase() === collateralToken.toLowerCase(),
   );
@@ -115,7 +140,13 @@ export default function Create() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(undefined);
-    if (!creationFactory || !account || !isSepolia) return;
+    if (
+      !creationFactory ||
+      !account ||
+      !isSepolia ||
+      collateralConfigurationUnavailable
+    )
+      return;
     const data = new FormData(event.currentTarget);
     const arbitrator = String(data.get("arbitrator"));
     const normalizedOutcomes = outcomes.map((outcome) => outcome.trim());
@@ -263,6 +294,24 @@ export default function Create() {
             on-chain market.
           </p>
         ) : null}
+        {collateralConfigurationFailed && (
+          <div className="formMessage error" role="alert">
+            <p>Unable to load the V3 supported collateral tokens.</p>
+            <button
+              className="add"
+              type="button"
+              onClick={() => {
+                void knownTokens.refetch();
+                if (knownTokens.data?.length) void tokenDetails.refetch();
+              }}
+            >
+              Retry collateral tokens
+            </button>
+          </div>
+        )}
+        {collateralConfigurationLoading && (
+          <p className="formMessage">Loading V3 supported collateral tokens…</p>
+        )}
         <form onSubmit={submit}>
           <label>
             Market question
@@ -348,6 +397,7 @@ export default function Create() {
             <label>
               Collateral asset
               <select
+                disabled={collateralConfigurationUnavailable}
                 value={collateralToken}
                 onChange={(event) =>
                   setCollateralToken(event.target.value as Address)
@@ -424,7 +474,8 @@ export default function Create() {
               !isConnected ||
               !isSepolia ||
               isPending ||
-              needsApproval
+              needsApproval ||
+              collateralConfigurationUnavailable
             }
           >
             {!isConnected

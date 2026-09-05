@@ -192,4 +192,4 @@ Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 a
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. All current versions exclude ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.
+Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the locally implemented, not-yet-deployed V3 adds allowlisted ERC-20 collateral. All current versions exclude reputation weighting, protocol fees, and decentralized disputes.
