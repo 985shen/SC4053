@@ -30,15 +30,23 @@ export const v2FactoryAddresses = parseFactoryAddresses(
   configuredV2FactoryAddress,
 );
 export const v2FactoryAddress: Address | undefined = v2FactoryAddresses[0];
+const configuredV3FactoryAddress =
+  process.env.NEXT_PUBLIC_V3_FACTORY_ADDRESS?.trim();
+export const v3FactoryAddresses = parseFactoryAddresses(
+  configuredV3FactoryAddress,
+);
+export const v3FactoryAddress: Address | undefined = v3FactoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
   (configuredFactoryAddress && !factoryAddresses.length) ||
-    (configuredV2FactoryAddress && !v2FactoryAddresses.length),
+    (configuredV2FactoryAddress && !v2FactoryAddresses.length) ||
+    (configuredV3FactoryAddress && !v3FactoryAddresses.length),
 );
 
-export type ContractVersion = "v1" | "v2";
+export type ContractVersion = "v1" | "v2" | "v3";
 
 export const configuredFactories = [
+  ...v3FactoryAddresses.map((address) => ({ address, version: "v3" as const })),
   ...v2FactoryAddresses.map((address) => ({ address, version: "v2" as const })),
   ...factoryAddresses.map((address) => ({ address, version: "v1" as const })),
 ];
@@ -62,6 +70,45 @@ export const factoryAbi = [
       { name: "closeTime", type: "uint64" },
       { name: "resolutionTime", type: "uint64" },
       { name: "arbitrator", type: "address" },
+    ],
+    outputs: [{ name: "market", type: "address" }],
+  },
+] as const;
+
+export const v3FactoryAbi = [
+  factoryAbi[0],
+  {
+    type: "function",
+    name: "allKnownTokens",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address[]" }],
+  },
+  {
+    type: "function",
+    name: "tokenConfigs",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [
+      { name: "supported", type: "bool" },
+      { name: "decimals", type: "uint8" },
+    ],
+  },
+  {
+    type: "function",
+    name: "createNativeMarket",
+    stateMutability: "payable",
+    inputs: factoryAbi[1].inputs,
+    outputs: [{ name: "market", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "createTokenMarket",
+    stateMutability: "nonpayable",
+    inputs: [
+      ...factoryAbi[1].inputs,
+      { name: "token", type: "address" },
+      { name: "initialLiquidity", type: "uint256" },
     ],
     outputs: [{ name: "market", type: "address" }],
   },
@@ -455,5 +502,83 @@ export const v2MarketAbi = [
     stateMutability: "nonpayable",
     inputs: [],
     outputs: [],
+  },
+] as const;
+
+export const v3MarketAbi = [
+  ...v2MarketAbi,
+  {
+    type: "function",
+    name: "collateralToken",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
+  {
+    type: "function",
+    name: "collateralDecimals",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint8" }],
+  },
+  {
+    type: "function",
+    name: "buyToken",
+    stateMutability: "payable",
+    inputs: [
+      { name: "outcome", type: "uint256" },
+      { name: "investment", type: "uint256" },
+      { name: "minShares", type: "uint256" },
+    ],
+    outputs: [{ name: "bought", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "fillSellOrderToken",
+    stateMutability: "payable",
+    inputs: [
+      { name: "orderId", type: "uint256" },
+      { name: "sharesToBuy", type: "uint256" },
+      { name: "maxPayment", type: "uint256" },
+      { name: "deadline", type: "uint64" },
+    ],
+    outputs: [],
+  },
+] as const;
+
+export const erc20Abi = [
+  {
+    type: "function",
+    name: "symbol",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "string" }],
+  },
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "allowance",
+    stateMutability: "view",
+    inputs: [
+      { name: "owner", type: "address" },
+      { name: "spender", type: "address" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "approve",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "spender", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ type: "bool" }],
   },
 ] as const;

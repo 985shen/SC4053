@@ -17,6 +17,7 @@ Configure `.env.local` without committing it:
 ```dotenv
 NEXT_PUBLIC_FACTORY_ADDRESS=0xReplacementFactoryAddress,0xOriginalFactoryAddress
 NEXT_PUBLIC_V2_FACTORY_ADDRESS=0xV2FactoryAddress
+NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xV3FactoryAddress
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -149,6 +150,33 @@ Kronosight versions are cumulative product baselines, not isolated feature demon
 
 A future version may remove prior behavior only through an explicit, separately approved requirement change with migration and fallback consequences documented before implementation. Its test suite must rerun the preceding version's behavioral matrix against the new implementation, plus tests for the new feature.
 
+## V3 ERC-20 collateral
+
+V3 uses a unified factory for native-ETH and allowlisted ERC-20 markets. Its
+transferable owner manages the allowlist through a two-step ownership process;
+disabling a token blocks only new markets and does not change existing market
+liabilities. Token transfers must change contract and recipient balances by the
+exact requested amount, so fee-on-transfer, rebasing, and otherwise non-standard
+assets are unsupported. One winning share redeems for one smallest collateral
+unit, and the interface formats amounts with each market's stored decimals.
+
+The initial demonstration asset is **Kronosight Test SGD (kSGD)**, an
+economically worthless six-decimal Sepolia test token with a fixed supply of
+1,000,000 kSGD. It has no further minting, fees, pausing, blocklisting, rebasing,
+or upgradeability and does not represent or redeem for real Singapore dollars.
+
+Configure `NEXT_PUBLIC_V3_FACTORY_ADDRESS` to enable V3 discovery and creation
+without removing any V1-family or V2 factory. Token-market creators approve the
+V3 factory for initial liquidity; buyers approve the market for purchases and
+order fills. Deploy only after a read-only preflight and explicit Sepolia-ETH
+spending authorization:
+
+![Kronosight V3 market creation with per-market collateral selection](docs/v3-create-ui.png)
+
+```bash
+bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+```
+
 ### Sepolia V2 deployment and live test
 
 V2 source commit `194553c4bc13d6ecaa2b2199ad6044e43957b211` was deployed and exercised on Sepolia on September 4, 2026. The independently versioned factory is [`0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`](https://sepolia.etherscan.io/address/0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E), deployed in [transaction `0x2901…217e`](https://sepolia.etherscan.io/tx/0x2901a5b0ea99dba1fdbe47e7af57cbeac129351bf85fd9f8e8f9b73bc43f217e) at block `11633712`. Its 12,407-byte runtime code is present, `marketCount()` returns two, and `allMarkets()` returns both live-test markets. Explorer source-code verification has not been submitted.
@@ -160,8 +188,8 @@ The complete authorized run consumed `0.010004627044935792` Sepolia ETH in gas a
 
 ## Known limitations
 
-Kronosight is an unaudited student-project MVP for Sepolia test ETH only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. The project has no ERC-20 collateral, protocol fees, reputation system, or decentralized dispute process. The fixed-product and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. V3 implements native-ETH and allowlisted ERC-20 collateral locally but is not deployed yet. The project has no protocol fees, reputation system, or decentralized dispute process. The fixed-product, token-transfer, and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH has no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. All current versions exclude ERC-20 collateral, reputation weighting, protocol fees, and decentralized disputes.
+Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the locally implemented, not-yet-deployed V3 adds allowlisted ERC-20 collateral. All current versions exclude reputation weighting, protocol fees, and decentralized disputes.

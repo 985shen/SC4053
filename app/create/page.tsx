@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
-import { isAddress, parseEther } from "viem";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  isAddress,
+  parseEther,
+  parseUnits,
+  zeroAddress,
+  type Address,
+} from "viem";
 import {
   useAccount,
+  useReadContract,
+  useReadContracts,
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
@@ -14,23 +22,131 @@ import {
   factoryAbi,
   factoryAddress,
   factoryConfigurationError,
+  erc20Abi,
+  v3FactoryAbi,
+  v3FactoryAddress,
   v2FactoryAddress,
 } from "@/lib/contracts";
 
 export default function Create() {
   const { address: account, chainId, isConnected } = useAccount();
-  const { data: hash, error, isPending, writeContract } = useWriteContract();
-  const receipt = useWaitForTransactionReceipt({ hash });
+  const { error, isPending, writeContract } = useWriteContract();
   const [outcomes, setOutcomes] = useState(["Yes", "No"]);
   const [validationError, setValidationError] = useState<string>();
+  const [collateralToken, setCollateralToken] = useState<Address>(zeroAddress);
+  const [liquidityAmount, setLiquidityAmount] = useState("0.1");
+  const [pendingKind, setPendingKind] = useState<"approval" | "creation">();
+  const [submittedTransaction, setSubmittedTransaction] = useState<{
+    hash: `0x${string}`;
+    kind: "approval" | "creation";
+  }>();
+  const receipt = useWaitForTransactionReceipt({
+    hash: submittedTransaction?.hash,
+  });
   const isSepolia = chainId === sepolia.id;
-  const creationFactory = v2FactoryAddress ?? factoryAddress;
-  const creationVersion = v2FactoryAddress ? "V2" : "the configured V1 factory";
+  const creationFactory =
+    v3FactoryAddress ?? v2FactoryAddress ?? factoryAddress;
+  const creationVersion = v3FactoryAddress
+    ? "V3"
+    : v2FactoryAddress
+      ? "V2"
+      : "the configured V1 factory";
+  const knownTokens = useReadContract({
+    address: v3FactoryAddress,
+    abi: v3FactoryAbi,
+    functionName: "allKnownTokens",
+    query: { enabled: Boolean(v3FactoryAddress) },
+  });
+  const tokenDetails = useReadContracts({
+    contracts: (knownTokens.data ?? []).flatMap((token) => [
+      {
+        address: v3FactoryAddress!,
+        abi: v3FactoryAbi,
+        functionName: "tokenConfigs" as const,
+        args: [token] as const,
+      },
+      { address: token, abi: erc20Abi, functionName: "symbol" as const },
+    ]),
+    query: { enabled: Boolean(knownTokens.data?.length) },
+  });
+  const knownTokensFailed = Boolean(v3FactoryAddress && knownTokens.isError);
+  const knownTokensLoading = Boolean(
+    v3FactoryAddress &&
+      !knownTokensFailed &&
+      (knownTokens.isLoading || knownTokens.data === undefined),
+  );
+  const tokenDetailsFailed = Boolean(
+    v3FactoryAddress &&
+      knownTokens.data?.length &&
+      (tokenDetails.isError ||
+        tokenDetails.data?.some((result) => result.status === "failure")),
+  );
+  const tokenDetailsLoading = Boolean(
+    v3FactoryAddress &&
+      knownTokens.data?.length &&
+      !tokenDetailsFailed &&
+      (tokenDetails.isLoading ||
+        !tokenDetails.data ||
+        tokenDetails.data.length !== knownTokens.data.length * 2),
+  );
+  const collateralConfigurationLoading =
+    knownTokensLoading || tokenDetailsLoading;
+  const collateralConfigurationFailed = knownTokensFailed || tokenDetailsFailed;
+  const collateralConfigurationUnavailable =
+    collateralConfigurationLoading || collateralConfigurationFailed;
+  const selectedIndex = (knownTokens.data ?? []).findIndex(
+    (token) => token.toLowerCase() === collateralToken.toLowerCase(),
+  );
+  const selectedConfig =
+    selectedIndex >= 0
+      ? (tokenDetails.data?.[selectedIndex * 2]?.result as
+          | readonly [boolean, number]
+          | undefined)
+      : undefined;
+  const selectedSymbol =
+    selectedIndex >= 0
+      ? (tokenDetails.data?.[selectedIndex * 2 + 1]?.result as
+          | string
+          | undefined)
+      : "ETH";
+  const parsedLiquidity = useMemo(() => {
+    try {
+      return collateralToken === zeroAddress
+        ? parseEther(liquidityAmount)
+        : parseUnits(liquidityAmount, Number(selectedConfig?.[1] ?? 18));
+    } catch {
+      return 0n;
+    }
+  }, [collateralToken, liquidityAmount, selectedConfig]);
+  const allowance = useReadContract({
+    address: collateralToken === zeroAddress ? undefined : collateralToken,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: account && v3FactoryAddress ? [account, v3FactoryAddress] : undefined,
+    query: {
+      enabled: Boolean(
+        account && v3FactoryAddress && collateralToken !== zeroAddress,
+      ),
+    },
+  });
+  const refetchAllowance = allowance.refetch;
+  const needsApproval =
+    collateralToken !== zeroAddress &&
+    ((allowance.data as bigint | undefined) ?? 0n) < parsedLiquidity;
+  useEffect(() => {
+    if (receipt.isSuccess) void refetchAllowance();
+  }, [receipt.isSuccess, refetchAllowance]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(undefined);
-    if (!creationFactory || !account || !isSepolia) return;
+    if (
+      !creationFactory ||
+      !account ||
+      !isSepolia ||
+      collateralConfigurationUnavailable
+    )
+      return;
     const data = new FormData(event.currentTarget);
     const arbitrator = String(data.get("arbitrator"));
     const normalizedOutcomes = outcomes.map((outcome) => outcome.trim());
@@ -72,7 +188,13 @@ export default function Create() {
 
     let liquidity: bigint;
     try {
-      liquidity = parseEther(String(data.get("liquidity")));
+      liquidity =
+        collateralToken === zeroAddress
+          ? parseEther(String(data.get("liquidity")))
+          : parseUnits(
+              String(data.get("liquidity")),
+              Number(selectedConfig?.[1] ?? 18),
+            );
     } catch {
       setValidationError("Enter a valid initial liquidity amount.");
       return;
@@ -81,22 +203,64 @@ export default function Create() {
       setValidationError("Initial liquidity must be greater than zero.");
       return;
     }
+    if (needsApproval) {
+      setValidationError(
+        `Approve ${selectedSymbol ?? "the token"} before creating the market.`,
+      );
+      return;
+    }
 
-    writeContract({
-      address: creationFactory,
-      abi: factoryAbi,
-      functionName: "createMarket",
-      args: [
-        String(data.get("question")),
-        String(data.get("description")),
-        normalizedOutcomes,
-        BigInt(closeTime),
-        BigInt(resolutionTime),
-        arbitrator,
-      ],
-      value: liquidity,
-      chainId: sepolia.id,
-    });
+    const commonArgs = [
+      String(data.get("question")),
+      String(data.get("description")),
+      normalizedOutcomes,
+      BigInt(closeTime),
+      BigInt(resolutionTime),
+      arbitrator,
+    ] as const;
+    setPendingKind("creation");
+    const submissionOptions = {
+      onSuccess: (submittedHash: `0x${string}`) =>
+        setSubmittedTransaction({ hash: submittedHash, kind: "creation" }),
+    };
+    if (v3FactoryAddress) {
+      if (collateralToken === zeroAddress) {
+        writeContract(
+          {
+            address: v3FactoryAddress,
+            abi: v3FactoryAbi,
+            functionName: "createNativeMarket",
+            args: commonArgs,
+            value: liquidity,
+            chainId: sepolia.id,
+          },
+          submissionOptions,
+        );
+      } else {
+        writeContract(
+          {
+            address: v3FactoryAddress,
+            abi: v3FactoryAbi,
+            functionName: "createTokenMarket",
+            args: [...commonArgs, collateralToken, liquidity],
+            chainId: sepolia.id,
+          },
+          submissionOptions,
+        );
+      }
+    } else {
+      writeContract(
+        {
+          address: creationFactory,
+          abi: factoryAbi,
+          functionName: "createMarket",
+          args: commonArgs,
+          value: liquidity,
+          chainId: sepolia.id,
+        },
+        submissionOptions,
+      );
+    }
   }
 
   return (
@@ -121,15 +285,33 @@ export default function Create() {
         </p>
         {factoryConfigurationError ? (
           <p className="formMessage error">
-            NEXT_PUBLIC_FACTORY_ADDRESS or NEXT_PUBLIC_V2_FACTORY_ADDRESS is not
-            a valid Ethereum address.
+            A configured V1-family, V2, or V3 factory address is not a valid
+            Ethereum address.
           </p>
         ) : !creationFactory ? (
           <p className="formMessage error">
-            Set a V1-family or V2 factory address before creating an on-chain
-            market.
+            Set a V1-family, V2, or V3 factory address before creating an
+            on-chain market.
           </p>
         ) : null}
+        {collateralConfigurationFailed && (
+          <div className="formMessage error" role="alert">
+            <p>Unable to load the V3 supported collateral tokens.</p>
+            <button
+              className="add"
+              type="button"
+              onClick={() => {
+                void knownTokens.refetch();
+                if (knownTokens.data?.length) void tokenDetails.refetch();
+              }}
+            >
+              Retry collateral tokens
+            </button>
+          </div>
+        )}
+        {collateralConfigurationLoading && (
+          <p className="formMessage">Loading V3 supported collateral tokens…</p>
+        )}
         <form onSubmit={submit}>
           <label>
             Market question
@@ -211,6 +393,33 @@ export default function Create() {
             />
           </label>
           <label htmlFor="liquidity">Initial liquidity</label>
+          {v3FactoryAddress && (
+            <label>
+              Collateral asset
+              <select
+                disabled={collateralConfigurationUnavailable}
+                value={collateralToken}
+                onChange={(event) =>
+                  setCollateralToken(event.target.value as Address)
+                }
+              >
+                <option value={zeroAddress}>Sepolia ETH</option>
+                {(knownTokens.data ?? []).map((token, index) => {
+                  const config = tokenDetails.data?.[index * 2]?.result as
+                    | readonly [boolean, number]
+                    | undefined;
+                  const symbol = tokenDetails.data?.[index * 2 + 1]?.result as
+                    | string
+                    | undefined;
+                  return config?.[0] ? (
+                    <option value={token} key={token}>
+                      {symbol ?? token}
+                    </option>
+                  ) : null;
+                })}
+              </select>
+            </label>
+          )}
           <div className="amount">
             <input
               id="liquidity"
@@ -220,14 +429,53 @@ export default function Create() {
               min="0.001"
               step="0.001"
               placeholder="0.10"
+              value={liquidityAmount}
+              onChange={(event) => setLiquidityAmount(event.target.value)}
             />
-            <b>ETH</b>
+            <b>{selectedSymbol}</b>
           </div>
           <small>More liquidity means more stable prices.</small>
+          {needsApproval && v3FactoryAddress && (
+            <button
+              className="add"
+              type="button"
+              disabled={
+                !account || !isSepolia || parsedLiquidity <= 0n || isPending
+              }
+              onClick={() => {
+                setPendingKind("approval");
+                writeContract(
+                  {
+                    address: collateralToken,
+                    abi: erc20Abi,
+                    functionName: "approve",
+                    args: [v3FactoryAddress!, parsedLiquidity],
+                    chainId: sepolia.id,
+                  },
+                  {
+                    onSuccess: (submittedHash) =>
+                      setSubmittedTransaction({
+                        hash: submittedHash,
+                        kind: "approval",
+                      }),
+                  },
+                );
+              }}
+            >
+              {isPending && pendingKind === "approval"
+                ? `Confirm ${selectedSymbol} approval…`
+                : `Approve ${selectedSymbol}`}
+            </button>
+          )}
           <button
             className="primary wide"
             disabled={
-              !creationFactory || !isConnected || !isSepolia || isPending
+              !creationFactory ||
+              !isConnected ||
+              !isSepolia ||
+              isPending ||
+              needsApproval ||
+              collateralConfigurationUnavailable
             }
           >
             {!isConnected
@@ -243,11 +491,13 @@ export default function Create() {
               {validationError}
             </p>
           )}
-          {hash && (
+          {submittedTransaction && (
             <p className="formMessage">
-              Transaction submitted:{" "}
+              {submittedTransaction.kind === "approval"
+                ? "Approval submitted: "
+                : "Market creation submitted: "}
               <a
-                href={`https://sepolia.etherscan.io/tx/${hash}`}
+                href={`https://sepolia.etherscan.io/tx/${submittedTransaction.hash}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -255,7 +505,12 @@ export default function Create() {
               </a>
             </p>
           )}
-          {receipt.isSuccess && (
+          {receipt.isSuccess && submittedTransaction?.kind === "approval" && (
+            <p className="formMessage success">
+              Token approval confirmed. You can now create the market.
+            </p>
+          )}
+          {receipt.isSuccess && submittedTransaction?.kind === "creation" && (
             <p className="formMessage success">
               Market created successfully. Return to the market list to load it.
             </p>

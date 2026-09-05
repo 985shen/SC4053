@@ -2,9 +2,16 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatEther, parseEther, type Address, type PublicClient } from "viem";
+import {
+  formatUnits,
+  parseUnits,
+  zeroAddress,
+  type Address,
+  type PublicClient,
+} from "viem";
 import {
   useAccount,
+  useReadContract,
   useReadContracts,
   useWaitForTransactionReceipt,
   useWatchContractEvent,
@@ -12,7 +19,7 @@ import {
 } from "wagmi";
 import { sepolia } from "wagmi/chains";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
-import { v2MarketAbi } from "@/lib/contracts";
+import { erc20Abi, v2MarketAbi, v3MarketAbi } from "@/lib/contracts";
 import {
   applyOrderLifecycleUpdates,
   formatLocalDateTime,
@@ -38,12 +45,20 @@ export function V2OrderBook({
   closeTime,
   tradingClosed,
   publicClient,
+  version = "v2",
+  collateralToken = zeroAddress,
+  collateralDecimals = 18,
+  collateralSymbol = "ETH",
 }: {
   address: Address;
   outcomes: string[];
   closeTime: bigint;
   tradingClosed: boolean;
   publicClient?: PublicClient;
+  version?: "v2" | "v3";
+  collateralToken?: Address;
+  collateralDecimals?: number;
+  collateralSymbol?: string;
 }) {
   const { address: account, chainId } = useAccount();
   const queryClient = useQueryClient();
@@ -52,6 +67,14 @@ export function V2OrderBook({
   const [orderError, setOrderError] = useState<string>();
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
+  const abi = version === "v3" ? v3MarketAbi : v2MarketAbi;
+  const tokenAllowance = useReadContract({
+    address: collateralToken === zeroAddress ? undefined : collateralToken,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: account ? [account, address] : undefined,
+    query: { enabled: Boolean(account && collateralToken !== zeroAddress) },
+  });
   const state = useReadContracts({
     contracts: [
       { address, abi: v2MarketAbi, functionName: "nextOrderId" },
@@ -207,7 +230,7 @@ export function V2OrderBook({
     setOrderError(undefined);
     const data = new FormData(event.currentTarget);
     try {
-      const shares = parseEther(String(data.get("shares")));
+      const shares = parseUnits(String(data.get("shares")), collateralDecimals);
       const priceWad = parsePricePercentage(String(data.get("price")));
       const expiry = BigInt(
         Math.floor(new Date(String(data.get("expiry"))).getTime() / 1000),
@@ -220,7 +243,7 @@ export function V2OrderBook({
       if (shares <= 0n || priceWad <= 0n || priceWad > 10n ** 18n) return;
       writeContract({
         address,
-        abi: v2MarketAbi,
+        abi,
         functionName: "createSellOrder",
         args: [BigInt(selectedOutcome), shares, priceWad, expiry],
         chainId: sepolia.id,
@@ -235,18 +258,42 @@ export function V2OrderBook({
   function fill(order: Order) {
     if (!account || !isSepolia) return;
     try {
-      const shares = parseEther(fillAmounts[order.id.toString()] ?? "");
+      const shares = parseUnits(
+        fillAmounts[order.id.toString()] ?? "",
+        collateralDecimals,
+      );
       if (shares <= 0n || shares > order.sharesRemaining) return;
       const payment = quoteOrderPayment(shares, order.priceWad);
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
-      writeContract({
-        address,
-        abi: v2MarketAbi,
-        functionName: "fillSellOrder",
-        args: [order.id, shares, payment, deadline],
-        value: payment,
-        chainId: sepolia.id,
-      });
+      const allowance = (tokenAllowance.data as bigint | undefined) ?? 0n;
+      if (collateralToken !== zeroAddress && allowance < payment) {
+        writeContract({
+          address: collateralToken,
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [address, payment],
+          chainId: sepolia.id,
+        });
+      } else {
+        writeContract(
+          collateralToken === zeroAddress
+            ? {
+                address,
+                abi,
+                functionName: "fillSellOrder",
+                args: [order.id, shares, payment, deadline],
+                value: payment,
+                chainId: sepolia.id,
+              }
+            : {
+                address,
+                abi: v3MarketAbi,
+                functionName: "fillSellOrderToken",
+                args: [order.id, shares, payment, deadline],
+                chainId: sepolia.id,
+              },
+        );
+      }
     } catch {
       return;
     }
@@ -259,7 +306,7 @@ export function V2OrderBook({
     if (!account || !isSepolia) return;
     writeContract({
       address,
-      abi: v2MarketAbi,
+      abi,
       functionName,
       args: [orderId],
       chainId: sepolia.id,
@@ -268,7 +315,7 @@ export function V2OrderBook({
 
   return (
     <div className="chart orderBook">
-      <p>V2 ON-CHAIN SELL ORDERS</p>
+      <p>{version.toUpperCase()} ON-CHAIN SELL ORDERS</p>
       <p className="fine">
         Orders and escrow are stored by this Sepolia contract. No database is
         required to fill or cancel them.
@@ -336,13 +383,31 @@ export function V2OrderBook({
       {visibleOrders.map((order) => {
         const expired = Number(order.expiry) * 1000 <= now;
         const ownOrder = account?.toLowerCase() === order.seller.toLowerCase();
+        let fillNeedsApproval = false;
+        try {
+          const requestedShares = parseUnits(
+            fillAmounts[order.id.toString()] ?? "",
+            collateralDecimals,
+          );
+          const requestedPayment = quoteOrderPayment(
+            requestedShares,
+            order.priceWad,
+          );
+          fillNeedsApproval =
+            collateralToken !== zeroAddress &&
+            ((tokenAllowance.data as bigint | undefined) ?? 0n) <
+              requestedPayment;
+        } catch {
+          fillNeedsApproval = false;
+        }
         return (
           <article className="betRow" key={order.id.toString()}>
             <div>
               <b>{outcomes[order.outcome] ?? `Outcome ${order.outcome}`}</b>
               <span>
                 {Number(order.priceWad) / 1e16}% ·{" "}
-                {formatEther(order.sharesRemaining)} shares · expires{" "}
+                {formatUnits(order.sharesRemaining, collateralDecimals)} shares
+                · expires{" "}
                 {new Date(Number(order.expiry) * 1000).toLocaleString()}
               </span>
             </div>
@@ -386,7 +451,9 @@ export function V2OrderBook({
                   }
                   onClick={() => fill(order)}
                 >
-                  Fill order
+                  {fillNeedsApproval
+                    ? `Approve ${collateralSymbol}`
+                    : "Fill order"}
                 </button>
               </div>
             )}
@@ -400,13 +467,14 @@ export function V2OrderBook({
           onClick={() =>
             writeContract({
               address,
-              abi: v2MarketAbi,
+              abi,
               functionName: "claimProceeds",
               chainId: sepolia.id,
             })
           }
         >
-          Claim {formatEther(proceeds)} ETH sale proceeds
+          Claim {formatUnits(proceeds, collateralDecimals)} {collateralSymbol}{" "}
+          sale proceeds
         </button>
       )}
       {receipt.isSuccess && (
@@ -416,6 +484,7 @@ export function V2OrderBook({
             state.refetch();
             proceedsState.refetch();
             orders.refetch();
+            tokenAllowance.refetch();
           }}
         >
           Transaction confirmed · refresh orders

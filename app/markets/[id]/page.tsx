@@ -44,7 +44,11 @@ export default function Detail({
       {isOnchainMarket ? (
         <OnchainMarketDetail
           address={id}
-          version={version === "v2" || version === "v1" ? version : undefined}
+          version={
+            version === "v3" || version === "v2" || version === "v1"
+              ? version
+              : undefined
+          }
         />
       ) : market ? (
         <div className="detail">

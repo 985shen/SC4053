@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { formatEther, parseEther, type Address } from "viem";
+import {
+  formatUnits,
+  parseEther,
+  parseUnits,
+  zeroAddress,
+  type Address,
+} from "viem";
 import {
   useAccount,
   usePublicClient,
@@ -13,7 +19,13 @@ import {
 } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { sepolia } from "wagmi/chains";
-import { marketAbi, v2MarketAbi, type ContractVersion } from "@/lib/contracts";
+import {
+  erc20Abi,
+  marketAbi,
+  v2MarketAbi,
+  v3MarketAbi,
+  type ContractVersion,
+} from "@/lib/contracts";
 import { V2OrderBook } from "@/components/v2-order-book";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
 
@@ -31,15 +43,88 @@ export function OnchainMarketDetail({
     query: { enabled: true, retry: 2 },
   });
   const detectedVersion: ContractVersion =
-    versionRead.data === 2n ? "v2" : (version ?? "v1");
-  const contractAbi = detectedVersion === "v2" ? v2MarketAbi : marketAbi;
+    versionRead.data === 3n
+      ? "v3"
+      : versionRead.data === 2n
+        ? "v2"
+        : (version ?? "v1");
+  const contractAbi =
+    detectedVersion === "v3"
+      ? v3MarketAbi
+      : detectedVersion === "v2"
+        ? v2MarketAbi
+        : marketAbi;
+  const { address: account, chainId } = useAccount();
+  const collateralMetadata = useReadContracts({
+    contracts:
+      detectedVersion === "v3"
+        ? [
+            {
+              address,
+              abi: v3MarketAbi,
+              functionName: "collateralToken" as const,
+            },
+            {
+              address,
+              abi: v3MarketAbi,
+              functionName: "collateralDecimals" as const,
+            },
+          ]
+        : [],
+    query: { enabled: detectedVersion === "v3" },
+  });
+  const collateralMetadataFailed =
+    detectedVersion === "v3" &&
+    (collateralMetadata.isError ||
+      collateralMetadata.data?.some((result) => result.status === "failure"));
+  const collateralMetadataLoading =
+    detectedVersion === "v3" &&
+    (collateralMetadata.isLoading || !collateralMetadata.data);
+  const collateralToken =
+    detectedVersion === "v3"
+      ? ((collateralMetadata.data?.[0]?.result as Address | undefined) ??
+        zeroAddress)
+      : zeroAddress;
+  const rawCollateralDecimals = collateralMetadata.data?.[1]?.result;
+  const collateralDecimals =
+    detectedVersion === "v3" &&
+    (typeof rawCollateralDecimals === "bigint" ||
+      typeof rawCollateralDecimals === "number")
+      ? Number(rawCollateralDecimals)
+      : 18;
+  const tokenSymbol = useReadContract({
+    address: collateralToken === zeroAddress ? undefined : collateralToken,
+    abi: erc20Abi,
+    functionName: "symbol",
+    query: { enabled: collateralToken !== zeroAddress },
+  });
+  const collateralSymbol =
+    collateralToken === zeroAddress
+      ? "ETH"
+      : ((tokenSymbol.data as string | undefined) ?? "ERC-20");
+  const tokenAllowance = useReadContract({
+    address: collateralToken === zeroAddress ? undefined : collateralToken,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: account ? [account, address] : undefined,
+    query: { enabled: Boolean(account && collateralToken !== zeroAddress) },
+  });
+  const tokenAllowanceRequired = Boolean(
+    account && detectedVersion === "v3" && collateralToken !== zeroAddress,
+  );
+  const tokenAllowanceFailed = tokenAllowanceRequired && tokenAllowance.isError;
+  const tokenAllowanceLoading =
+    tokenAllowanceRequired &&
+    !tokenAllowanceFailed &&
+    (tokenAllowance.isLoading || tokenAllowance.data === undefined);
+  const tokenAllowanceUnavailable =
+    tokenAllowanceFailed || tokenAllowanceLoading;
   const secondaryVolume = useReadContract({
     address,
     abi: v2MarketAbi,
     functionName: "totalSecondaryVolume",
-    query: { enabled: detectedVersion === "v2" },
+    query: { enabled: detectedVersion === "v2" || detectedVersion === "v3" },
   });
-  const { address: account, chainId } = useAccount();
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
@@ -77,12 +162,12 @@ export function OnchainMarketDetail({
             address,
             abi: contractAbi,
             functionName:
-              detectedVersion === "v2"
+              detectedVersion === "v2" || detectedVersion === "v3"
                 ? ("cancellationBasis" as const)
                 : ("contributions" as const),
             args: [account] as const,
           },
-          ...(detectedVersion === "v2"
+          ...(detectedVersion === "v2" || detectedVersion === "v3"
             ? outcomes.map((_, index) => ({
                 address,
                 abi: v2MarketAbi,
@@ -96,11 +181,13 @@ export function OnchainMarketDetail({
   });
   const investment = useMemo(() => {
     try {
-      return parseEther(amount);
+      return detectedVersion === "v3"
+        ? parseUnits(amount, collateralDecimals)
+        : parseEther(amount);
     } catch {
       return 0n;
     }
-  }, [amount]);
+  }, [amount, collateralDecimals, detectedVersion]);
   const quote = useReadContracts({
     contracts: [
       {
@@ -157,19 +244,25 @@ export function OnchainMarketDetail({
   const creatorClaimed = Boolean(data?.[9]?.result);
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const versionLabel =
-    detectedVersion === "v2"
-      ? "V2"
-      : gracePeriod === 7n * 24n * 60n * 60n
-        ? "V1.1"
-        : gracePeriod === 60n * 60n
-          ? "V1.2"
-          : "V1";
+    detectedVersion === "v3"
+      ? "V3"
+      : detectedVersion === "v2"
+        ? "V2"
+        : gracePeriod === 7n * 24n * 60n * 60n
+          ? "V1.1"
+          : gracePeriod === 60n * 60n
+            ? "V1.2"
+            : "V1";
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
   const displayedVolume =
     (volume ?? 0n) + ((secondaryVolume.data as bigint | undefined) ?? 0n);
   const probabilities = data?.[14]?.result as bigint[] | undefined;
   const quotedShares = quote.data?.[0]?.result as bigint | undefined;
+  const needsApproval =
+    tokenAllowanceRequired &&
+    !tokenAllowanceUnavailable &&
+    (tokenAllowance.data as bigint) < investment;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
   const isSepolia = chainId === sepolia.id;
@@ -234,14 +327,24 @@ export function OnchainMarketDetail({
     if (functionName === "buy") {
       if (!quote.isSuccess || !quotedShares) return;
       const minShares = (quotedShares * 97n) / 100n;
-      writeContract({
-        address,
-        abi: contractAbi,
-        functionName,
-        args: [BigInt(outcome), minShares],
-        value: investment,
-        chainId: sepolia.id,
-      });
+      writeContract(
+        detectedVersion === "v3" && collateralToken !== zeroAddress
+          ? {
+              address,
+              abi: v3MarketAbi,
+              functionName: "buyToken",
+              args: [BigInt(outcome), investment, minShares],
+              chainId: sepolia.id,
+            }
+          : {
+              address,
+              abi: contractAbi,
+              functionName,
+              args: [BigInt(outcome), minShares],
+              value: investment,
+              chainId: sepolia.id,
+            },
+      );
     } else if (functionName === "resolve") {
       writeContract({
         address,
@@ -271,6 +374,17 @@ export function OnchainMarketDetail({
         </button>
       </div>
     );
+  if (collateralMetadataFailed)
+    return (
+      <div className="chainNotice" role="alert">
+        <p>Unable to load this market&apos;s collateral from Sepolia.</p>
+        <button className="add" onClick={() => collateralMetadata.refetch()}>
+          Retry
+        </button>
+      </div>
+    );
+  if (collateralMetadataLoading)
+    return <p className="chainNotice">Loading market collateral…</p>;
   if (market.isLoading || !question)
     return <p className="chainNotice">Loading market from Sepolia…</p>;
   return (
@@ -330,11 +444,17 @@ export function OnchainMarketDetail({
           </div>
           <div>
             <span>Total collateral</span>
-            <b>{collateral ? formatEther(collateral) : "0"} ETH</b>
+            <b>
+              {collateral ? formatUnits(collateral, collateralDecimals) : "0"}{" "}
+              {collateralSymbol}
+            </b>
           </div>
           <div>
             <span>Trading volume</span>
-            <b>{formatEther(displayedVolume)} ETH</b>
+            <b>
+              {formatUnits(displayedVolume, collateralDecimals)}{" "}
+              {collateralSymbol}
+            </b>
           </div>
           <div>
             <span>Total bets</span>
@@ -349,17 +469,19 @@ export function OnchainMarketDetail({
                 <span className={`dot d${index}`} />
                 <b>{name}</b>
                 <strong>
-                  {formatEther(
+                  {formatUnits(
                     (positions.data?.[index]?.result as bigint | undefined) ??
                       0n,
+                    collateralDecimals,
                   )}
-                  {detectedVersion === "v2" && (
+                  {(detectedVersion === "v2" || detectedVersion === "v3") && (
                     <small>
                       {" "}
                       available ·{" "}
-                      {formatEther(
+                      {formatUnits(
                         (positions.data?.[outcomes.length + 1 + index]
                           ?.result as bigint | undefined) ?? 0n,
+                        collateralDecimals,
                       )}{" "}
                       escrowed
                     </small>
@@ -369,15 +491,20 @@ export function OnchainMarketDetail({
             ))}
           </div>
         )}
-        {detectedVersion === "v2" && closeTime && (
-          <V2OrderBook
-            address={address}
-            outcomes={outcomes}
-            closeTime={closeTime}
-            tradingClosed={tradingClosed}
-            publicClient={publicClient}
-          />
-        )}
+        {(detectedVersion === "v2" || detectedVersion === "v3") &&
+          closeTime && (
+            <V2OrderBook
+              address={address}
+              outcomes={outcomes}
+              closeTime={closeTime}
+              tradingClosed={tradingClosed}
+              publicClient={publicClient}
+              version={detectedVersion === "v3" ? "v3" : "v2"}
+              collateralToken={collateralToken}
+              collateralDecimals={collateralDecimals}
+              collateralSymbol={collateralSymbol}
+            />
+          )}
         <div className="chart betHistory">
           <p>MARKET BET HISTORY</p>
           {betHistory.isLoading && (
@@ -412,8 +539,14 @@ export function OnchainMarketDetail({
                     <span title={args.buyer}>{args.buyer}</span>
                   </div>
                   <div>
-                    <b>{formatEther(args.collateral ?? 0n)} ETH</b>
-                    <span>{formatEther(args.shares ?? 0n)} shares</span>
+                    <b>
+                      {formatUnits(args.collateral ?? 0n, collateralDecimals)}{" "}
+                      {collateralSymbol}
+                    </b>
+                    <span>
+                      {formatUnits(args.shares ?? 0n, collateralDecimals)}{" "}
+                      shares
+                    </span>
                   </div>
                   <a
                     href={`https://sepolia.etherscan.io/tx/${bet.transactionHash}`}
@@ -456,17 +589,54 @@ export function OnchainMarketDetail({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />
-              <b>ETH</b>
+              <b>{collateralSymbol}</b>
             </div>
             <div className="quote">
               <span>
                 Estimated shares
-                <b>{quotedShares ? formatEther(quotedShares) : "—"}</b>
+                <b>
+                  {quotedShares
+                    ? formatUnits(quotedShares, collateralDecimals)
+                    : "—"}
+                </b>
               </span>
               <span>
                 Slippage protection<b>3%</b>
               </span>
             </div>
+            {tokenAllowanceLoading && (
+              <p className="formMessage">Loading token allowance…</p>
+            )}
+            {tokenAllowanceFailed && (
+              <div className="formMessage error" role="alert">
+                <p>Unable to load your token allowance.</p>
+                <button
+                  className="add"
+                  onClick={() => tokenAllowance.refetch()}
+                >
+                  Retry allowance
+                </button>
+              </div>
+            )}
+            {needsApproval && (
+              <button
+                className="secondary wide"
+                disabled={
+                  !account || !isSepolia || isPending || investment === 0n
+                }
+                onClick={() =>
+                  writeContract({
+                    address: collateralToken,
+                    abi: erc20Abi,
+                    functionName: "approve",
+                    args: [address, investment],
+                    chainId: sepolia.id,
+                  })
+                }
+              >
+                Approve {collateralSymbol}
+              </button>
+            )}
             <button
               className="primary wide"
               disabled={
@@ -475,7 +645,9 @@ export function OnchainMarketDetail({
                 isPending ||
                 investment === 0n ||
                 !quote.isSuccess ||
-                !quotedShares
+                !quotedShares ||
+                needsApproval ||
+                tokenAllowanceUnavailable
               }
               onClick={() => transact("buy")}
             >
@@ -550,6 +722,7 @@ export function OnchainMarketDetail({
             className="add wide"
             onClick={() => {
               refetch();
+              tokenAllowance.refetch();
               quote.refetch();
               positions.refetch();
               betHistory.refetch();

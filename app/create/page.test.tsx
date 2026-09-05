@@ -5,8 +5,18 @@ import Create from "./page";
 
 const state = vi.hoisted(() => ({
   chainId: 11155111,
+  allowance: 0n,
+  confirmedHash: undefined as `0x${string}` | undefined,
+  knownTokensError: false,
+  knownTokensLoading: false,
+  knownTokensRefetch: vi.fn(),
+  tokenDetailsError: false,
+  tokenDetailsRefetch: vi.fn(),
+  useV3: false,
   writeContract: vi.fn(),
 }));
+
+const token = "0x0000000000000000000000000000000000000004";
 
 vi.mock("@/components/wallet-button", () => ({
   WalletButton: () => <button>Wallet</button>,
@@ -17,6 +27,13 @@ vi.mock("@/lib/contracts", () => ({
   factoryAddress: "0x0000000000000000000000000000000000000001",
   v2FactoryAddress: undefined,
   factoryConfigurationError: false,
+  get v3FactoryAddress() {
+    return state.useV3
+      ? "0x0000000000000000000000000000000000000003"
+      : undefined;
+  },
+  v3FactoryAbi: [],
+  erc20Abi: [],
 }));
 
 vi.mock("wagmi", () => ({
@@ -25,7 +42,35 @@ vi.mock("wagmi", () => ({
     chainId: state.chainId,
     isConnected: true,
   })),
-  useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
+  useWaitForTransactionReceipt: vi.fn(({ hash }: { hash?: `0x${string}` }) => ({
+    isSuccess: hash !== undefined && hash === state.confirmedHash,
+  })),
+  useReadContract: vi.fn(({ functionName }: { functionName: string }) =>
+    functionName === "allKnownTokens"
+      ? {
+          data: state.knownTokensLoading ? undefined : [token],
+          isError: state.knownTokensError,
+          isLoading: state.knownTokensLoading,
+          refetch: state.knownTokensRefetch,
+        }
+      : {
+          data: functionName === "allowance" ? state.allowance : undefined,
+          isError: false,
+          isLoading: false,
+          refetch: vi.fn(),
+        },
+  ),
+  useReadContracts: vi.fn(() => ({
+    data: state.tokenDetailsError
+      ? [{ status: "failure" }, { status: "success", result: "kSGD" }]
+      : [
+          { status: "success", result: [true, 6] },
+          { status: "success", result: "kSGD" },
+        ],
+    isError: false,
+    isLoading: false,
+    refetch: state.tokenDetailsRefetch,
+  })),
   useWriteContract: vi.fn(() => ({
     data: undefined,
     error: undefined,
@@ -60,7 +105,15 @@ function completeForm() {
 describe("Create market", () => {
   beforeEach(() => {
     state.chainId = 11155111;
+    state.allowance = 0n;
+    state.confirmedHash = undefined;
+    state.knownTokensError = false;
+    state.knownTokensLoading = false;
+    state.tokenDetailsError = false;
+    state.useV3 = false;
     state.writeContract.mockClear();
+    state.knownTokensRefetch.mockClear();
+    state.tokenDetailsRefetch.mockClear();
   });
 
   afterEach(cleanup);
@@ -100,6 +153,95 @@ describe("Create market", () => {
         functionName: "createMarket",
         value: 100000000000000000n,
       }),
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+  });
+
+  it("blocks creation and retries when the supported-token list fails", () => {
+    state.useV3 = true;
+    state.knownTokensError = true;
+    render(<Create />);
+
+    expect(
+      screen.getByText("Unable to load the V3 supported collateral tokens."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create market" }),
+    ).toBeDisabled();
+    expect(screen.getByLabelText("Collateral asset")).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry collateral tokens" }),
+    );
+    expect(state.knownTokensRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("blocks creation and retries when token configuration fails", () => {
+    state.useV3 = true;
+    state.tokenDetailsError = true;
+    render(<Create />);
+
+    expect(
+      screen.getByText("Unable to load the V3 supported collateral tokens."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create market" }),
+    ).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry collateral tokens" }),
+    );
+    expect(state.tokenDetailsRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("does not report market creation after a token approval", () => {
+    state.useV3 = true;
+    state.confirmedHash =
+      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    state.writeContract.mockImplementationOnce((_, options) =>
+      options.onSuccess(state.confirmedHash),
+    );
+    render(<Create />);
+
+    fireEvent.change(screen.getByLabelText("Collateral asset"), {
+      target: { value: token },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve kSGD" }));
+
+    expect(
+      screen.getByText(
+        "Token approval confirmed. You can now create the market.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Market created successfully/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not relabel a confirmed approval while creation is submitted", () => {
+    state.useV3 = true;
+    const approvalHash =
+      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const creationHash =
+      "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    state.confirmedHash = approvalHash;
+    state.writeContract
+      .mockImplementationOnce((_, options) => options.onSuccess(approvalHash))
+      .mockImplementationOnce((_, options) => options.onSuccess(creationHash));
+    const { rerender } = render(<Create />);
+
+    fireEvent.change(screen.getByLabelText("Collateral asset"), {
+      target: { value: token },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve kSGD" }));
+    expect(screen.getByText(/Token approval confirmed/)).toBeInTheDocument();
+
+    state.allowance = 100_000n;
+    rerender(<Create />);
+    completeForm();
+    fireEvent.click(screen.getByRole("button", { name: "Create market" }));
+
+    expect(screen.getByText(/Market creation submitted:/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Market created successfully/),
+    ).not.toBeInTheDocument();
   });
 });
