@@ -78,7 +78,15 @@ contract PredictionMarketFactoryV3 {
     }
 
     function setTokenSupported(address token, bool supported) external onlyOwner {
-        if (token == address(0) || token.code.length == 0) revert InvalidToken();
+        if (token == address(0)) revert InvalidToken();
+        if (!supported) {
+            if (!_knownToken[token]) revert InvalidToken();
+            TokenConfig storage config = tokenConfigs[token];
+            config.supported = false;
+            emit TokenSupportChanged(token, false, config.decimals);
+            return;
+        }
+        if (token.code.length == 0) revert InvalidToken();
         uint8 tokenDecimals;
         try IERC20MetadataV3(token).decimals() returns (uint8 value) {
             tokenDecimals = value;
@@ -86,12 +94,12 @@ contract PredictionMarketFactoryV3 {
             revert InvalidToken();
         }
         if (tokenDecimals > 18) revert InvalidToken();
-        tokenConfigs[token] = TokenConfig({supported: supported, decimals: tokenDecimals});
+        tokenConfigs[token] = TokenConfig({supported: true, decimals: tokenDecimals});
         if (!_knownToken[token]) {
             _knownToken[token] = true;
             _knownTokens.push(token);
         }
-        emit TokenSupportChanged(token, supported, tokenDecimals);
+        emit TokenSupportChanged(token, true, tokenDecimals);
     }
 
     function createNativeMarket(

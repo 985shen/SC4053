@@ -13,6 +13,7 @@ import { OnchainMarketDetail } from "./onchain-market-detail";
 const creator = "0x000000000000000000000000000000000000cafe";
 const arbitrator = "0x000000000000000000000000000000000000a11c";
 const market = "0x0000000000000000000000000000000000000001";
+const token = "0x0000000000000000000000000000000000000002";
 const writeContract = vi.fn();
 const mockState = vi.hoisted(() => ({
   account: "0x000000000000000000000000000000000000cafe",
@@ -23,6 +24,12 @@ const mockState = vi.hoisted(() => ({
   marketReadError: false,
   collateralMetadataError: false,
   collateralMetadataLoading: false,
+  collateralToken:
+    "0x0000000000000000000000000000000000000000" as `0x${string}`,
+  allowance: 0n,
+  allowanceError: false,
+  allowanceLoading: false,
+  allowanceRefetch: vi.fn(),
   quoteReady: true,
   resolutionTime: BigInt(Math.floor(Date.now() / 1000) + 7_200),
   shares: 15n * 10n ** 17n,
@@ -45,6 +52,17 @@ vi.mock("wagmi", () => ({
     if (functionName === "totalSecondaryVolume") {
       return { data: mockState.secondaryVolume, isError: false };
     }
+    if (functionName === "symbol") {
+      return { data: "kSGD", isError: false, isLoading: false };
+    }
+    if (functionName === "allowance") {
+      return {
+        data: mockState.allowanceLoading ? undefined : mockState.allowance,
+        isError: mockState.allowanceError,
+        isLoading: mockState.allowanceLoading,
+        refetch: mockState.allowanceRefetch,
+      };
+    }
     return mockState.version === 2n || mockState.version === 3n
       ? { data: mockState.version, isError: false }
       : { data: undefined, isError: true };
@@ -57,8 +75,11 @@ vi.mock("wagmi", () => ({
             : mockState.collateralMetadataError
               ? [{ status: "failure" }, { result: 6 }]
               : [
-                  { status: "success", result: zeroAddress },
-                  { status: "success", result: 18 },
+                  { status: "success", result: mockState.collateralToken },
+                  {
+                    status: "success",
+                    result: mockState.collateralToken === zeroAddress ? 18 : 6,
+                  },
                 ],
           isError: mockState.collateralMetadataError,
           isLoading: mockState.collateralMetadataLoading,
@@ -156,6 +177,11 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.marketReadError = false;
     mockState.collateralMetadataError = false;
     mockState.collateralMetadataLoading = false;
+    mockState.collateralToken = zeroAddress;
+    mockState.allowance = 0n;
+    mockState.allowanceError = false;
+    mockState.allowanceLoading = false;
+    mockState.allowanceRefetch.mockClear();
     mockState.quoteReady = true;
     mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) + 7_200);
     mockState.shares = 15n * 10n ** 17n;
@@ -213,6 +239,38 @@ describe("OnchainMarketDetail settlement", () => {
       screen.getByText("Unable to load this market's collateral from Sepolia."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+  });
+
+  it("keeps token trades disabled while the allowance is loading", () => {
+    mockState.version = 3n;
+    mockState.status = 0;
+    mockState.collateralToken = token;
+    mockState.allowanceLoading = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("Loading token allowance…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buy shares" })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Approve kSGD" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a retryable error when the token allowance read fails", () => {
+    mockState.version = 3n;
+    mockState.status = 0;
+    mockState.collateralToken = token;
+    mockState.allowanceError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByText("Unable to load your token allowance."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buy shares" })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Approve kSGD" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry allowance" }));
+    expect(mockState.allowanceRefetch).toHaveBeenCalledOnce();
   });
 
   it("includes V2 secondary fills in displayed trading volume", () => {

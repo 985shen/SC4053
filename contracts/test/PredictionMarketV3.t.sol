@@ -34,6 +34,19 @@ contract FeeToken {
     }
 }
 
+contract MutableMetadataToken {
+    bool public failMetadata;
+
+    function setFailMetadata(bool fail) external {
+        failMetadata = fail;
+    }
+
+    function decimals() external view returns (uint8) {
+        require(!failMetadata, "metadata unavailable");
+        return 6;
+    }
+}
+
 contract RejectingProceedsSeller {
     PredictionMarketV3 private immutable market;
 
@@ -467,6 +480,18 @@ contract PredictionMarketFactoryV3Test {
         vm.prank(nextOwner);
         factory.acceptOwnership();
         require(factory.owner() == nextOwner && factory.pendingOwner() == address(0), "owner");
+    }
+
+    function testCanDisableTokenWhenMetadataBecomesUnavailable() public {
+        PredictionMarketFactoryV3 factory = new PredictionMarketFactoryV3(address(this));
+        MutableMetadataToken token = new MutableMetadataToken();
+        factory.setTokenSupported(address(token), true);
+        token.setFailMetadata(true);
+
+        factory.setTokenSupported(address(token), false);
+
+        (bool supported, uint8 decimals) = factory.tokenConfigs(address(token));
+        require(!supported && decimals == 6, "disabled with stored decimals");
     }
 
     function testRejectsFeeOnTransferCollateral() public {

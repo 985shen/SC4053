@@ -109,6 +109,16 @@ export function OnchainMarketDetail({
     args: account ? [account, address] : undefined,
     query: { enabled: Boolean(account && collateralToken !== zeroAddress) },
   });
+  const tokenAllowanceRequired = Boolean(
+    account && detectedVersion === "v3" && collateralToken !== zeroAddress,
+  );
+  const tokenAllowanceFailed = tokenAllowanceRequired && tokenAllowance.isError;
+  const tokenAllowanceLoading =
+    tokenAllowanceRequired &&
+    !tokenAllowanceFailed &&
+    (tokenAllowance.isLoading || tokenAllowance.data === undefined);
+  const tokenAllowanceUnavailable =
+    tokenAllowanceFailed || tokenAllowanceLoading;
   const secondaryVolume = useReadContract({
     address,
     abi: v2MarketAbi,
@@ -250,8 +260,9 @@ export function OnchainMarketDetail({
   const probabilities = data?.[14]?.result as bigint[] | undefined;
   const quotedShares = quote.data?.[0]?.result as bigint | undefined;
   const needsApproval =
-    collateralToken !== zeroAddress &&
-    ((tokenAllowance.data as bigint | undefined) ?? 0n) < investment;
+    tokenAllowanceRequired &&
+    !tokenAllowanceUnavailable &&
+    (tokenAllowance.data as bigint) < investment;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
   const isSepolia = chainId === sepolia.id;
@@ -593,6 +604,20 @@ export function OnchainMarketDetail({
                 Slippage protection<b>3%</b>
               </span>
             </div>
+            {tokenAllowanceLoading && (
+              <p className="formMessage">Loading token allowance…</p>
+            )}
+            {tokenAllowanceFailed && (
+              <div className="formMessage error" role="alert">
+                <p>Unable to load your token allowance.</p>
+                <button
+                  className="add"
+                  onClick={() => tokenAllowance.refetch()}
+                >
+                  Retry allowance
+                </button>
+              </div>
+            )}
             {needsApproval && (
               <button
                 className="secondary wide"
@@ -621,7 +646,8 @@ export function OnchainMarketDetail({
                 investment === 0n ||
                 !quote.isSuccess ||
                 !quotedShares ||
-                needsApproval
+                needsApproval ||
+                tokenAllowanceUnavailable
               }
               onClick={() => transact("buy")}
             >
