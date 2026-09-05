@@ -9,7 +9,7 @@ interface Vm {
     function stopBroadcast() external;
 }
 
-/// @notice Deploys CrowdCast with the private key supplied through the environment.
+/// @notice Deploys Kronosight with the private key supplied through the environment.
 /// @dev Foundry redacts the key; the script never logs or persists it.
 contract Deploy {
     Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));

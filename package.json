@@ -1,5 +1,5 @@
 {
-  "name": "crowdcast",
+  "name": "kronosight",
   "private": true,
   "scripts": {
     "dev": "next dev",

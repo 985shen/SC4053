@@ -1,6 +1,6 @@
-# CrowdCast Prediction Market
+# Kronosight Prediction Market
 
-CrowdCast is a Sepolia-first Ethereum prediction market demonstration. Anyone can create a multi-outcome market, provide initial liquidity, buy outcome shares, inspect implied probabilities, and nominate a wallet that resolves the result. Winning shares redeem for test ETH.
+Kronosight is a Sepolia-first Ethereum prediction market demonstration. Anyone can create a multi-outcome market, provide initial liquidity, buy outcome shares, inspect implied probabilities, and nominate a wallet that resolves the result. Winning shares redeem for test ETH.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
@@ -94,7 +94,7 @@ The immutable V1.1 contracts from source commit `6f817ad4ab1bfe45a4301e1fd2077b2
 - Resolved happy-path market: [`0x6315051406ED1980031bFa08e2502bB217164994`](https://sepolia.etherscan.io/address/0x6315051406ED1980031bFa08e2502bB217164994)
 - Pending cancellation-path market: [`0x2d2117CacB8223fF3a0780D320Ef6E4687B26dE7`](https://sepolia.etherscan.io/address/0x2d2117CacB8223fF3a0780D320Ef6E4687B26dE7)
 
-![Locally hosted frontend displaying the two live Sepolia markets](docs/sepolia-deployment.png)
+![Locally hosted Kronosight frontend in its safe demo-catalog mode](docs/sepolia-deployment.png)
 
 The factory deployment receipt succeeded in block `11626065`. Its address contains 8,648 bytes of runtime code, and ABI-compatible `marketCount()` and `allMarkets()` calls returned the two expected markets after creation. Explorer source-code verification has not been submitted.
 
@@ -140,7 +140,7 @@ Buyer payments accrue as fee-free, seller-specific pull payments rather than bei
 
 ## Cumulative version policy
 
-CrowdCast versions are cumulative product baselines, not isolated feature demonstrations: **V1.2 = A**, **V2 = A + B**, **V3 = A + B + C**, and **V4 = A + B + C + D**. Every new version must preserve all supported user-facing behavior and safety invariants of the immediately preceding version, then add its own requirement. Separate immutable deployments remain necessary for rollback and liability isolation; cumulative functionality does not permit moving positions or collateral between versions.
+Kronosight versions are cumulative product baselines, not isolated feature demonstrations: **V1.2 = A**, **V2 = A + B**, **V3 = A + B + C**, and **V4 = A + B + C + D**. Every new version must preserve all supported user-facing behavior and safety invariants of the immediately preceding version, then add its own requirement. Separate immutable deployments remain necessary for rollback and liability isolation; cumulative functionality does not permit moving positions or collateral between versions.
 
 - V1.1 and V1.2 provide the native-ETH primary market, with seven-day and one-hour cancellation grace periods respectively. V1.2 is the V1-family baseline carried into V2.
 - V2 retains all V1.2 behavior and adds the sell-only peer-to-peer order book.
@@ -160,7 +160,7 @@ The complete authorized run consumed `0.010004627044935792` Sepolia ETH in gas a
 
 ## Known limitations
 
-CrowdCast is an unaudited student-project MVP for Sepolia test ETH only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. The project has no ERC-20 collateral, protocol fees, reputation system, or decentralized dispute process. The fixed-product and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+Kronosight is an unaudited student-project MVP for Sepolia test ETH only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. The project has no ERC-20 collateral, protocol fees, reputation system, or decentralized dispute process. The fixed-product and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 

@@ -1,6 +1,6 @@
-# CrowdCast prerequisites and dependencies
+# Kronosight prerequisites and dependencies
 
-This checklist covers the software, accounts, network access, and configuration required to run CrowdCast locally or demonstrate its complete lifecycle on Ethereum Sepolia. CrowdCast is a testnet-only application; never use a wallet containing real assets.
+This checklist covers the software, accounts, network access, and configuration required to run Kronosight locally or demonstrate its complete lifecycle on Ethereum Sepolia. Kronosight is a testnet-only application; never use a wallet containing real assets.
 
 ## 1. Local software
 

@@ -1,5 +1,5 @@
 {
-  "name": "CrowdCast",
+  "name": "Kronosight",
   "install": "npm ci && npm run contracts:compile",
   "terminals": [
     {

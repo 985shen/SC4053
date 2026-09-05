@@ -103,7 +103,7 @@ export default function Create() {
     <main>
       <nav>
         <Link className="brand" href="/">
-          <span>◈</span>CrowdCast
+          <span>◈</span>Kronosight
         </Link>
         <Link href="/">Markets</Link>
         <span className="network">
