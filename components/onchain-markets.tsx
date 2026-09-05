@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useReadContracts } from "wagmi";
 import { useEffect, useMemo, useState } from "react";
-import { formatEther } from "viem";
+import { formatEther, formatUnits, zeroAddress } from "viem";
 import {
   configuredFactories,
+  erc20Abi,
   factoryAbi,
   factoryConfigurationError,
   marketAbi,
   v2MarketAbi,
+  v3MarketAbi,
 } from "@/lib/contracts";
 
 type MarketFilter = "All" | "Open" | "Closed";
@@ -45,7 +47,12 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
 
   const markets = useReadContracts({
     contracts: marketEntries.flatMap(({ address, version }) => {
-      const abi = version === "v2" ? v2MarketAbi : marketAbi;
+      const abi =
+        version === "v3"
+          ? v3MarketAbi
+          : version === "v2"
+            ? v2MarketAbi
+            : marketAbi;
       return [
         { address, abi, functionName: "question" as const },
         { address, abi, functionName: "outcomes" as const },
@@ -59,6 +66,29 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
       ];
     }),
     query: { enabled: Boolean(marketEntries.length) },
+  });
+  const v3Entries = marketEntries.filter((entry) => entry.version === "v3");
+  const v3Collateral = useReadContracts({
+    contracts: v3Entries.flatMap(({ address }) => [
+      { address, abi: v3MarketAbi, functionName: "collateralToken" as const },
+      {
+        address,
+        abi: v3MarketAbi,
+        functionName: "collateralDecimals" as const,
+      },
+    ]),
+    query: { enabled: Boolean(v3Entries.length) },
+  });
+  const v3Symbols = useReadContracts({
+    contracts: v3Entries.flatMap((_, index) => {
+      const token = v3Collateral.data?.[index * 2]?.result as
+        | `0x${string}`
+        | undefined;
+      return token && token !== zeroAddress
+        ? [{ address: token, abi: erc20Abi, functionName: "symbol" as const }]
+        : [];
+    }),
+    query: { enabled: Boolean(v3Collateral.data) },
   });
 
   useEffect(() => {
@@ -81,7 +111,8 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (factoryConfigurationError) {
     return (
       <p className="chainNotice error" role="alert">
-        A configured V1-family or V2 factory is not a valid Ethereum address.
+        A configured V1-family, V2, or V3 factory is not a valid Ethereum
+        address.
       </p>
     );
   }
@@ -170,13 +201,37 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
             | bigint
             | undefined;
           const versionLabel =
-            version === "v2"
-              ? "V2"
-              : gracePeriod === 7n * 24n * 60n * 60n
-                ? "V1.1"
-                : gracePeriod === 60n * 60n
-                  ? "V1.2"
-                  : "V1";
+            version === "v3"
+              ? "V3"
+              : version === "v2"
+                ? "V2"
+                : gracePeriod === 7n * 24n * 60n * 60n
+                  ? "V1.1"
+                  : gracePeriod === 60n * 60n
+                    ? "V1.2"
+                    : "V1";
+          const v3Index = v3Entries.findIndex(
+            (entry) => entry.address.toLowerCase() === address.toLowerCase(),
+          );
+          const token =
+            version === "v3"
+              ? (v3Collateral.data?.[v3Index * 2]?.result as
+                  | `0x${string}`
+                  | undefined)
+              : undefined;
+          const decimals =
+            version === "v3"
+              ? Number(v3Collateral.data?.[v3Index * 2 + 1]?.result ?? 18)
+              : 18;
+          const tokenIndex = v3Entries.slice(0, v3Index).filter((_, index) => {
+            const precedingToken = v3Collateral.data?.[index * 2]?.result;
+            return precedingToken && precedingToken !== zeroAddress;
+          }).length;
+          const symbol =
+            token && token !== zeroAddress
+              ? ((v3Symbols.data?.[tokenIndex]?.result as string | undefined) ??
+                "ERC-20")
+              : "ETH";
           const tradingClosed = closeTime
             ? now >= Number(closeTime) * 1000
             : false;
@@ -201,8 +256,13 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                   {statusLabel}
                 </span>
                 <span className="volume">
-                  {versionLabel} · {collateral ? formatEther(collateral) : "0"}{" "}
-                  ETH
+                  {versionLabel} ·{" "}
+                  {collateral
+                    ? version === "v3"
+                      ? formatUnits(collateral, decimals)
+                      : formatEther(collateral)
+                    : "0"}{" "}
+                  {symbol}
                 </span>
               </div>
               <h3>{question ?? "Loading market…"}</h3>

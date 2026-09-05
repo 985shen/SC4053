@@ -26,6 +26,7 @@ a {
 }
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -550,6 +551,7 @@ fieldset {
   padding: 0;
 }
 .formPage label > input,
+.formPage label > select,
 .formPage textarea,
 .outcomeInput input {
   display: block;

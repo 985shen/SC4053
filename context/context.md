@@ -282,6 +282,12 @@ ETH and token markets. A transferable factory owner, using two-step ownership
 transfers, will manage the supported-token allowlist; disabling a token prevents
 new markets from using it without affecting existing markets.
 
+The repository now contains the local V3 market, unified factory, kSGD token,
+deployment script, native-mode V2 regression coverage, token lifecycle tests,
+and version-aware frontend configuration and trading flows. V3 has not been
+deployed to Sepolia; its deployment remains gated by a read-only preflight and
+explicit spending authorization.
+
 ### V4 — V3 + Requirement 5
 
 V4 must preserve the complete V3 feature and safety surface, including both

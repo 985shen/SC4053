@@ -17,6 +17,9 @@ vi.mock("@/lib/contracts", () => ({
   factoryAddress: "0x0000000000000000000000000000000000000001",
   v2FactoryAddress: undefined,
   factoryConfigurationError: false,
+  v3FactoryAddress: undefined,
+  v3FactoryAbi: [],
+  erc20Abi: [],
 }));
 
 vi.mock("wagmi", () => ({
@@ -26,6 +29,8 @@ vi.mock("wagmi", () => ({
     isConnected: true,
   })),
   useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
+  useReadContract: vi.fn(() => ({ data: undefined, refetch: vi.fn() })),
+  useReadContracts: vi.fn(() => ({ data: undefined })),
   useWriteContract: vi.fn(() => ({
     data: undefined,
     error: undefined,
