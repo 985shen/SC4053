@@ -30,15 +30,19 @@ import {
 
 export default function Create() {
   const { address: account, chainId, isConnected } = useAccount();
-  const { data: hash, error, isPending, writeContract } = useWriteContract();
-  const receipt = useWaitForTransactionReceipt({ hash });
+  const { error, isPending, writeContract } = useWriteContract();
   const [outcomes, setOutcomes] = useState(["Yes", "No"]);
   const [validationError, setValidationError] = useState<string>();
   const [collateralToken, setCollateralToken] = useState<Address>(zeroAddress);
   const [liquidityAmount, setLiquidityAmount] = useState("0.1");
-  const [transactionKind, setTransactionKind] = useState<
-    "approval" | "creation"
-  >();
+  const [pendingKind, setPendingKind] = useState<"approval" | "creation">();
+  const [submittedTransaction, setSubmittedTransaction] = useState<{
+    hash: `0x${string}`;
+    kind: "approval" | "creation";
+  }>();
+  const receipt = useWaitForTransactionReceipt({
+    hash: submittedTransaction?.hash,
+  });
   const isSepolia = chainId === sepolia.id;
   const creationFactory =
     v3FactoryAddress ?? v2FactoryAddress ?? factoryAddress;
@@ -183,35 +187,48 @@ export default function Create() {
       BigInt(resolutionTime),
       arbitrator,
     ] as const;
-    setTransactionKind("creation");
+    setPendingKind("creation");
+    const submissionOptions = {
+      onSuccess: (submittedHash: `0x${string}`) =>
+        setSubmittedTransaction({ hash: submittedHash, kind: "creation" }),
+    };
     if (v3FactoryAddress) {
       if (collateralToken === zeroAddress) {
-        writeContract({
-          address: v3FactoryAddress,
-          abi: v3FactoryAbi,
-          functionName: "createNativeMarket",
+        writeContract(
+          {
+            address: v3FactoryAddress,
+            abi: v3FactoryAbi,
+            functionName: "createNativeMarket",
+            args: commonArgs,
+            value: liquidity,
+            chainId: sepolia.id,
+          },
+          submissionOptions,
+        );
+      } else {
+        writeContract(
+          {
+            address: v3FactoryAddress,
+            abi: v3FactoryAbi,
+            functionName: "createTokenMarket",
+            args: [...commonArgs, collateralToken, liquidity],
+            chainId: sepolia.id,
+          },
+          submissionOptions,
+        );
+      }
+    } else {
+      writeContract(
+        {
+          address: creationFactory,
+          abi: factoryAbi,
+          functionName: "createMarket",
           args: commonArgs,
           value: liquidity,
           chainId: sepolia.id,
-        });
-      } else {
-        writeContract({
-          address: v3FactoryAddress,
-          abi: v3FactoryAbi,
-          functionName: "createTokenMarket",
-          args: [...commonArgs, collateralToken, liquidity],
-          chainId: sepolia.id,
-        });
-      }
-    } else {
-      writeContract({
-        address: creationFactory,
-        abi: factoryAbi,
-        functionName: "createMarket",
-        args: commonArgs,
-        value: liquidity,
-        chainId: sepolia.id,
-      });
+        },
+        submissionOptions,
+      );
     }
   }
 
@@ -376,17 +393,26 @@ export default function Create() {
                 !account || !isSepolia || parsedLiquidity <= 0n || isPending
               }
               onClick={() => {
-                setTransactionKind("approval");
-                writeContract({
-                  address: collateralToken,
-                  abi: erc20Abi,
-                  functionName: "approve",
-                  args: [v3FactoryAddress!, parsedLiquidity],
-                  chainId: sepolia.id,
-                });
+                setPendingKind("approval");
+                writeContract(
+                  {
+                    address: collateralToken,
+                    abi: erc20Abi,
+                    functionName: "approve",
+                    args: [v3FactoryAddress!, parsedLiquidity],
+                    chainId: sepolia.id,
+                  },
+                  {
+                    onSuccess: (submittedHash) =>
+                      setSubmittedTransaction({
+                        hash: submittedHash,
+                        kind: "approval",
+                      }),
+                  },
+                );
               }}
             >
-              {isPending && transactionKind === "approval"
+              {isPending && pendingKind === "approval"
                 ? `Confirm ${selectedSymbol} approval…`
                 : `Approve ${selectedSymbol}`}
             </button>
@@ -414,13 +440,13 @@ export default function Create() {
               {validationError}
             </p>
           )}
-          {hash && (
+          {submittedTransaction && (
             <p className="formMessage">
-              {transactionKind === "approval"
+              {submittedTransaction.kind === "approval"
                 ? "Approval submitted: "
                 : "Market creation submitted: "}
               <a
-                href={`https://sepolia.etherscan.io/tx/${hash}`}
+                href={`https://sepolia.etherscan.io/tx/${submittedTransaction.hash}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -428,12 +454,12 @@ export default function Create() {
               </a>
             </p>
           )}
-          {receipt.isSuccess && transactionKind === "approval" && (
+          {receipt.isSuccess && submittedTransaction?.kind === "approval" && (
             <p className="formMessage success">
               Token approval confirmed. You can now create the market.
             </p>
           )}
-          {receipt.isSuccess && transactionKind === "creation" && (
+          {receipt.isSuccess && submittedTransaction?.kind === "creation" && (
             <p className="formMessage success">
               Market created successfully. Return to the market list to load it.
             </p>

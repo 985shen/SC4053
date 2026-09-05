@@ -73,6 +73,13 @@ export function OnchainMarketDetail({
         : [],
     query: { enabled: detectedVersion === "v3" },
   });
+  const collateralMetadataFailed =
+    detectedVersion === "v3" &&
+    (collateralMetadata.isError ||
+      collateralMetadata.data?.some((result) => result.status === "failure"));
+  const collateralMetadataLoading =
+    detectedVersion === "v3" &&
+    (collateralMetadata.isLoading || !collateralMetadata.data);
   const collateralToken =
     detectedVersion === "v3"
       ? ((collateralMetadata.data?.[0]?.result as Address | undefined) ??
@@ -356,6 +363,17 @@ export function OnchainMarketDetail({
         </button>
       </div>
     );
+  if (collateralMetadataFailed)
+    return (
+      <div className="chainNotice" role="alert">
+        <p>Unable to load this market&apos;s collateral from Sepolia.</p>
+        <button className="add" onClick={() => collateralMetadata.refetch()}>
+          Retry
+        </button>
+      </div>
+    );
+  if (collateralMetadataLoading)
+    return <p className="chainNotice">Loading market collateral…</p>;
   if (market.isLoading || !question)
     return <p className="chainNotice">Loading market from Sepolia…</p>;
   return (
