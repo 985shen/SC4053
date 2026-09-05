@@ -14,6 +14,9 @@ const state = vi.hoisted(() => ({
   factoryError: false,
   marketsRefetch: vi.fn(),
   marketError: false,
+  collateralError: false,
+  collateralLoading: false,
+  collateralRefetch: vi.fn(),
   closeTime: 2_000_000_000n,
 }));
 
@@ -31,17 +34,46 @@ vi.mock("@/lib/contracts", () => ({
     },
     {
       address: "0x0000000000000000000000000000000000000003",
-      version: "v1",
+      version: "v3",
     },
   ],
   factoryConfigurationError: false,
   marketAbi: [],
   v2MarketAbi: [],
+  v3MarketAbi: [],
+  erc20Abi: [],
 }));
 
 vi.mock("wagmi", () => ({
-  useReadContracts: vi.fn(({ contracts }) =>
-    contracts.length === 2
+  useReadContracts: vi.fn(({ contracts }) => {
+    const functionName = contracts[0]?.functionName;
+    if (functionName === "collateralToken") {
+      return {
+        data: state.collateralLoading
+          ? undefined
+          : state.collateralError
+            ? [{ status: "failure", error: new Error("RPC failed") }]
+            : [
+                {
+                  status: "success",
+                  result: "0x0000000000000000000000000000000000000005",
+                },
+                { status: "success", result: 6 },
+              ],
+        isError: state.collateralError,
+        isLoading: state.collateralLoading,
+        refetch: state.collateralRefetch,
+      };
+    }
+    if (functionName === "symbol") {
+      return {
+        data: [{ status: "success", result: "kSGD" }],
+        isError: false,
+        isLoading: false,
+        refetch: vi.fn(),
+      };
+    }
+    return contracts.length === 2
       ? {
           data: state.factoryError
             ? [{ status: "failure", error: new Error("RPC failed") }]
@@ -52,10 +84,7 @@ vi.mock("wagmi", () => ({
                 },
                 {
                   status: "success",
-                  result: [
-                    "0x0000000000000000000000000000000000000002",
-                    "0x0000000000000000000000000000000000000004",
-                  ],
+                  result: ["0x0000000000000000000000000000000000000004"],
                 },
               ],
           isError: false,
@@ -93,17 +122,20 @@ vi.mock("wagmi", () => ({
               ],
           isError: false,
           refetch: state.marketsRefetch,
-        },
-  ),
+        };
+  }),
 }));
 
 describe("OnchainMarkets read states", () => {
   beforeEach(() => {
     state.factoryError = false;
     state.marketError = false;
+    state.collateralError = false;
+    state.collateralLoading = false;
     state.closeTime = 2_000_000_000n;
     state.factoryRefetch.mockClear();
     state.marketsRefetch.mockClear();
+    state.collateralRefetch.mockClear();
   });
 
   afterEach(() => {
@@ -144,7 +176,31 @@ describe("OnchainMarkets read states", () => {
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Will this also load?")).toBeInTheDocument();
     expect(screen.getByText(/V1.2 · 1 ETH/)).toBeInTheDocument();
-    expect(screen.getByText(/V1.1 · 2 ETH/)).toBeInTheDocument();
+    expect(screen.getByText(/V3 · 2000000000000 kSGD/)).toBeInTheDocument();
+  });
+
+  it("does not label unresolved V3 collateral as ETH while loading", () => {
+    state.collateralLoading = true;
+    render(<OnchainMarkets />);
+
+    expect(
+      screen.getByText("Loading V3 collateral details…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/V3 · .* ETH/)).not.toBeInTheDocument();
+  });
+
+  it("shows a retryable error when V3 collateral metadata fails", () => {
+    state.collateralError = true;
+    render(<OnchainMarkets />);
+
+    expect(
+      screen.getByText(
+        "Some V3 collateral details could not be loaded from Sepolia.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(state.collateralRefetch).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/V3 · .* ETH/)).not.toBeInTheDocument();
   });
 
   it("applies the closed filter to Sepolia markets", () => {

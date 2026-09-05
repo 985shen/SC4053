@@ -157,6 +157,27 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
       </div>
     );
 
+  const v3CollateralReadFailed =
+    v3Entries.length > 0 &&
+    (v3Collateral.isError ||
+      v3Collateral.data?.some((result) => result.status === "failure"));
+  if (v3CollateralReadFailed)
+    return (
+      <div className="chainNotice" role="alert">
+        <p>Some V3 collateral details could not be loaded from Sepolia.</p>
+        <button className="add" onClick={() => v3Collateral.refetch()}>
+          Retry
+        </button>
+      </div>
+    );
+  const v3CollateralLoading =
+    v3Entries.length > 0 &&
+    (v3Collateral.isLoading ||
+      !v3Collateral.data ||
+      v3Collateral.data.length !== v3Entries.length * 2);
+  if (v3CollateralLoading)
+    return <p className="chainNotice">Loading V3 collateral details…</p>;
+
   const normalizedFilter: MarketFilter =
     filter === "Open" || filter === "Closed" ? filter : "All";
   const visibleEntries = marketEntries.filter((_, index) => {
