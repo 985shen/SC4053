@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 /// @title A fully-collateralised, multi-outcome prediction market
-/// @notice CrowdCast V1.2 uses a one-hour cancellation grace period. Outcome shares cannot be sold.
+/// @notice Kronosight V1.2 uses a one-hour cancellation grace period. Outcome shares cannot be sold.
 contract PredictionMarket {
     enum Status {
         Open,

@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {PredictionMarket} from "./PredictionMarket.sol";
 
-/// @title Factory for CrowdCast V1.2 markets with a one-hour cancellation grace period
+/// @title Factory for Kronosight V1.2 markets with a one-hour cancellation grace period
 contract PredictionMarketFactory {
     address[] public markets;
 

@@ -16,7 +16,7 @@ export default function Home() {
     <main>
       <nav>
         <Link className="brand" href="/">
-          <span>◈</span>CrowdCast
+          <span>◈</span>Kronosight
         </Link>
         <div className="navlinks">
           <Link href="/">Markets</Link>
@@ -89,7 +89,7 @@ export default function Home() {
         </div>
       </section>
       <footer>
-        <span>◈ CrowdCast</span>
+        <span>◈ Kronosight</span>
         <p>Built for Sepolia. Test ETH only — no real funds.</p>
       </footer>
     </main>

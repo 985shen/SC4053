@@ -32,7 +32,7 @@ export default function Detail({
     <main>
       <nav>
         <Link className="brand" href="/">
-          <span>◈</span>CrowdCast
+          <span>◈</span>Kronosight
         </Link>
         <Link href="/">← All markets</Link>
         <span className="network">

@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {PredictionMarketV2} from "./PredictionMarketV2.sol";
 
-/// @title Factory for independently versioned CrowdCast V2 markets
+/// @title Factory for independently versioned Kronosight V2 markets
 contract PredictionMarketFactoryV2 {
     address[] public markets;
 

@@ -1,8 +1,8 @@
-# CrowdCast — Compact AI-Agent Handoff
+# Kronosight — Compact AI-Agent Handoff
 
 ## Project status and current objective
 
-CrowdCast is an unaudited, Sepolia-only prediction-market project built with
+Kronosight is an unaudited, Sepolia-only prediction-market project built with
 Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
 Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
 only and must never be treated as production- or mainnet-ready.
@@ -274,6 +274,13 @@ checks-effects-interactions and reentrancy protection to token transfers, retain
 pull-based settlement, and test solvency across tokens with different decimals.
 Do not reinterpret or migrate the ETH-denominated liabilities of V1.1, V1.2, or
 V2.
+
+The selected initial V3 collateral is a controlled, fixed-supply Sepolia test
+token named **Kronosight Test SGD** with symbol **kSGD**, six decimals, and a
+total supply of 1,000,000 tokens. The unified V3 factory will create both native
+ETH and token markets. A transferable factory owner, using two-step ownership
+transfers, will manage the supported-token allowlist; disabling a token prevents
+new markets from using it without affecting existing markets.
 
 ### V4 — V3 + Requirement 5
 

@@ -9,7 +9,7 @@ interface VmV2 {
     function stopBroadcast() external;
 }
 
-/// @notice Deploys the independently versioned CrowdCast V2 factory.
+/// @notice Deploys the independently versioned Kronosight V2 factory.
 contract DeployV2 {
     VmV2 private constant vm = VmV2(address(uint160(uint256(keccak256("hevm cheat code")))));
 
