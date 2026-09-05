@@ -139,6 +139,15 @@ Order creation, fills, cancellations, and escrow recovery emit sufficient events
 
 Buyer payments accrue as fee-free, seller-specific pull payments rather than being pushed during a fill. A proportional per-outcome cancellation cost basis moves with every fill so a cancellation refund follows the current holder. Secondary trades transfer only shares that were already issued, cannot create additional redemption liability, and stop exactly at `closeTime`. Unfilled escrowed shares remain recoverable after trading closes. V2 uses separately versioned contracts, factory configuration, and ABIs so existing V1.1 and V1.2 markets and liabilities remain unchanged and accessible.
 
+### Sepolia V2 deployment and live test
+
+V2 source commit `194553c4bc13d6ecaa2b2199ad6044e43957b211` was deployed and exercised on Sepolia on September 4, 2026. The independently versioned factory is [`0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`](https://sepolia.etherscan.io/address/0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E), deployed in [transaction `0x2901…217e`](https://sepolia.etherscan.io/tx/0x2901a5b0ea99dba1fdbe47e7af57cbeac129351bf85fd9f8e8f9b73bc43f217e) at block `11633712`. Its 12,407-byte runtime code is present, `marketCount()` returns two, and `allMarkets()` returns both live-test markets. Explorer source-code verification has not been submitted.
+
+- The [resolution market](https://sepolia.etherscan.io/address/0x1dDf74C4b09cF546d5c630D9fEB53fB920cC46Cd) was created in [transaction `0xf453…81b`](https://sepolia.etherscan.io/tx/0xf45342e2e3bc63f492fdad884acfd612c46ee6172a6b49a73820ca5274ebc81b). Its test covered opposing primary purchases, partial and complete order fills, seller cancellation, post-close escrow recovery, seller-proceeds withdrawal, a simulated post-close purchase rejection, arbitrator resolution, winner claims by both current holders, and the creator remainder. It finished resolved with zero balance and zero pending proceeds.
+- The [cancellation market](https://sepolia.etherscan.io/address/0x8058c561Fc7CDD149c487E216529fa7FF487e5e6) was created in [transaction `0xe687…f5d`](https://sepolia.etherscan.io/tx/0xe6877eb36e412dd573ea87937872d5220b160d674b1abf7c59d942b165e62f5d). It covered opposing purchases, a full secondary fill, seller-proceeds withdrawal, permissionless cancellation after the 3,600-second grace period in [transaction `0xf888…6ca7`](https://sepolia.etherscan.io/tx/0xf888b58ee9d8770f4479935b19da57db1b05e73dde0237495bdaeb2d1d1e6ca7), current-holder refunds, and the creator remainder. It finished cancelled with zero balance and zero pending proceeds.
+
+The complete authorized run consumed `0.010004627044935792` Sepolia ETH in gas and sent `0.000249545454545455` Sepolia ETH in gross collateral and order payments. The conservative gross spend was **`0.010254172499481247` Sepolia ETH**, without netting returned claims or proceeds, below the authorized `0.030` Sepolia ETH cap. Configure `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E` to enable this deployment while retaining every configured V1.1 and V1.2 factory.
+
 ## Cumulative version policy
 
 Kronosight versions are cumulative product baselines, not isolated feature demonstrations: **V1.2 = A**, **V2 = A + B**, **V3 = A + B + C**, and **V4 = A + B + C + D**. Every new version must preserve all supported user-facing behavior and safety invariants of the immediately preceding version, then add its own requirement. Separate immutable deployments remain necessary for rollback and liability isolation; cumulative functionality does not permit moving positions or collateral between versions.
@@ -176,15 +185,6 @@ spending authorization:
 ```bash
 bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
-
-### Sepolia V2 deployment and live test
-
-V2 source commit `194553c4bc13d6ecaa2b2199ad6044e43957b211` was deployed and exercised on Sepolia on September 4, 2026. The independently versioned factory is [`0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`](https://sepolia.etherscan.io/address/0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E), deployed in [transaction `0x2901…217e`](https://sepolia.etherscan.io/tx/0x2901a5b0ea99dba1fdbe47e7af57cbeac129351bf85fd9f8e8f9b73bc43f217e) at block `11633712`. Its 12,407-byte runtime code is present, `marketCount()` returns two, and `allMarkets()` returns both live-test markets. Explorer source-code verification has not been submitted.
-
-- The [resolution market](https://sepolia.etherscan.io/address/0x1dDf74C4b09cF546d5c630D9fEB53fB920cC46Cd) was created in [transaction `0xf453…81b`](https://sepolia.etherscan.io/tx/0xf45342e2e3bc63f492fdad884acfd612c46ee6172a6b49a73820ca5274ebc81b). Its test covered opposing primary purchases, partial and complete order fills, seller cancellation, post-close escrow recovery, seller-proceeds withdrawal, a simulated post-close purchase rejection, arbitrator resolution, winner claims by both current holders, and the creator remainder. It finished resolved with zero balance and zero pending proceeds.
-- The [cancellation market](https://sepolia.etherscan.io/address/0x8058c561Fc7CDD149c487E216529fa7FF487e5e6) was created in [transaction `0xe687…f5d`](https://sepolia.etherscan.io/tx/0xe6877eb36e412dd573ea87937872d5220b160d674b1abf7c59d942b165e62f5d). It covered opposing purchases, a full secondary fill, seller-proceeds withdrawal, permissionless cancellation after the 3,600-second grace period in [transaction `0xf888…6ca7`](https://sepolia.etherscan.io/tx/0xf888b58ee9d8770f4479935b19da57db1b05e73dde0237495bdaeb2d1d1e6ca7), current-holder refunds, and the creator remainder. It finished cancelled with zero balance and zero pending proceeds.
-
-The complete authorized run consumed `0.010004627044935792` Sepolia ETH in gas and sent `0.000249545454545455` Sepolia ETH in gross collateral and order payments. The conservative gross spend was **`0.010254172499481247` Sepolia ETH**, without netting returned claims or proceeds, below the authorized `0.030` Sepolia ETH cap. Configure `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E` to enable this deployment while retaining every configured V1.1 and V1.2 factory.
 
 ## Known limitations
 
