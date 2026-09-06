@@ -78,8 +78,13 @@ npm run contracts:test -- --match-path test/PredictionMarketV4.t.sol
 npm run contracts:test -- --match-path test/PredictionMarketV4Local.t.sol
 ```
 
-Run the complete inherited regression and frontend validation before considering
-V4 locally releasable:
+`PredictionMarketV4Local.t.sol` runs the preserved order validation, self-fill
+rejection, post-close escrow recovery, failed pull-payment restoration, and both
+native and token resolution/cancellation paths directly against the V4 contracts.
+The unfiltered contract command below additionally keeps every historical version's
+own regression suite green; it is not a substitute for those V4-specific ports.
+Run both contract layers and the frontend validation before considering V4 locally
+releasable:
 
 ```bash
 npm run format:check

@@ -39,6 +39,21 @@ contract FeeTokenV4 {
     }
 }
 
+contract RejectingProceedsSellerV4 {
+    PredictionMarketV4 private immutable market;
+
+    constructor(PredictionMarketV4 target) { market = target; }
+
+    function buyAndList(uint64 expiry) external payable returns (uint256 orderId) {
+        uint256 bought = market.buy{value: msg.value}(0, 0);
+        orderId = market.createSellOrder(0, bought, 5e17, expiry);
+    }
+
+    function claimProceeds() external { market.claimProceeds(); }
+
+    receive() external payable { revert("reject ETH"); }
+}
+
 contract TopicReputationRegistryV4LocalTest {
     VmV4Local private constant vm = VmV4Local(address(uint160(uint256(keccak256("hevm cheat code")))));
     bytes32 private constant TECHNOLOGY = keccak256("technology");
@@ -172,6 +187,49 @@ contract PredictionMarketV4LocalLifecycleTest {
         vm.expectRevert(PredictionMarketV4.TradingClosed.selector);
         market.buy{value: 1 ether}(0, 0);
         require(market.aggregateWeightedContribution(0) == frozen, "signal changed");
+
+        vm.warp(resolutionTime);
+        vm.prank(ARBITRATOR);
+        market.resolve(0);
+        market.finalizeReputation(SELLER);
+        require(market.aggregateWeightedContribution(0) == frozen, "resolution changed signal");
+        uint256[] memory finalizedSignal = market.reputationWeightedProbabilities();
+        require(finalizedSignal[0] == signal[0] && finalizedSignal[1] == signal[1], "finalization changed signal");
+    }
+
+    function testInheritedOrderValidationAndPostCloseRecovery() public {
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV4.InvalidPrice.selector);
+        market.createSellOrder(0, 1, 0, closeTime);
+
+        vm.prank(SELLER);
+        uint256 orderId = market.createSellOrder(0, 1, 1e18, closeTime);
+        vm.prank(SELLER);
+        vm.expectRevert(PredictionMarketV4.SelfFill.selector);
+        market.fillSellOrder{value: 1}(orderId, 1, 1, closeTime);
+
+        vm.warp(closeTime);
+        vm.prank(BUYER);
+        vm.expectRevert(PredictionMarketV4.TradingClosed.selector);
+        market.fillSellOrder{value: 1}(orderId, 1, 1, closeTime);
+        vm.prank(SELLER);
+        market.recoverSellOrder(orderId);
+        require(market.escrowedShares(SELLER, 0) == 0, "escrow not recovered");
+        require(market.totalOrderRecoveries() == 1, "recovery count");
+    }
+
+    function testInheritedFailedProceedsTransferRestoresPullBalance() public {
+        RejectingProceedsSellerV4 rejecting = new RejectingProceedsSellerV4(market);
+        vm.deal(address(this), 1 ether);
+        uint256 orderId = rejecting.buyAndList{value: 1 ether}(closeTime);
+        uint256 sold = market.escrowedShares(address(rejecting), 0);
+        _fillNative(orderId, sold, BUYER);
+        uint256 proceeds = market.claimableProceeds(address(rejecting));
+
+        vm.expectRevert(PredictionMarketV4.TransferFailed.selector);
+        rejecting.claimProceeds();
+        require(market.claimableProceeds(address(rejecting)) == proceeds, "proceeds not restored");
+        require(market.totalPendingProceeds() == proceeds, "pending proceeds changed");
     }
 
     function testPartialAndFullExitConserveInfluenceAndShares() public {
@@ -359,6 +417,35 @@ contract PredictionMarketFactoryV4LocalTest {
 
         require(token.balanceOf(address(tokenMarket)) == 0, "token balance");
         require(tokenMarket.totalPendingProceeds() == 0, "token proceeds");
+    }
+
+    function testInheritedTokenResolutionSettlesAllLiabilitiesAndReputation() public {
+        KronosightTestSGD token = new KronosightTestSGD(address(this));
+        factory.setTokenSupported(address(token), true);
+        token.approve(address(factory), 1_000e6);
+        PredictionMarketV4 tokenMarket = PredictionMarketV4(factory.createTokenMarket(
+            "Will token V4 resolve?", "Local token resolution lifecycle", _outcomes(),
+            uint64(block.timestamp + 1 days), uint64(block.timestamp + 2 days), ARBITRATOR,
+            TOPIC, address(token), 1_000e6
+        ));
+
+        require(token.transfer(BUYER, 100e6), "buyer funding");
+        vm.prank(BUYER);
+        token.approve(address(tokenMarket), 100e6);
+        vm.prank(BUYER);
+        tokenMarket.buyToken(0, 100e6, 0);
+
+        vm.warp(tokenMarket.resolutionTime());
+        vm.prank(ARBITRATOR);
+        tokenMarket.resolve(0);
+        tokenMarket.finalizeReputation(BUYER);
+        vm.prank(BUYER);
+        tokenMarket.claim();
+        tokenMarket.claimCreatorRemainder();
+
+        require(token.balanceOf(address(tokenMarket)) == 0, "token balance");
+        require(tokenMarket.totalPendingProceeds() == 0, "token proceeds");
+        require(registry.effectiveScore(BUYER, TOPIC) == 1e18, "token reputation");
     }
 
     function _outcomes() private pure returns (string[] memory result) {
