@@ -203,7 +203,7 @@ export function OnchainMarketDetail({
   const receipt = useWaitForTransactionReceipt({ hash });
   const totalBets = data?.[13]?.result as bigint | undefined;
   const betHistory = useQuery({
-    queryKey: ["market-bets", address, totalBets],
+    queryKey: ["market-bets", address, totalBets?.toString()],
     queryFn: async () => {
       if (totalBets === 0n) return [];
       const latestBlock = await publicClient!.getBlockNumber();

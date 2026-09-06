@@ -21,9 +21,9 @@ does not block later versions but must not be abandoned:
 
 1. **V2 (complete, V1.2 + Requirement 3):** holders can exit positions before
    trading closes through a fully on-chain peer-to-peer order book.
-2. **V3 (current objective):** implement Requirement 4 — let markets use
-   supported ERC-20 tokens as collateral instead of being limited to native ETH.
-3. **V4:** implement Requirement 5 — maintain topic-specific forecasting
+2. **V3 (complete, V2 + Requirement 4):** markets may use supported ERC-20
+   tokens as collateral while retaining native ETH.
+3. **V4 (current objective):** implement Requirement 5 — maintain topic-specific forecasting
    reputations and derive an outcome signal from reputation-weighted bets.
 
 Do not combine these milestones into one contract upgrade. Each version must be
@@ -155,6 +155,38 @@ period. Its accelerated cancellation test completed on September 4, 2026.
   without netting claims, was `0.010254172499481247` Sepolia ETH, below the
   explicitly authorized `0.030` Sepolia ETH cap.
 
+## V3 Sepolia deployment and testing
+
+- Source commit: `34f51b699d836797b07a12e51ff06cab5a262f47`.
+- Unified factory: `0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64`.
+- Kronosight Test SGD: `0x90A780DC9047F336b27F975D9dB59Fcbdd91600f`.
+- Deployment completed in block `11642029` at `2026-09-05T18:19:24Z`.
+  Runtime reads verified the factory owner, zero pending owner, the kSGD
+  allowlist entry and six decimals, the fixed one-million-token supply, and the
+  expected token and factory bytecode. Explorer source verification has not
+  been submitted.
+- Native resolution market:
+  `0x99024197e25ADa33e4795AbE05Af2b4Ddc3837d9`. Opposing purchases, partial and
+  complete order fills, order cancellation and recovery, seller proceeds,
+  deadline failures, arbitrator resolution, current-holder winner claims, and
+  creator settlement passed. Final status is Resolved, with zero ETH balance,
+  zero escrow, and zero pending proceeds.
+- kSGD cancellation market:
+  `0x2172395BCfd4BA8118Cd4a2b5A46876E345c93Ac`. Factory and market approvals,
+  opposing purchases, partial and complete token order fills, seller proceeds,
+  order cancellation and recovery, permissionless cancellation after 3,600
+  seconds, current-holder refunds, and creator settlement passed. Its exact
+  pre-cancellation balance of 120 kSGD matched participant and creator
+  liabilities; final status is Cancelled with zero kSGD balance, zero escrow,
+  and zero pending proceeds.
+- The complete run submitted 39 successful transactions using 13,208,196 gas.
+  Gas cost `0.015022133414510759` Sepolia ETH; gross native collateral and order
+  payments were `0.000220833333333334` ETH. Conservative gross spend was
+  `0.015242966747844093` ETH, below the authorized `0.075` ETH cap.
+- A locally hosted browser smoke test discovered V1.1, V1.2, V2, and both V3
+  markets together and displayed six-decimal kSGD values. It also exposed and
+  fixed a BigInt query-key serialization error on live market detail pages.
+
 Configure
 `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`
 to enable V2. Do not remove any V1.1 or V1.2 factory because positions and
@@ -282,11 +314,12 @@ ETH and token markets. A transferable factory owner, using two-step ownership
 transfers, will manage the supported-token allowlist; disabling a token prevents
 new markets from using it without affecting existing markets.
 
-The repository now contains the local V3 market, unified factory, kSGD token,
-deployment script, native-mode V2 regression coverage, token lifecycle tests,
-and version-aware frontend configuration and trading flows. V3 has not been
-deployed to Sepolia; its deployment remains gated by a read-only preflight and
-explicit spending authorization.
+The repository contains the V3 market, unified factory, kSGD token, deployment
+script, native-mode V2 regression coverage, token lifecycle tests, and
+version-aware frontend configuration and trading flows. V3 is deployed and its
+native-resolution and token-cancellation live-test liabilities are fully
+settled. Preserve the deployed factory and both markets as an immutable,
+supported version.
 
 ### V4 — V3 + Requirement 5
 
