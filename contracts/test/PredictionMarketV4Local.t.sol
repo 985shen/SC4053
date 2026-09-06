@@ -288,6 +288,10 @@ contract PredictionMarketV4LocalLifecycleTest {
         vm.prank(SELLER);
         market.claimProceeds();
 
+        vm.warp(uint256(resolutionTime) - 1);
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarketV4.TooEarly.selector);
+        market.resolve(0);
         vm.warp(resolutionTime);
         vm.prank(OTHER);
         vm.expectRevert(PredictionMarketV4.NotArbitrator.selector);
@@ -296,10 +300,18 @@ contract PredictionMarketV4LocalLifecycleTest {
         market.resolve(0);
         market.finalizeReputation(SELLER);
         market.finalizeReputation(BUYER);
+
+        uint256 sellerWinningShares = market.shares(SELLER, 0);
+        uint256 buyerWinningShares = market.shares(BUYER, 0);
+        uint256 sellerBalanceBefore = SELLER.balance;
         vm.prank(SELLER);
         market.claim();
+        require(SELLER.balance == sellerBalanceBefore + sellerWinningShares, "seller payout");
+
+        uint256 buyerBalanceBefore = BUYER.balance;
         vm.prank(BUYER);
         market.claim();
+        require(BUYER.balance == buyerBalanceBefore + buyerWinningShares, "buyer payout");
         vm.prank(CREATOR);
         market.claimCreatorRemainder();
 
