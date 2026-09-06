@@ -406,7 +406,9 @@ contract PredictionMarketV4 {
         uint256 sellerContribution = weightedContribution[seller][outcome];
         uint256 contributionRemoved = sharesToBuy == sellerOwned
             ? sellerContribution
-            : _mulDiv(sellerContribution, signalTransferred, sellerSignalBasis);
+            : sellerSignalBasis == 0
+                ? 0
+                : _mulDiv(sellerContribution, signalTransferred, sellerSignalBasis);
 
         order.sharesRemaining -= sharesToBuy;
         escrowedShares[seller][outcome] -= sharesToBuy;

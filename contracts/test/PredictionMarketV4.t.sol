@@ -42,6 +42,26 @@ contract PredictionMarketV4Test {
         require(market.aggregateWeightedContribution(0) == 0.5 ether, "aggregate weight");
     }
 
+    function testPartialResaleWithZeroSignalBasisTransfersNoInfluence() public {
+        vm.prank(BUYER); uint256 bought = market.buy{value: 1 ether}(0, 1);
+        require(bought > 2, "purchase supports dust transfer");
+        vm.prank(BUYER); uint256 firstOrder = market.createSellOrder(0, 2, 5e17, uint64(block.timestamp + 1 days));
+
+        uint256 dustPayment = market.quoteOrderFill(firstOrder, 1);
+        vm.prank(SECOND); market.fillSellOrder{value: dustPayment}(firstOrder, 1, dustPayment, uint64(block.timestamp + 1 hours));
+        vm.prank(SECOND); market.fillSellOrder{value: dustPayment}(firstOrder, 1, dustPayment, uint64(block.timestamp + 1 hours));
+        require(market.shares(SECOND, 0) == 2, "dust shares");
+        require(market.signalBasis(SECOND, 0) == 0, "rounded signal basis");
+
+        vm.prank(SECOND); uint256 resaleOrder = market.createSellOrder(0, 2, 5e17, uint64(block.timestamp + 1 days));
+        vm.prank(BUYER); market.fillSellOrder{value: dustPayment}(resaleOrder, 1, dustPayment, uint64(block.timestamp + 1 hours));
+
+        require(market.signalBasis(SECOND, 0) == 0, "seller signal unchanged");
+        require(market.weightedContribution(SECOND, 0) == 0, "seller contribution unchanged");
+        require(market.signalBasis(BUYER, 0) == 1 ether, "buyer signal unchanged");
+        require(market.escrowedShares(SECOND, 0) == 1, "partial resale completed");
+    }
+
     function testFinalizationUpdatesOnlyTopicReputationOnce() public {
         vm.prank(BUYER); market.buy{value: 1 ether}(0, 1);
         vm.warp(block.timestamp + 2 days); vm.prank(ARBITRATOR); market.resolve(0);
