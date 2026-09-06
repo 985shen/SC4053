@@ -31,6 +31,7 @@ const mockState = vi.hoisted(() => ({
   allowanceLoading: false,
   allowanceRefetch: vi.fn(),
   quoteReady: true,
+  queryKey: [] as unknown[],
   resolutionTime: BigInt(Math.floor(Date.now() / 1000) + 7_200),
   shares: 15n * 10n ** 17n,
   status: 1,
@@ -123,25 +124,28 @@ vi.mock("wagmi", () => ({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: vi.fn(() => ({
-    data: [
-      {
-        args: {
-          buyer: "0x000000000000000000000000000000000000b0b0",
-          outcome: 0n,
-          collateral: 1n * 10n ** 18n,
-          shares: 15n * 10n ** 17n,
+  useQuery: vi.fn(({ queryKey }: { queryKey: unknown[] }) => {
+    mockState.queryKey = queryKey;
+    return {
+      data: [
+        {
+          args: {
+            buyer: "0x000000000000000000000000000000000000b0b0",
+            outcome: 0n,
+            collateral: 1n * 10n ** 18n,
+            shares: 15n * 10n ** 17n,
+          },
+          transactionHash:
+            "0x1111111111111111111111111111111111111111111111111111111111111111",
+          logIndex: 0,
         },
-        transactionHash:
-          "0x1111111111111111111111111111111111111111111111111111111111111111",
-        logIndex: 0,
-      },
-    ],
-    isLoading: false,
-    isError: false,
-    isSuccess: true,
-    refetch: vi.fn(),
-  })),
+      ],
+      isLoading: false,
+      isError: false,
+      isSuccess: true,
+      refetch: vi.fn(),
+    };
+  }),
 }));
 
 function stateData() {
@@ -183,6 +187,7 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.allowanceLoading = false;
     mockState.allowanceRefetch.mockClear();
     mockState.quoteReady = true;
+    mockState.queryKey = [];
     mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) + 7_200);
     mockState.shares = 15n * 10n ** 17n;
     mockState.status = 1;
@@ -198,6 +203,12 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("uses a serializable bet-history query key", () => {
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(mockState.queryKey).toEqual(["market-bets", market, "2"]);
   });
 
   it("labels seven-day and one-hour V1 deployments separately", () => {
