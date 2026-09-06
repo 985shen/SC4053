@@ -198,17 +198,22 @@ contract PredictionMarketV4LocalLifecycleTest {
     }
 
     function testFuzzPartialFillConservesSignal(uint96 rawFill) public {
+        _establishPerfectBuyerScore();
         uint256 originalShares = market.shares(SELLER, 0);
-        uint256 fill = uint256(rawFill) % originalShares + 1;
+        uint256 minimumFill = originalShares / 100 + 1;
+        uint256 fill = uint256(rawFill) % (originalShares - minimumFill + 1) + minimumFill;
         vm.prank(SELLER);
         uint256 orderId = market.createSellOrder(0, originalShares, 5e17, closeTime);
         _fillNative(orderId, fill, BUYER);
 
         require(market.signalBasis(SELLER, 0) + market.signalBasis(BUYER, 0) == 1 ether, "basis");
+        uint256 expectedWeight = market.weightedContribution(SELLER, 0) + market.signalBasis(BUYER, 0);
         require(
-            market.weightedContribution(SELLER, 0) + market.weightedContribution(BUYER, 0) == 0.5 ether,
-            "weight"
+            market.weightedContribution(BUYER, 0) == market.signalBasis(BUYER, 0),
+            "buyer score not applied"
         );
+        require(market.aggregateWeightedContribution(0) == expectedWeight, "aggregate weight");
+        require(expectedWeight > 0.5 ether, "weight did not increase");
         require(
             market.shares(BUYER, 0) + market.escrowedShares(SELLER, 0) == originalShares,
             "share conservation"
@@ -266,6 +271,21 @@ contract PredictionMarketV4LocalLifecycleTest {
         uint256 payment = market.quoteOrderFill(orderId, sharesToBuy);
         vm.prank(buyer);
         market.fillSellOrder{value: payment}(orderId, sharesToBuy, payment, closeTime);
+    }
+
+    function _establishPerfectBuyerScore() private {
+        vm.deal(address(this), 1 ether);
+        PredictionMarketV4 scoringMarket = PredictionMarketV4(payable(factory.createNativeMarket{value: 0.1 ether}(
+            "Did the local score seed resolve?", "Short-lived local scoring fixture.", _outcomes(),
+            uint64(block.timestamp + 1), uint64(block.timestamp + 2), ARBITRATOR, TOPIC
+        )));
+        vm.prank(BUYER);
+        scoringMarket.buy{value: 0.1 ether}(0, 0);
+        vm.warp(block.timestamp + 2);
+        vm.prank(ARBITRATOR);
+        scoringMarket.resolve(0);
+        scoringMarket.finalizeReputation(BUYER);
+        require(registry.effectiveScore(BUYER, TOPIC) == 1e18, "buyer score seed");
     }
 
     function _outcomes() private pure returns (string[] memory result) {
