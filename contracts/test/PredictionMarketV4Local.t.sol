@@ -289,6 +289,9 @@ contract PredictionMarketV4LocalLifecycleTest {
         market.claimProceeds();
 
         vm.warp(resolutionTime);
+        vm.prank(OTHER);
+        vm.expectRevert(PredictionMarketV4.NotArbitrator.selector);
+        market.resolve(0);
         vm.prank(ARBITRATOR);
         market.resolve(0);
         market.finalizeReputation(SELLER);
@@ -314,6 +317,9 @@ contract PredictionMarketV4LocalLifecycleTest {
         vm.prank(SELLER);
         market.claimProceeds();
 
+        vm.warp(uint256(resolutionTime) + market.GRACE_PERIOD() - 1);
+        vm.expectRevert(PredictionMarketV4.TooEarly.selector);
+        market.cancel();
         vm.warp(uint256(resolutionTime) + market.GRACE_PERIOD());
         market.cancel();
         vm.expectRevert(PredictionMarketV4.TooEarly.selector);
