@@ -86,6 +86,15 @@ contract TopicReputationRegistryV4LocalTest {
         require(evidence == 1_000e18, "evidence cap");
         require(forecasts == 1 && updatedAt != 0, "metadata");
 
+        address secondMarket = address(0xF0CA57);
+        registry.registerMarket(secondMarket, TECHNOLOGY);
+        vm.prank(secondMarket);
+        registry.recordObservation(FORECASTER, 0, 500e18);
+        (score, evidence, forecasts, updatedAt) = registry.reputations(FORECASTER, TECHNOLOGY);
+        require(score == 666_666_666_666_666_666, "weighted score");
+        require(evidence == 1_500e18, "combined evidence");
+        require(forecasts == 2 && updatedAt != 0, "combined metadata");
+
         TopicReputationRegistryV4 second = new TopicReputationRegistryV4(address(this));
         second.configureTopic(TECHNOLOGY, "Technology", true);
         second.setFactory(address(this));
