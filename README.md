@@ -24,6 +24,43 @@ SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
 PRIVATE_KEY=your_dedicated_sepolia_deployer_key
 ```
 
+## V4 topic reputation (development)
+
+V4 is an independently deployable extension of V3. It preserves native and
+allowlisted ERC-20 collateral, the sell-only order book, and pull settlement,
+while adding a separate reputation-weighted forecast signal. V4 is not deployed
+and must not replace or hide any configured V1–V3 factory.
+
+Every V4 market has one immutable enabled topic. A new account begins with a
+neutral `0.5e18` topic score. When a resolved participant's result is finalized,
+the market converts their final net stake distribution into a multiclass Brier
+observation. Evidence is normalized to 18 decimals and capped at `1,000e18` per
+market; scores are bounded below by `0.1e18`, and five resolved forecasts are
+required before the UI should describe a score as established. Creator and
+arbitrator exposure cannot earn reputation. Finalization is permissionless,
+one-time, and independent from financial claims, so resolution never loops over
+bettors.
+
+A purchase snapshots the buyer's current topic score for the acquired stake
+basis. A secondary fill proportionally removes basis and weighted contribution
+from the seller, then weights the transferred basis with the buyer's current
+score. A final full exit transfers all rounding remainder, leaving no stale
+seller influence. The resulting probabilities sum outcome contributions and
+normalize them to `1e18`, falling back to equal weights when there is no
+participation. This signal freezes when trading closes and never changes shares,
+quotes, collateral, cancellation refunds, or redemption payouts.
+
+The initial topics are politics, sports, economics, and technology. Deploy the
+development suite with:
+
+```bash
+bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"
+```
+
+Omit `--broadcast` for the required read-only preflight. No V4 deployment is
+authorized by this documentation; obtain explicit authorization and a maximum
+Sepolia ETH spend before broadcasting.
+
 Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls real assets. `SEPOLIA_RPC_URL` and `PRIVATE_KEY` are consumed only by deployment tooling; browser-accessible configuration must use the `NEXT_PUBLIC_` variables. `NEXT_PUBLIC_SEPOLIA_RPC_URL` is optional and must only contain a credential-free public endpoint because Next.js embeds it in browser code.
 
 ### Cursor Cloud Agent
