@@ -35,11 +35,12 @@ Every V4 market has one immutable enabled topic. A new account begins with a
 neutral `0.5e18` topic score. When a resolved participant's result is finalized,
 the market converts their final net stake distribution into a multiclass Brier
 observation. Evidence is normalized to 18 decimals and capped at `1,000e18` per
-market; scores are bounded below by `0.1e18`, and five resolved forecasts are
-required before the UI should describe a score as established. Creator and
-arbitrator exposure cannot earn reputation. Finalization is permissionless,
-one-time, and independent from financial claims, so resolution never loops over
-bettors.
+market; the registry rejects a second observation for the same market and
+account. Scores are bounded below by `0.1e18`, and five distinct resolved
+forecasts are required before the UI should describe a score as established.
+Creator and arbitrator exposure cannot earn reputation. Finalization is
+permissionless, one-time, and independent from financial claims, so resolution
+never loops over bettors.
 
 A purchase snapshots the buyer's current topic score for the acquired stake
 basis. A secondary fill proportionally removes basis and weighted contribution
@@ -62,6 +63,43 @@ authorized by this documentation; obtain explicit authorization and a maximum
 Sepolia ETH spend before broadcasting.
 
 Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls real assets. `SEPOLIA_RPC_URL` and `PRIVATE_KEY` are consumed only by deployment tooling; browser-accessible configuration must use the `NEXT_PUBLIC_` variables. `NEXT_PUBLIC_SEPOLIA_RPC_URL` is optional and must only contain a credential-free public endpoint because Next.js embeds it in browser code.
+
+### Local-only V4 validation
+
+V4 can be validated without an RPC endpoint, private key, test ETH, or deployment.
+The Foundry tests run against an in-process EVM and cover topic isolation and
+administration, reputation bounds and evidence caps, native and token settlement,
+disabled topics, fee-on-transfer rejection, signal freezing, secondary-transfer
+rounding, and fuzzed influence conservation:
+
+```bash
+npm ci
+npm run contracts:compile
+npm run contracts:test -- --match-path test/PredictionMarketV4.t.sol
+npm run contracts:test -- --match-path test/PredictionMarketV4Local.t.sol
+```
+
+`PredictionMarketV4Local.t.sol` runs the preserved order validation, self-fill
+rejection, post-close escrow recovery, failed pull-payment restoration, and both
+native and token resolution/cancellation paths directly against the V4 contracts.
+The unfiltered contract command below additionally keeps every historical version's
+own regression suite green; it is not a substitute for those V4-specific ports.
+Run both contract layers and the frontend validation before considering V4 locally
+releasable:
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm run test
+npm run contracts:test
+npm run build
+```
+
+These commands must not use `SEPOLIA_RPC_URL` or `--broadcast`. A developer who
+needs a multi-transaction node smoke test may separately deploy to a disposable
+localhost Anvil chain (chain ID `31337`) using only Anvil's generated accounts;
+that smoke test is optional and does not replace the deterministic Foundry suite.
 
 ### Cursor Cloud Agent
 

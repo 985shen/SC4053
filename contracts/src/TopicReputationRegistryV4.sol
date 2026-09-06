@@ -18,6 +18,7 @@ contract TopicReputationRegistryV4 {
     mapping(bytes32 => Topic) public topics;
     mapping(address => mapping(bytes32 => Reputation)) public reputations;
     mapping(address => bytes32) public marketTopics;
+    mapping(address market => mapping(address account => bool recorded)) public observationRecorded;
 
     error NotOwner(); error NotFactory(); error NotMarket(); error InvalidInput(); error AlreadyRecorded();
     event TopicConfigured(bytes32 indexed topicId, string label, bool enabled);
@@ -51,6 +52,7 @@ contract TopicReputationRegistryV4 {
         bytes32 topicId = marketTopics[msg.sender];
         if (topicId == bytes32(0)) revert NotMarket();
         if (account == address(0) || observationScore > SCORE_SCALE || evidence == 0) revert InvalidInput();
+        if (observationRecorded[msg.sender][account]) revert AlreadyRecorded();
         uint256 credited = evidence > MAX_EVIDENCE_PER_MARKET ? MAX_EVIDENCE_PER_MARKET : evidence;
         Reputation storage reputation = reputations[account][topicId];
         uint256 oldScore = reputation.score == 0 ? INITIAL_SCORE : reputation.score;
@@ -59,6 +61,7 @@ contract TopicReputationRegistryV4 {
         if (newEvidence > type(uint128).max) revert InvalidInput();
         uint256 newScore = (oldScore * oldEvidence + observationScore * credited) / newEvidence;
         if (newScore < MIN_SCORE) newScore = MIN_SCORE;
+        observationRecorded[msg.sender][account] = true;
         reputation.score = uint128(newScore); reputation.evidence = uint128(newEvidence);
         reputation.resolvedForecasts += 1; reputation.lastUpdatedAt = uint64(block.timestamp);
         emit ReputationUpdated(account, topicId, msg.sender, oldScore, newScore, credited, newEvidence, reputation.resolvedForecasts);
