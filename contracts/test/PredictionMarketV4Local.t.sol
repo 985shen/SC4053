@@ -198,6 +198,7 @@ contract PredictionMarketV4LocalLifecycleTest {
     }
 
     function testInheritedOrderValidationAndPostCloseRecovery() public {
+        uint256 originalShares = market.shares(SELLER, 0);
         vm.prank(SELLER);
         vm.expectRevert(PredictionMarketV4.InvalidPrice.selector);
         market.createSellOrder(0, 1, 0, closeTime);
@@ -215,6 +216,7 @@ contract PredictionMarketV4LocalLifecycleTest {
         vm.prank(SELLER);
         market.recoverSellOrder(orderId);
         require(market.escrowedShares(SELLER, 0) == 0, "escrow not recovered");
+        require(market.shares(SELLER, 0) == originalShares, "shares not returned");
         require(market.totalOrderRecoveries() == 1, "recovery count");
     }
 
