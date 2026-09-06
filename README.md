@@ -63,6 +63,38 @@ Sepolia ETH spend before broadcasting.
 
 Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls real assets. `SEPOLIA_RPC_URL` and `PRIVATE_KEY` are consumed only by deployment tooling; browser-accessible configuration must use the `NEXT_PUBLIC_` variables. `NEXT_PUBLIC_SEPOLIA_RPC_URL` is optional and must only contain a credential-free public endpoint because Next.js embeds it in browser code.
 
+### Local-only V4 validation
+
+V4 can be validated without an RPC endpoint, private key, test ETH, or deployment.
+The Foundry tests run against an in-process EVM and cover topic isolation and
+administration, reputation bounds and evidence caps, native and token settlement,
+disabled topics, fee-on-transfer rejection, signal freezing, secondary-transfer
+rounding, and fuzzed influence conservation:
+
+```bash
+npm ci
+npm run contracts:compile
+npm run contracts:test -- --match-path test/PredictionMarketV4.t.sol
+npm run contracts:test -- --match-path test/PredictionMarketV4Local.t.sol
+```
+
+Run the complete inherited regression and frontend validation before considering
+V4 locally releasable:
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm run test
+npm run contracts:test
+npm run build
+```
+
+These commands must not use `SEPOLIA_RPC_URL` or `--broadcast`. A developer who
+needs a multi-transaction node smoke test may separately deploy to a disposable
+localhost Anvil chain (chain ID `31337`) using only Anvil's generated accounts;
+that smoke test is optional and does not replace the deterministic Foundry suite.
+
 ### Cursor Cloud Agent
 
 The repository-managed `.cursor/environment.json` prepares Cursor Cloud Agent environments automatically. Its install step runs `npm ci` and `npm run contracts:compile`, and its `dev` terminal starts `npm run dev` with the Next.js application exposed on port 3000. The first environment build requires internet access to download npm packages and the pinned Solidity compiler.
