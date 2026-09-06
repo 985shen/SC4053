@@ -35,11 +35,12 @@ Every V4 market has one immutable enabled topic. A new account begins with a
 neutral `0.5e18` topic score. When a resolved participant's result is finalized,
 the market converts their final net stake distribution into a multiclass Brier
 observation. Evidence is normalized to 18 decimals and capped at `1,000e18` per
-market; scores are bounded below by `0.1e18`, and five resolved forecasts are
-required before the UI should describe a score as established. Creator and
-arbitrator exposure cannot earn reputation. Finalization is permissionless,
-one-time, and independent from financial claims, so resolution never loops over
-bettors.
+market; the registry rejects a second observation for the same market and
+account. Scores are bounded below by `0.1e18`, and five distinct resolved
+forecasts are required before the UI should describe a score as established.
+Creator and arbitrator exposure cannot earn reputation. Finalization is
+permissionless, one-time, and independent from financial claims, so resolution
+never loops over bettors.
 
 A purchase snapshots the buyer's current topic score for the acquired stake
 basis. A secondary fill proportionally removes basis and weighted contribution

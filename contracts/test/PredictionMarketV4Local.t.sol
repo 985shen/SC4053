@@ -104,12 +104,20 @@ contract TopicReputationRegistryV4LocalTest {
     }
 
     function testEstablishedAfterFiveResolvedForecasts() public {
-        _registerSelf(TECHNOLOGY);
         address established = address(0xE57);
-        for (uint256 i; i < 4; ++i) registry.recordObservation(established, 1e18, 1e18);
-        require(!registry.isEstablished(established, TECHNOLOGY), "established too early");
-        registry.recordObservation(established, 1e18, 1e18);
+        for (uint256 i; i < 5; ++i) {
+            address registeredMarket = address(uint160(0x1000 + i));
+            registry.setFactory(address(this));
+            registry.registerMarket(registeredMarket, TECHNOLOGY);
+            vm.prank(registeredMarket);
+            registry.recordObservation(established, 1e18, 1e18);
+            if (i < 4) require(!registry.isEstablished(established, TECHNOLOGY), "established too early");
+        }
         require(registry.isEstablished(established, TECHNOLOGY), "not established");
+
+        vm.prank(address(0x1000));
+        vm.expectRevert(TopicReputationRegistryV4.AlreadyRecorded.selector);
+        registry.recordObservation(established, 1e18, 1e18);
     }
 
     function testRejectsUnauthorizedAndInvalidObservations() public {
@@ -297,6 +305,11 @@ contract PredictionMarketV4LocalLifecycleTest {
         vm.prank(SELLER);
         market.claimProceeds();
 
+        uint256 escrowedWinningShares = market.shares(SELLER, 0);
+        vm.prank(SELLER);
+        uint256 outstandingOrder =
+            market.createSellOrder(0, escrowedWinningShares, 6e17, closeTime);
+
         vm.warp(uint256(resolutionTime) - 1);
         vm.prank(ARBITRATOR);
         vm.expectRevert(PredictionMarketV4.TooEarly.selector);
@@ -310,12 +323,16 @@ contract PredictionMarketV4LocalLifecycleTest {
         market.finalizeReputation(SELLER);
         market.finalizeReputation(BUYER);
 
-        uint256 sellerWinningShares = market.shares(SELLER, 0);
+        uint256 sellerWinningShares = market.shares(SELLER, 0) + market.escrowedShares(SELLER, 0);
         uint256 buyerWinningShares = market.shares(BUYER, 0);
         uint256 sellerBalanceBefore = SELLER.balance;
         vm.prank(SELLER);
         market.claim();
         require(SELLER.balance == sellerBalanceBefore + sellerWinningShares, "seller payout");
+        vm.prank(SELLER);
+        market.recoverSellOrder(outstandingOrder);
+        require(market.shares(SELLER, 0) == 0, "consumed shares restored");
+        require(market.escrowedShares(SELLER, 0) == 0, "consumed escrow restored");
 
         uint256 buyerBalanceBefore = BUYER.balance;
         vm.prank(BUYER);
@@ -387,6 +404,7 @@ contract PredictionMarketFactoryV4LocalTest {
     bytes32 private constant TOPIC = keccak256("economics");
     address private constant ARBITRATOR = address(0xA11CE);
     address private constant BUYER = address(0xBEEF);
+    address private constant SECOND_BUYER = address(0xD00D);
 
     TopicReputationRegistryV4 private registry;
     PredictionMarketFactoryV4 private factory;
@@ -462,13 +480,32 @@ contract PredictionMarketFactoryV4LocalTest {
         vm.prank(BUYER);
         token.approve(address(tokenMarket), 100e6);
         vm.prank(BUYER);
-        tokenMarket.buyToken(0, 100e6, 0);
+        uint256 bought = tokenMarket.buyToken(0, 100e6, 0);
+
+        uint64 tokenCloseTime = tokenMarket.closeTime();
+        vm.prank(BUYER);
+        uint256 orderId = tokenMarket.createSellOrder(0, bought / 2, 5e17, tokenCloseTime);
+        uint256 fillShares = bought / 4;
+        uint256 payment = tokenMarket.quoteOrderFill(orderId, fillShares);
+        require(token.transfer(SECOND_BUYER, payment), "secondary buyer funding");
+        vm.prank(SECOND_BUYER);
+        token.approve(address(tokenMarket), payment);
+        vm.prank(SECOND_BUYER);
+        tokenMarket.fillSellOrderToken(orderId, fillShares, payment, tokenCloseTime);
+        require(tokenMarket.shares(SECOND_BUYER, 0) == fillShares, "secondary shares");
+        uint256 sellerBeforeProceeds = token.balanceOf(BUYER);
+        vm.prank(BUYER);
+        tokenMarket.claimProceeds();
+        require(token.balanceOf(BUYER) == sellerBeforeProceeds + payment, "token seller proceeds");
 
         vm.warp(tokenMarket.resolutionTime());
         vm.prank(ARBITRATOR);
         tokenMarket.resolve(0);
         tokenMarket.finalizeReputation(BUYER);
+        tokenMarket.finalizeReputation(SECOND_BUYER);
         vm.prank(BUYER);
+        tokenMarket.claim();
+        vm.prank(SECOND_BUYER);
         tokenMarket.claim();
         tokenMarket.claimCreatorRemainder();
 
