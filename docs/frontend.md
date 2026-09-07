@@ -62,10 +62,11 @@ display with two decimal places.
 ## Trading, lifecycle, and settlement
 
 Primary purchases quote variable collateral amounts with slippage protection.
-V2–V4 holders can create, partially fill, cancel, and recover fixed-price sell
-orders before the applicable boundary. V4 transfers the signal basis to the buyer
-and reweights it with the buyer's topic score without changing collateral-backed
-shares or payouts.
+V2–V4 holders can create, partially fill, or cancel fixed-price sell orders while
+trading is open and the order has not expired. Once an order expires or trading
+closes, its unfilled escrowed shares become recoverable instead of tradable. V4
+transfers the signal basis to the buyer and reweights it with the buyer's topic
+score without changing collateral-backed shares or payouts.
 
 Lifecycle actions appear only when their on-chain timing and wallet requirements
 are satisfied: arbitrator resolution after `resolutionTime`, public cancellation
