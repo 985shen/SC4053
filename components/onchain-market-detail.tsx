@@ -177,7 +177,10 @@ export function OnchainMarketDetail({
     address,
     abi: v5MarketAbi,
     functionName: "cancellationEligibleAt",
-    query: { enabled: detectedVersion === "v5" },
+    query: {
+      enabled: detectedVersion === "v5",
+      refetchInterval: 5_000,
+    },
   });
   const topicRead = useReadContract({
     address,
