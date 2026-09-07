@@ -227,8 +227,10 @@ ordinary arbitrator resolution with this state machine:
    `keccak256(abi.encode(market, voter, outcome, salt))`. A replacement commit is
    allowed before the window closes. The voter must preserve the 32-byte salt.
 2. **Reveal (one day):** the voter publishes the outcome and salt. A valid reveal
-   receives `normalized net stake × current topic score` weight, capped at 20% of
-   the market's total reputation-weighted exposure.
+   receives the participant's frozen reputation-weighted net exposure: each
+   position portion retains the topic-score snapshot taken when it was acquired.
+   The same frozen snapshot basis is used for individual weights, the 20% cap,
+   and the total against which quorum is measured.
 3. **Tally:** anyone may tally when revealed capped weight reaches the 30% quorum,
    which cannot be met by one capped voter. The leading outcome must be unique; a
    tie or insufficient quorum cannot resolve financial liabilities.

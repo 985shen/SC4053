@@ -15,10 +15,16 @@ interface VmV5Test {
 }
 
 contract LegacyReputationV5Test {
+    function effectiveScore(address, bytes32) external pure returns (uint256) {
+        return 8e17;
+    }
+
     function reputations(address, bytes32) external pure returns (uint128, uint128, uint64, uint64) {
         return (8e17, 5e18, 5, 1);
     }
 }
+
+contract IncompatibleLegacyV5Test {}
 
 contract PredictionMarketV5VotingTest {
     VmV5Test private constant vm = VmV5Test(address(uint160(uint256(keccak256("hevm cheat code")))));
@@ -165,6 +171,42 @@ contract PredictionMarketV5VotingTest {
         assertEq(score, 8e17);
         assertEq(evidence, 5e18);
         assertEq(forecasts, 5);
+    }
+
+    function testRegistryRejectsInvalidLegacySources() public {
+        vm.expectRevert(TopicReputationRegistryV5.InvalidInput.selector);
+        new TopicReputationRegistryV5(address(this), OUTSIDER);
+        IncompatibleLegacyV5Test incompatible = new IncompatibleLegacyV5Test();
+        vm.expectRevert(TopicReputationRegistryV5.InvalidInput.selector);
+        new TopicReputationRegistryV5(address(this), address(incompatible));
+    }
+
+    function testVotingUsesFrozenExposureScoresAfterReputationChanges() public {
+        registry.setFactory(address(this));
+        address source = address(0x5151);
+        registry.registerMarket(source, TOPIC);
+        vm.prank(source);
+        registry.recordObservation(VOTER_TWO, 1e18, 1_000e18);
+        registry.setFactory(address(factory));
+
+        bytes32 firstSalt = keccak256("frozen-one");
+        bytes32 secondSalt = keccak256("frozen-two");
+        vm.warp(resolutionTime);
+        vm.prank(VOTER_ONE);
+        market.commitVote(keccak256(abi.encode(address(market), VOTER_ONE, uint256(0), firstSalt)));
+        vm.prank(VOTER_TWO);
+        market.commitVote(keccak256(abi.encode(address(market), VOTER_TWO, uint256(0), secondSalt)));
+        vm.warp(resolutionTime + market.COMMIT_PERIOD());
+        vm.prank(VOTER_ONE);
+        market.revealVote(0, firstSalt);
+        vm.prank(VOTER_TWO);
+        market.revealVote(0, secondSalt);
+
+        assertEq(market.revealedVoteWeight(VOTER_ONE), 0.024 ether);
+        assertEq(market.revealedVoteWeight(VOTER_TWO), 0.02 ether);
+        vm.warp(resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD());
+        market.tallyVotes();
+        assertEq(market.proposedOutcome(), 0);
     }
 
     function testTokenCancellationRetainsV4PullSettlement() public {

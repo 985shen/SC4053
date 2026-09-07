@@ -640,9 +640,11 @@ contract PredictionMarketV5 {
     }
 
     function _voterWeight(address account) private view returns (uint256) {
-        return _mulDiv(
-            _normalizeEvidence(_voterBasis(account)), reputationRegistry.effectiveScore(account, topicId), SCORE_SCALE
-        );
+        uint256 contribution;
+        for (uint256 i; i < poolBalances.length; ++i) {
+            contribution += weightedContribution[account][i];
+        }
+        return _normalizeEvidence(contribution);
     }
 
     function _totalVotingWeight() private view returns (uint256 total) {

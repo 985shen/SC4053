@@ -52,6 +52,19 @@ contract TopicReputationRegistryV5 {
 
     constructor(address initialOwner, address legacy) {
         if (initialOwner == address(0)) revert InvalidInput();
+        if (legacy != address(0)) {
+            if (legacy.code.length == 0) revert InvalidInput();
+            (bool ok, bytes memory result) = legacy.staticcall(
+                abi.encodeCall(ILegacyTopicReputationV4.effectiveScore, (address(this), bytes32(uint256(1))))
+            );
+            if (!ok || result.length != 32 || abi.decode(result, (uint256)) > SCORE_SCALE) {
+                revert InvalidInput();
+            }
+            (ok, result) = legacy.staticcall(
+                abi.encodeCall(ILegacyTopicReputationV4.reputations, (address(this), bytes32(uint256(1))))
+            );
+            if (!ok || result.length != 128) revert InvalidInput();
+        }
         owner = initialOwner;
         legacyRegistry = legacy;
     }
@@ -172,6 +185,8 @@ contract TopicReputationRegistryV5 {
 }
 
 interface ILegacyTopicReputationV4 {
+    function effectiveScore(address account, bytes32 topicId) external view returns (uint256);
+
     function reputations(address account, bytes32 topicId)
         external
         view

@@ -410,9 +410,11 @@ score, evidence, and forecast count locally. This preserves credential history
 without modifying V4 or moving any market position or liability.
 
 Voting uses a one-day commit period followed by a one-day reveal period. The
-commitment is domain-separated by market and voter. Revealed weight equals the
-voter's normalized current net basis multiplied by current topic reputation. A
-single voter is capped at 20% of total market reputation-weighted exposure, and
+commitment is domain-separated by market and voter. Revealed weight uses the
+topic-score snapshot attached to each portion of current net exposure when that
+exposure was acquired. Individual weights, the total voting weight, the cap, and
+quorum therefore use one consistent frozen snapshot basis. A single voter is
+capped at 20% of total market reputation-weighted exposure, and
 revealed capped weight must meet a 30% quorum, so one wallet cannot resolve a
 market alone. Anyone may tally a unique leading outcome; ties and insufficient
 quorum do not resolve the market.

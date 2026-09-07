@@ -46,6 +46,7 @@ export function V5ResolutionVoting({
       { address, abi: v5MarketAbi, functionName: "proposedOutcome" },
       { address, abi: v5MarketAbi, functionName: "totalRevealedVoteWeight" },
     ],
+    query: { refetchInterval: 5_000 },
   });
   const voterReads = useReadContracts({
     contracts: account
@@ -64,6 +65,7 @@ export function V5ResolutionVoting({
           },
         ]
       : [],
+    query: { refetchInterval: 5_000 },
   });
   const weightReads = useReadContracts({
     contracts: outcomes.map((_, index) => ({
@@ -72,6 +74,7 @@ export function V5ResolutionVoting({
       functionName: "outcomeVoteWeights" as const,
       args: [BigInt(index)] as const,
     })),
+    query: { refetchInterval: 5_000 },
   });
   const values = reads.data?.map((result) => result.result);
   const refetchVotingState = reads.refetch;
