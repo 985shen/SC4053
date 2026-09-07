@@ -14,7 +14,7 @@ contract DeployV2 {
     VmV2 private constant vm = VmV2(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function run() external returns (PredictionMarketFactoryV2 factory) {
-        uint256 deployerKey = vm.envUint("PRIVATE_KEY");
+        uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         vm.startBroadcast(deployerKey);
         factory = new PredictionMarketFactoryV2();
         vm.stopBroadcast();

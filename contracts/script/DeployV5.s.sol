@@ -27,7 +27,7 @@ contract DeployV5 {
             PredictionMarketFactoryV5 factory
         )
     {
-        uint256 privateKey = vm.envUint("PRIVATE_KEY");
+        uint256 privateKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address legacyRegistry = vm.envAddress("V4_REPUTATION_REGISTRY");
         address deployer = vm.addr(privateKey);
         vm.startBroadcast(privateKey);
