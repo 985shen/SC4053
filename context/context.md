@@ -1,6 +1,6 @@
 # Kronosight — Compact AI-Agent Handoff
 
-## Project status and current baseline
+## Project status and current objective
 
 Kronosight is an unaudited, Sepolia-only prediction-market project built with
 Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
@@ -12,8 +12,11 @@ V1.2 preserves those features with a one-hour grace period. Both are deployed on
 Sepolia. V1.2 completed the public cancellation and pull-payment workflow, and
 the evidence is documented in `README.md`.
 
-The V1-family, V2, V3, and V4 live-testing milestones are complete. Preserve every
-deployment as an immutable, supported version. The V1.1
+The V1-family, V2, V3, and V4 live-testing milestones are complete. Requirement 5
+has been redefined from reputation-weighted forecasting to reputation-weighted
+resolution voting, which deployed V4 does not satisfy. V5 is the current local
+implementation objective. Preserve every deployment as an immutable, supported
+version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:
@@ -22,8 +25,12 @@ does not block later versions but must not be abandoned:
    trading closes through a fully on-chain peer-to-peer order book.
 2. **V3 (complete, V2 + Requirement 4):** markets may use supported ERC-20
    tokens as collateral while retaining native ETH.
-3. **V4 (complete, V3 + Requirement 5):** topic-specific forecasting
-   reputations and an outcome signal derived from reputation-weighted bets.
+3. **V4 (complete historical milestone):** topic-specific forecasting
+   reputations and an outcome signal derived from reputation-weighted bets. This
+   is not the revised Requirement 5.
+4. **V5 (local candidate, revised Requirement 5):** reputation-weighted
+   commit-reveal voting determines market resolution, subject to quorum,
+   individual influence limits, disputes, and a cancellation fallback.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional
@@ -37,6 +44,7 @@ scope is cumulative even though deployments and liabilities remain separate:
   native-ETH markets.
 - **V4:** all V3 functionality plus topic reputation and reputation-weighted
   signals.
+- **V5:** all V4 functionality plus reputation-weighted resolution voting.
 
 Every new implementation must rerun the preceding version's behavioral and
 safety test matrix in addition to tests for its new requirement. Removing prior
@@ -346,7 +354,7 @@ native-resolution and token-cancellation live-test liabilities are fully
 settled. Preserve the deployed factory and both markets as an immutable,
 supported version.
 
-### Completed V4 — V3 + Requirement 5
+### Completed V4 — original forecasting interpretation
 
 V4 preserves the complete V3 feature and safety surface, including both
 collateral modes and the sell order book, and additionally assigns each
@@ -386,6 +394,42 @@ change the displayed weighted forecast but must never multiply a payout, mint
 uncollateralized redeemable shares, or weaken the rule that financial
 liabilities remain fully collateralized. The frontend must clearly distinguish
 the reputation-weighted signal from any collateral-derived market price.
+
+### V5 — revised Requirement 5: reputation-weighted voting
+
+V5 is a separately deployable local candidate because deployed V4 is immutable.
+It preserves V4's financial, collateral, order-book, forecasting, and reputation
+accounting, but removes direct normal-case arbitrator resolution. Only
+non-creator, non-arbitrator participants with current net signal basis and at
+least five resolved forecasts plus `5e18` normalized evidence in the market topic
+may vote.
+
+The V5 registry reads the immutable V4 registry as a reputation source until an
+account receives its first V5 observation, then stores that account's cumulative
+score, evidence, and forecast count locally. This preserves credential history
+without modifying V4 or moving any market position or liability.
+
+Voting uses a one-day commit period followed by a one-day reveal period. The
+commitment is domain-separated by market and voter. Revealed weight equals the
+voter's normalized current net basis multiplied by current topic reputation. A
+single voter is capped at 20% of total market reputation-weighted exposure, and
+revealed capped weight must meet a 30% quorum, so one wallet cannot resolve a
+market alone. Anyone may tally a unique leading outcome; ties and insufficient
+quorum do not resolve the market.
+
+Tally opens a one-day dispute window. Any voter who revealed may raise one
+dispute, after which only the independent arbitrator selects the final outcome.
+If nobody disputes, anyone may finalize the provisional outcome after the
+window. If voting or dispute resolution stalls, anyone may cancel after the
+commit, reveal, dispute, and one-hour grace periods. Settlement remains
+pull-based and reputation changes vote influence only—it never changes shares or
+the one-smallest-unit redemption rule.
+
+The evidence threshold, topic isolation, economic exposure, commit-reveal
+secrecy, quorum, and individual cap mitigate low-cost Sybil identities, copying,
+front-running, and whale dominance but cannot prove one-human-one-account. V5
+must remain disabled by default until independent review, the full regression
+suite, an authorized Sepolia deployment, and live voting tests are complete.
 
 ## Security and environment
 

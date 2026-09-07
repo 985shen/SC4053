@@ -5,8 +5,11 @@ with Next.js/strict TypeScript, wagmi/viem, and Solidity. V4 is the current,
 deployed product baseline: it preserves native ETH and allowlisted ERC-20
 collateral, the sell-only peer-to-peer order book, and pull settlement while
 adding topic-specific reputation and a separately displayed
-reputation-weighted forecast signal. V1.1, V1.2, V2, and V3 remain immutable,
-supported deployments whose markets and liabilities must stay accessible.
+reputation-weighted forecast signal. Requirement 5 now means
+**reputation-weighted resolution voting**, which V4 does not provide; implement
+that revised requirement only in separately versioned V5 contracts. V1.1 through
+V4 remain immutable, supported deployments whose markets and liabilities must
+stay accessible.
 
 ## Invariants
 
@@ -21,6 +24,12 @@ supported deployments whose markets and liabilities must stay accessible.
   they never create redemption liability.
 - V4 reputation is topic-specific, uses current net exposure, freezes when
   trading closes, and never changes shares, quotes, collateral, or payouts.
+- V5 resolution uses an established-participant commit-reveal vote, topic
+  reputation and net stake for weight, quorum and per-voter influence caps, a
+  dispute window, arbitrator fallback only for disputes, and permissionless
+  cancellation if resolution stalls.
+- V5 reputation may influence which outcome resolves, but never the number of
+  shares, collateral solvency, or the payout per winning share.
 - Keep every contract version, ABI, factory configuration, position, and
   liability separate. Never migrate or reinterpret deployed state.
 - Never commit secrets. Writes target Sepolia, and configuration comes from
@@ -39,6 +48,7 @@ supported deployments whose markets and liabilities must stay accessible.
 - `npm run contracts:compile` — compile Solidity with the pinned Foundry and solc toolchain
 - `npm run contracts:test` — run all Solidity unit and fuzz tests, including historical regressions
 - `bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V4 deployment preflight
+- `bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V5 deployment preflight
 
 Use custom Solidity errors, checks-effects-interactions, reentrancy protection
 for external asset transfers, accessible HTML, strict TypeScript, and minimal

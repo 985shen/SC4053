@@ -30,6 +30,8 @@ import {
   v3FactoryAddress,
   v4FactoryAbi,
   v4FactoryAddress,
+  v5FactoryAbi,
+  v5FactoryAddress,
   v2FactoryAddress,
 } from "@/lib/contracts";
 
@@ -59,16 +61,29 @@ export default function Create() {
   });
   const isSepolia = chainId === sepolia.id;
   const creationFactory =
-    v4FactoryAddress ?? v3FactoryAddress ?? v2FactoryAddress ?? factoryAddress;
-  const collateralFactory = v4FactoryAddress ?? v3FactoryAddress;
-  const collateralFactoryAbi = v4FactoryAddress ? v4FactoryAbi : v3FactoryAbi;
-  const creationVersion = v4FactoryAddress
-    ? "V4"
-    : v3FactoryAddress
-      ? "V3"
-      : v2FactoryAddress
-        ? "V2"
-        : "the configured V1 factory";
+    v5FactoryAddress ??
+    v4FactoryAddress ??
+    v3FactoryAddress ??
+    v2FactoryAddress ??
+    factoryAddress;
+  const collateralFactory =
+    v5FactoryAddress ?? v4FactoryAddress ?? v3FactoryAddress;
+  const reputationFactory = v5FactoryAddress ?? v4FactoryAddress;
+  const reputationFactoryAbi = v5FactoryAddress ? v5FactoryAbi : v4FactoryAbi;
+  const collateralFactoryAbi = v5FactoryAddress
+    ? v5FactoryAbi
+    : v4FactoryAddress
+      ? v4FactoryAbi
+      : v3FactoryAbi;
+  const creationVersion = v5FactoryAddress
+    ? "V5"
+    : v4FactoryAddress
+      ? "V4"
+      : v3FactoryAddress
+        ? "V3"
+        : v2FactoryAddress
+          ? "V2"
+          : "the configured V1 factory";
   const knownTokens = useReadContract({
     address: collateralFactory,
     abi: collateralFactoryAbi,
@@ -76,10 +91,10 @@ export default function Create() {
     query: { enabled: Boolean(collateralFactory) },
   });
   const registry = useReadContract({
-    address: v4FactoryAddress,
-    abi: v4FactoryAbi,
+    address: reputationFactory,
+    abi: reputationFactoryAbi,
     functionName: "reputationRegistry",
-    query: { enabled: Boolean(v4FactoryAddress) },
+    query: { enabled: Boolean(v5FactoryAddress || v4FactoryAddress) },
   });
   const topicDetails = useReadContracts({
     contracts: V4_TOPICS.map(({ id }) => ({
@@ -88,7 +103,9 @@ export default function Create() {
       functionName: "topics" as const,
       args: [id] as const,
     })),
-    query: { enabled: Boolean(v4FactoryAddress && registry.data) },
+    query: {
+      enabled: Boolean((v5FactoryAddress || v4FactoryAddress) && registry.data),
+    },
   });
   const enabledTopics = V4_TOPICS.filter(
     (_, index) =>
@@ -96,7 +113,7 @@ export default function Create() {
       topicDetails.data[index].result[0],
   );
   const topicConfigurationLoading = Boolean(
-    v4FactoryAddress &&
+    (v5FactoryAddress || v4FactoryAddress) &&
       !registry.isError &&
       (registry.isLoading ||
         !registry.data ||
@@ -104,13 +121,13 @@ export default function Create() {
           (topicDetails.isLoading || !topicDetails.data))),
   );
   const topicConfigurationFailed = Boolean(
-    v4FactoryAddress &&
+    (v5FactoryAddress || v4FactoryAddress) &&
       (registry.isError ||
         topicDetails.isError ||
         topicDetails.data?.some((result) => result.status === "failure")),
   );
   const topicConfigurationUnavailable = Boolean(
-    v4FactoryAddress &&
+    (v5FactoryAddress || v4FactoryAddress) &&
       (topicConfigurationLoading ||
         topicConfigurationFailed ||
         !enabledTopics.length),
@@ -291,14 +308,14 @@ export default function Create() {
       onSuccess: (submittedHash: `0x${string}`) =>
         setSubmittedTransaction({ hash: submittedHash, kind: "creation" }),
     };
-    if (v4FactoryAddress) {
+    if (reputationFactory) {
       const topicId = enabledTopics.find(({ name }) => name === topic)?.id;
       if (!topicId) return;
       if (collateralToken === zeroAddress) {
         writeContract(
           {
-            address: v4FactoryAddress,
-            abi: v4FactoryAbi,
+            address: reputationFactory,
+            abi: reputationFactoryAbi,
             functionName: "createNativeMarket",
             args: [...commonArgs, topicId],
             value: liquidity,
@@ -309,8 +326,8 @@ export default function Create() {
       } else {
         writeContract(
           {
-            address: v4FactoryAddress,
-            abi: v4FactoryAbi,
+            address: reputationFactory,
+            abi: reputationFactoryAbi,
             functionName: "createTokenMarket",
             args: [...commonArgs, topicId, collateralToken, liquidity],
             chainId: sepolia.id,
@@ -380,13 +397,13 @@ export default function Create() {
         </p>
         {factoryConfigurationError ? (
           <p className="formMessage error">
-            A configured V1-family, V2, V3, or V4 factory address is not a valid
+            A configured V1-family or V2–V5 factory address is not a valid
             Ethereum address.
           </p>
         ) : !creationFactory ? (
           <p className="formMessage error">
-            Set a V1-family, V2, V3, or V4 factory address before creating an
-            on-chain market.
+            Set a V1-family or V2–V5 factory address before creating an on-chain
+            market.
           </p>
         ) : null}
         {collateralConfigurationFailed && (
@@ -408,11 +425,11 @@ export default function Create() {
           <p className="formMessage">Loading supported collateral tokens…</p>
         )}
         {topicConfigurationLoading && (
-          <p className="formMessage">Loading V4 forecasting topics…</p>
+          <p className="formMessage">Loading forecasting topics…</p>
         )}
         {topicConfigurationFailed && (
           <div className="formMessage error" role="alert">
-            <p>Unable to load V4 forecasting topics.</p>
+            <p>Unable to load forecasting topics.</p>
             <button
               className="add"
               type="button"
@@ -425,12 +442,12 @@ export default function Create() {
             </button>
           </div>
         )}
-        {v4FactoryAddress &&
+        {reputationFactory &&
           !topicConfigurationLoading &&
           !topicConfigurationFailed &&
           !enabledTopics.length && (
             <p className="formMessage error" role="alert">
-              The V4 registry has no enabled forecasting topics.
+              The reputation registry has no enabled forecasting topics.
             </p>
           )}
         <form onSubmit={submit}>
@@ -513,7 +530,7 @@ export default function Create() {
               placeholder="0x…"
             />
           </label>
-          {v4FactoryAddress && (
+          {reputationFactory && (
             <label>
               Forecasting topic
               <select
@@ -527,8 +544,9 @@ export default function Create() {
                 ))}
               </select>
               <small>
-                Topic reputation changes only the forecast signal, never
-                payouts.
+                {v5FactoryAddress
+                  ? "Topic reputation weights resolution votes but never changes the payout per winning share."
+                  : "Topic reputation changes only the forecast signal, never payouts."}
               </small>
             </label>
           )}

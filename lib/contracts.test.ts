@@ -3,6 +3,7 @@ import {
   parseFactoryAddress,
   parseFactoryAddresses,
   v4MarketAbi,
+  v5MarketAbi,
   reputationRegistryAbi,
 } from "./contracts";
 
@@ -59,5 +60,24 @@ describe("reputationRegistryAbi", () => {
         (entry) => entry.type === "event" && entry.name === "ReputationUpdated",
       ),
     ).toBe(true);
+  });
+});
+
+describe("v5MarketAbi", () => {
+  it("includes the reputation-weighted commit-reveal voting actions", () => {
+    for (const name of [
+      "commitVote",
+      "revealVote",
+      "tallyVotes",
+      "disputeVoteResult",
+      "finalizeVoteResult",
+      "resolveDispute",
+    ]) {
+      expect(
+        v5MarketAbi.some(
+          (entry) => entry.type === "function" && entry.name === name,
+        ),
+      ).toBe(true);
+    }
   });
 });
