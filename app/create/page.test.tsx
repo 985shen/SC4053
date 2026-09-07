@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   knownTokensRefetch: vi.fn(),
   tokenDetailsError: false,
   tokenDetailsRefetch: vi.fn(),
+  sportsTopicEnabled: true,
   useV3: false,
   useV4: false,
   writeContract: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock("@/lib/contracts", () => ({
       : undefined;
   },
   v4FactoryAbi: [],
+  reputationRegistryAbi: [],
   erc20Abi: [],
 }));
 
@@ -52,32 +54,46 @@ vi.mock("wagmi", () => ({
   useWaitForTransactionReceipt: vi.fn(({ hash }: { hash?: `0x${string}` }) => ({
     isSuccess: hash !== undefined && hash === state.confirmedHash,
   })),
-  useReadContract: vi.fn(({ functionName }: { functionName: string }) =>
-    functionName === "allKnownTokens"
-      ? {
-          data: state.knownTokensLoading ? undefined : [token],
-          isError: state.knownTokensError,
-          isLoading: state.knownTokensLoading,
-          refetch: state.knownTokensRefetch,
-        }
-      : {
-          data: functionName === "allowance" ? state.allowance : undefined,
-          isError: false,
-          isLoading: false,
-          refetch: vi.fn(),
-        },
+  useReadContract: vi.fn(({ functionName }: { functionName: string }) => {
+    if (functionName === "allKnownTokens") {
+      return {
+        data: state.knownTokensLoading ? undefined : [token],
+        isError: state.knownTokensError,
+        isLoading: state.knownTokensLoading,
+        refetch: state.knownTokensRefetch,
+      };
+    }
+    return {
+      data:
+        functionName === "allowance"
+          ? state.allowance
+          : functionName === "reputationRegistry" && state.useV4
+            ? "0x0000000000000000000000000000000000000006"
+            : undefined,
+      isError: false,
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+  }),
+  useReadContracts: vi.fn(
+    ({ contracts }: { contracts: { functionName: string }[] }) => ({
+      data:
+        contracts[0]?.functionName === "topics"
+          ? ["Politics", "Sports", "Economics", "Technology"].map((label) => ({
+              status: "success",
+              result: [label !== "Sports" || state.sportsTopicEnabled, label],
+            }))
+          : state.tokenDetailsError
+            ? [{ status: "failure" }, { status: "success", result: "kSGD" }]
+            : [
+                { status: "success", result: [true, 6] },
+                { status: "success", result: "kSGD" },
+              ],
+      isError: false,
+      isLoading: false,
+      refetch: state.tokenDetailsRefetch,
+    }),
   ),
-  useReadContracts: vi.fn(() => ({
-    data: state.tokenDetailsError
-      ? [{ status: "failure" }, { status: "success", result: "kSGD" }]
-      : [
-          { status: "success", result: [true, 6] },
-          { status: "success", result: "kSGD" },
-        ],
-    isError: false,
-    isLoading: false,
-    refetch: state.tokenDetailsRefetch,
-  })),
   useWriteContract: vi.fn(() => ({
     data: undefined,
     error: undefined,
@@ -119,6 +135,7 @@ describe("Create market", () => {
     state.tokenDetailsError = false;
     state.useV3 = false;
     state.useV4 = false;
+    state.sportsTopicEnabled = true;
     state.writeContract.mockClear();
     state.knownTokensRefetch.mockClear();
     state.tokenDetailsRefetch.mockClear();
@@ -188,6 +205,19 @@ describe("Create market", () => {
       }),
       expect.any(Object),
     );
+  });
+
+  it("omits V4 topics disabled by the registry", () => {
+    state.useV4 = true;
+    state.sportsTopicEnabled = false;
+    render(<Create />);
+
+    expect(
+      screen.queryByRole("option", { name: "Sports" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Technology" }),
+    ).toBeInTheDocument();
   });
 
   it("blocks creation and retries when the supported-token list fails", () => {

@@ -249,6 +249,28 @@ export function OnchainMarketDetail({
       : [],
     query: { enabled: Boolean(account && outcomes.length) },
   });
+  const signalBasis = useReadContracts({
+    contracts:
+      account && detectedVersion === "v4"
+        ? outcomes.map((_, index) => ({
+            address,
+            abi: v4MarketAbi,
+            functionName: "signalBasis" as const,
+            args: [account, BigInt(index)] as const,
+          }))
+        : [],
+    query: {
+      enabled: Boolean(account && detectedVersion === "v4" && outcomes.length),
+    },
+  });
+  const totalSignalBasis = (signalBasis.data ?? []).reduce(
+    (total, result) =>
+      total +
+      (result.status === "success" && typeof result.result === "bigint"
+        ? result.result
+        : 0n),
+    0n,
+  );
   const investment = useMemo(() => {
     try {
       return detectedVersion === "v3" || detectedVersion === "v4"
@@ -299,6 +321,11 @@ export function OnchainMarketDetail({
       void refetch();
       void secondaryVolume.refetch();
       void positions.refetch();
+      void signalBasis.refetch();
+      void weightedProbabilitiesRead.refetch();
+      void finalizedRead.refetch();
+      void effectiveScoreRead.refetch();
+      void reputationRead.refetch();
       void betHistory.refetch();
     },
   });
@@ -549,6 +576,7 @@ export function OnchainMarketDetail({
             {account &&
               status === 1 &&
               !reputationFinalized &&
+              totalSignalBasis > 0n &&
               account.toLowerCase() !== creator?.toLowerCase() &&
               account.toLowerCase() !== arbitrator?.toLowerCase() && (
                 <button
@@ -873,6 +901,11 @@ export function OnchainMarketDetail({
               tokenAllowance.refetch();
               quote.refetch();
               positions.refetch();
+              signalBasis.refetch();
+              weightedProbabilitiesRead.refetch();
+              finalizedRead.refetch();
+              effectiveScoreRead.refetch();
+              reputationRead.refetch();
               betHistory.refetch();
             }}
           >

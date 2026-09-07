@@ -139,6 +139,13 @@ export const v4FactoryAbi = [
       { name: "initialLiquidity", type: "uint256" },
     ],
   },
+  {
+    type: "function",
+    name: "reputationRegistry",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
 ] as const;
 
 export const marketAbi = [

@@ -38,6 +38,8 @@ const mockState = vi.hoisted(() => ({
   winningOutcome: 0n,
   version: 1n,
   secondaryVolume: 0n,
+  signalBasis: 1n,
+  reputationFinalized: false,
 }));
 
 vi.mock("@/lib/contracts", async (importOriginal) => {
@@ -69,53 +71,83 @@ vi.mock("wagmi", () => ({
         refetch: mockState.allowanceRefetch,
       };
     }
+    if (mockState.version === 4n) {
+      const values: Record<string, unknown> = {
+        VERSION: 4n,
+        topicId:
+          "0x1af0b65d7996fb7854a5f9ad28b95c38f8801e8b0a14b7db2a7c353f7f3d161f",
+        reputationRegistry: "0x0000000000000000000000000000000000000009",
+        reputationWeightedProbabilities: [6n * 10n ** 17n, 4n * 10n ** 17n],
+        reputationFinalized: mockState.reputationFinalized,
+        topics: [true, "Technology"],
+        effectiveScore: 5n * 10n ** 17n,
+        reputations: [5n * 10n ** 17n, 1n, 1n, 1n],
+      };
+      return {
+        data: values[functionName],
+        isError: false,
+        isLoading: false,
+        refetch: vi.fn(),
+      };
+    }
     return mockState.version === 2n || mockState.version === 3n
       ? { data: mockState.version, isError: false }
       : { data: undefined, isError: true };
   }),
-  useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
-    contracts.length === 2 && mockState.version === 3n
-      ? {
-          data: mockState.collateralMetadataLoading
-            ? undefined
-            : mockState.collateralMetadataError
-              ? [{ status: "failure" }, { result: 6 }]
-              : [
-                  { status: "success", result: mockState.collateralToken },
-                  {
-                    status: "success",
-                    result: mockState.collateralToken === zeroAddress ? 18 : 6,
-                  },
-                ],
-          isError: mockState.collateralMetadataError,
-          isLoading: mockState.collateralMetadataLoading,
-          refetch: vi.fn(),
-        }
-      : contracts.length === 1
+  useReadContracts: vi.fn(
+    ({ contracts }: { contracts: { functionName?: string }[] }) =>
+      contracts[0]?.functionName === "signalBasis"
         ? {
-            data: [{ result: 1n }],
-            isLoading: !mockState.quoteReady,
-            isSuccess: mockState.quoteReady,
+            data: contracts.map(() => ({
+              status: "success",
+              result: mockState.signalBasis,
+            })),
             refetch: vi.fn(),
           }
-        : contracts.length === 3 || contracts.length === 5
+        : contracts.length === 2 &&
+            (mockState.version === 3n || mockState.version === 4n)
           ? {
-              data: [
-                { result: mockState.shares },
-                { result: 0n },
-                { result: mockState.contribution },
-                ...(contracts.length === 5
-                  ? [{ result: 0n }, { result: 0n }]
-                  : []),
-              ],
+              data: mockState.collateralMetadataLoading
+                ? undefined
+                : mockState.collateralMetadataError
+                  ? [{ status: "failure" }, { result: 6 }]
+                  : [
+                      { status: "success", result: mockState.collateralToken },
+                      {
+                        status: "success",
+                        result:
+                          mockState.collateralToken === zeroAddress ? 18 : 6,
+                      },
+                    ],
+              isError: mockState.collateralMetadataError,
+              isLoading: mockState.collateralMetadataLoading,
               refetch: vi.fn(),
             }
-          : {
-              data: stateData(),
-              isError: mockState.marketReadError,
-              isLoading: false,
-              refetch: vi.fn(),
-            },
+          : contracts.length === 1
+            ? {
+                data: [{ result: 1n }],
+                isLoading: !mockState.quoteReady,
+                isSuccess: mockState.quoteReady,
+                refetch: vi.fn(),
+              }
+            : contracts.length === 3 || contracts.length === 5
+              ? {
+                  data: [
+                    { result: mockState.shares },
+                    { result: 0n },
+                    { result: mockState.contribution },
+                    ...(contracts.length === 5
+                      ? [{ result: 0n }, { result: 0n }]
+                      : []),
+                  ],
+                  refetch: vi.fn(),
+                }
+              : {
+                  data: stateData(),
+                  isError: mockState.marketReadError,
+                  isLoading: false,
+                  refetch: vi.fn(),
+                },
   ),
   useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
   usePublicClient: vi.fn(() => ({ getContractEvents: vi.fn() })),
@@ -199,6 +231,8 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.winningOutcome = 0n;
     mockState.version = 1n;
     mockState.secondaryVolume = 0n;
+    mockState.signalBasis = 1n;
+    mockState.reputationFinalized = false;
     writeContract.mockClear();
   });
 
@@ -208,6 +242,23 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("only offers V4 reputation finalization to wallets with signal basis", () => {
+    mockState.version = 4n;
+    mockState.account = "0x000000000000000000000000000000000000b0b0";
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByRole("button", { name: "Finalize my topic reputation" }),
+    ).toBeEnabled();
+
+    cleanup();
+    mockState.signalBasis = 0n;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.queryByRole("button", { name: "Finalize my topic reputation" }),
+    ).not.toBeInTheDocument();
   });
 
   it("uses a serializable bet-history query key", () => {

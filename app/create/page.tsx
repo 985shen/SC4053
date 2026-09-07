@@ -25,12 +25,21 @@ import {
   factoryAddress,
   factoryConfigurationError,
   erc20Abi,
+  reputationRegistryAbi,
   v3FactoryAbi,
   v3FactoryAddress,
   v4FactoryAbi,
   v4FactoryAddress,
   v2FactoryAddress,
 } from "@/lib/contracts";
+
+const V4_TOPICS = ["politics", "sports", "economics", "technology"].map(
+  (name) => ({
+    name,
+    id: keccak256(stringToBytes(name)),
+    label: `${name[0].toUpperCase()}${name.slice(1)}`,
+  }),
+);
 
 export default function Create() {
   const { address: account, chainId, isConnected } = useAccount();
@@ -66,6 +75,36 @@ export default function Create() {
     functionName: "allKnownTokens",
     query: { enabled: Boolean(collateralFactory) },
   });
+  const registry = useReadContract({
+    address: v4FactoryAddress,
+    abi: v4FactoryAbi,
+    functionName: "reputationRegistry",
+    query: { enabled: Boolean(v4FactoryAddress) },
+  });
+  const topicDetails = useReadContracts({
+    contracts: V4_TOPICS.map(({ id }) => ({
+      address: registry.data!,
+      abi: reputationRegistryAbi,
+      functionName: "topics" as const,
+      args: [id] as const,
+    })),
+    query: { enabled: Boolean(v4FactoryAddress && registry.data) },
+  });
+  const enabledTopics = V4_TOPICS.filter(
+    (_, index) =>
+      topicDetails.data?.[index]?.status === "success" &&
+      topicDetails.data[index].result[0],
+  );
+  const topicConfigurationUnavailable = Boolean(
+    v4FactoryAddress &&
+      (registry.isError ||
+        registry.isLoading ||
+        !registry.data ||
+        topicDetails.isError ||
+        topicDetails.isLoading ||
+        topicDetails.data?.some((result) => result.status === "failure") ||
+        !enabledTopics.length),
+  );
   const tokenDetails = useReadContracts({
     contracts: (knownTokens.data ?? []).flatMap((token) => [
       {
@@ -146,6 +185,14 @@ export default function Create() {
   useEffect(() => {
     if (receipt.isSuccess) void refetchAllowance();
   }, [receipt.isSuccess, refetchAllowance]);
+  useEffect(() => {
+    if (
+      enabledTopics.length &&
+      !enabledTopics.some(({ name }) => name === topic)
+    ) {
+      setTopic(enabledTopics[0].name);
+    }
+  }, [enabledTopics, topic]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -154,7 +201,8 @@ export default function Create() {
       !creationFactory ||
       !account ||
       !isSepolia ||
-      collateralConfigurationUnavailable
+      collateralConfigurationUnavailable ||
+      topicConfigurationUnavailable
     )
       return;
     const data = new FormData(event.currentTarget);
@@ -234,7 +282,8 @@ export default function Create() {
         setSubmittedTransaction({ hash: submittedHash, kind: "creation" }),
     };
     if (v4FactoryAddress) {
-      const topicId = keccak256(stringToBytes(topic));
+      const topicId = enabledTopics.find(({ name }) => name === topic)?.id;
+      if (!topicId) return;
       if (collateralToken === zeroAddress) {
         writeContract(
           {
@@ -348,6 +397,11 @@ export default function Create() {
         {collateralConfigurationLoading && (
           <p className="formMessage">Loading supported collateral tokens…</p>
         )}
+        {topicConfigurationUnavailable && (
+          <p className="formMessage error" role="alert">
+            Unable to load any enabled V4 forecasting topics.
+          </p>
+        )}
         <form onSubmit={submit}>
           <label>
             Market question
@@ -435,10 +489,11 @@ export default function Create() {
                 value={topic}
                 onChange={(event) => setTopic(event.target.value)}
               >
-                <option value="politics">Politics</option>
-                <option value="sports">Sports</option>
-                <option value="economics">Economics</option>
-                <option value="technology">Technology</option>
+                {enabledTopics.map(({ name, label }) => (
+                  <option value={name} key={name}>
+                    {label}
+                  </option>
+                ))}
               </select>
               <small>
                 Topic reputation changes only the forecast signal, never
@@ -529,7 +584,8 @@ export default function Create() {
               !isSepolia ||
               isPending ||
               needsApproval ||
-              collateralConfigurationUnavailable
+              collateralConfigurationUnavailable ||
+              topicConfigurationUnavailable
             }
           >
             {!isConnected
