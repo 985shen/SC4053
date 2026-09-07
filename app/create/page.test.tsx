@@ -13,6 +13,12 @@ const state = vi.hoisted(() => ({
   tokenDetailsError: false,
   tokenDetailsRefetch: vi.fn(),
   sportsTopicEnabled: true,
+  registryError: false,
+  registryLoading: false,
+  registryRefetch: vi.fn(),
+  topicsError: false,
+  topicsLoading: false,
+  topicsRefetch: vi.fn(),
   useV3: false,
   useV4: false,
   writeContract: vi.fn(),
@@ -63,13 +69,19 @@ vi.mock("wagmi", () => ({
         refetch: state.knownTokensRefetch,
       };
     }
-    return {
-      data:
-        functionName === "allowance"
-          ? state.allowance
-          : functionName === "reputationRegistry" && state.useV4
+    if (functionName === "reputationRegistry") {
+      return {
+        data:
+          state.useV4 && !state.registryLoading && !state.registryError
             ? "0x0000000000000000000000000000000000000006"
             : undefined,
+        isError: state.registryError,
+        isLoading: state.registryLoading,
+        refetch: state.registryRefetch,
+      };
+    }
+    return {
+      data: functionName === "allowance" ? state.allowance : undefined,
       isError: false,
       isLoading: false,
       refetch: vi.fn(),
@@ -79,19 +91,29 @@ vi.mock("wagmi", () => ({
     ({ contracts }: { contracts: { functionName: string }[] }) => ({
       data:
         contracts[0]?.functionName === "topics"
-          ? ["Politics", "Sports", "Economics", "Technology"].map((label) => ({
-              status: "success",
-              result: [label !== "Sports" || state.sportsTopicEnabled, label],
-            }))
+          ? state.topicsLoading
+            ? undefined
+            : ["Politics", "Sports", "Economics", "Technology"].map(
+                (label) => ({
+                  status: state.topicsError ? "failure" : "success",
+                  result: [
+                    label !== "Sports" || state.sportsTopicEnabled,
+                    label,
+                  ],
+                }),
+              )
           : state.tokenDetailsError
             ? [{ status: "failure" }, { status: "success", result: "kSGD" }]
             : [
                 { status: "success", result: [true, 6] },
                 { status: "success", result: "kSGD" },
               ],
-      isError: false,
-      isLoading: false,
-      refetch: state.tokenDetailsRefetch,
+      isError: contracts[0]?.functionName === "topics" && state.topicsError,
+      isLoading: contracts[0]?.functionName === "topics" && state.topicsLoading,
+      refetch:
+        contracts[0]?.functionName === "topics"
+          ? state.topicsRefetch
+          : state.tokenDetailsRefetch,
     }),
   ),
   useWriteContract: vi.fn(() => ({
@@ -136,6 +158,12 @@ describe("Create market", () => {
     state.useV3 = false;
     state.useV4 = false;
     state.sportsTopicEnabled = true;
+    state.registryError = false;
+    state.registryLoading = false;
+    state.registryRefetch.mockClear();
+    state.topicsError = false;
+    state.topicsLoading = false;
+    state.topicsRefetch.mockClear();
     state.writeContract.mockClear();
     state.knownTokensRefetch.mockClear();
     state.tokenDetailsRefetch.mockClear();
@@ -218,6 +246,30 @@ describe("Create market", () => {
     expect(
       screen.getByRole("option", { name: "Technology" }),
     ).toBeInTheDocument();
+  });
+
+  it("separates V4 topic loading from retryable failures", () => {
+    state.useV4 = true;
+    state.registryLoading = true;
+    render(<Create />);
+    expect(
+      screen.getByText("Loading V4 forecasting topics…"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("alert", { name: /forecasting topics/i }),
+    ).toBeNull();
+
+    cleanup();
+    state.registryLoading = false;
+    state.registryError = true;
+    render(<Create />);
+    expect(
+      screen.getByText("Unable to load V4 forecasting topics."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry forecasting topics" }),
+    );
+    expect(state.registryRefetch).toHaveBeenCalledOnce();
   });
 
   it("blocks creation and retries when the supported-token list fails", () => {

@@ -190,6 +190,16 @@ export function OnchainMarketDetail({
   const topic = topicDetails.data;
   const effectiveScore = effectiveScoreRead.data;
   const reputation = reputationRead.data;
+  const reputationMetadataFailed =
+    topicRead.isError || registryRead.isError || topicDetails.isError;
+  const reputationMetadataLoading =
+    !reputationMetadataFailed &&
+    (topicRead.isLoading ||
+      registryRead.isLoading ||
+      !topicId ||
+      !reputationRegistry ||
+      topicDetails.isLoading ||
+      !topic);
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
@@ -544,12 +554,34 @@ export function OnchainMarketDetail({
             aria-label="Reputation-weighted forecast signal"
           >
             <p>
-              REPUTATION-WEIGHTED FORECAST · {topic?.[1] ?? "Loading topic…"}
+              REPUTATION-WEIGHTED FORECAST ·{" "}
+              {topic?.[1] ??
+                (reputationMetadataFailed
+                  ? "Topic unavailable"
+                  : "Loading topic…")}
             </p>
             <p className="fine">
               This topic-specific signal is separate from the collateral-derived
               market price and never changes payouts.
             </p>
+            {reputationMetadataLoading && (
+              <p className="fine">Loading V4 topic metadata…</p>
+            )}
+            {reputationMetadataFailed && (
+              <div className="formMessage error" role="alert">
+                <p>Unable to load this market&apos;s V4 topic metadata.</p>
+                <button
+                  className="add"
+                  onClick={() => {
+                    void topicRead.refetch();
+                    void registryRead.refetch();
+                    void topicDetails.refetch();
+                  }}
+                >
+                  Retry topic metadata
+                </button>
+              </div>
+            )}
             {!weightedProbabilities && !weightedProbabilitiesRead.isError && (
               <p className="fine">Loading reputation-weighted forecast…</p>
             )}
@@ -578,7 +610,7 @@ export function OnchainMarketDetail({
                   </div>
                 );
               })}
-            {account && (
+            {account && !reputationMetadataFailed && (
               <>
                 <div className="info">
                   <div>
@@ -594,10 +626,15 @@ export function OnchainMarketDetail({
                   <div>
                     <span>Resolved forecasts</span>
                     <b>
-                      {reputation?.[2]?.toString() ?? "0"}{" "}
-                      {Number(reputation?.[2] ?? 0n) >= 5
-                        ? "· established"
-                        : "· developing"}
+                      {reputation
+                        ? `${reputation[2]} ${
+                            Number(reputation[2]) >= 5
+                              ? "· established"
+                              : "· developing"
+                          }`
+                        : reputationRead.isError
+                          ? "Unavailable"
+                          : "Loading…"}
                     </b>
                   </div>
                 </div>
@@ -609,6 +646,17 @@ export function OnchainMarketDetail({
                       onClick={() => effectiveScoreRead.refetch()}
                     >
                       Retry score
+                    </button>
+                  </div>
+                )}
+                {reputationRead.isError && (
+                  <div className="formMessage error" role="alert">
+                    <p>Unable to load your reputation history.</p>
+                    <button
+                      className="add"
+                      onClick={() => reputationRead.refetch()}
+                    >
+                      Retry reputation history
                     </button>
                   </div>
                 )}

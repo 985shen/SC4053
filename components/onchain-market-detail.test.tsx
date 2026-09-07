@@ -46,6 +46,12 @@ const mockState = vi.hoisted(() => ({
   effectiveScoreLoading: false,
   effectiveScoreError: false,
   effectiveScoreRefetch: vi.fn(),
+  reputationHistoryLoading: false,
+  reputationHistoryError: false,
+  reputationHistoryRefetch: vi.fn(),
+  reputationMetadataLoading: false,
+  reputationMetadataError: false,
+  reputationMetadataRefetch: vi.fn(),
   weightedForecastLoading: false,
   weightedForecastError: false,
   weightedForecastRefetch: vi.fn(),
@@ -92,6 +98,25 @@ vi.mock("wagmi", () => ({
         effectiveScore: 5n * 10n ** 17n,
         reputations: [5n * 10n ** 17n, 1n, 1n, 1n],
       };
+      if (
+        functionName === "topicId" ||
+        functionName === "reputationRegistry" ||
+        functionName === "topics"
+      ) {
+        return {
+          data:
+            mockState.reputationMetadataLoading ||
+            mockState.reputationMetadataError
+              ? undefined
+              : values[functionName],
+          isError: mockState.reputationMetadataError,
+          isLoading: mockState.reputationMetadataLoading,
+          isSuccess:
+            !mockState.reputationMetadataLoading &&
+            !mockState.reputationMetadataError,
+          refetch: mockState.reputationMetadataRefetch,
+        };
+      }
       if (functionName === "reputationWeightedProbabilities") {
         return {
           data: mockState.weightedForecastLoading
@@ -127,6 +152,21 @@ vi.mock("wagmi", () => ({
           isSuccess:
             !mockState.effectiveScoreLoading && !mockState.effectiveScoreError,
           refetch: mockState.effectiveScoreRefetch,
+        };
+      }
+      if (functionName === "reputations") {
+        return {
+          data:
+            mockState.reputationHistoryLoading ||
+            mockState.reputationHistoryError
+              ? undefined
+              : values[functionName],
+          isError: mockState.reputationHistoryError,
+          isLoading: mockState.reputationHistoryLoading,
+          isSuccess:
+            !mockState.reputationHistoryLoading &&
+            !mockState.reputationHistoryError,
+          refetch: mockState.reputationHistoryRefetch,
         };
       }
       return {
@@ -286,6 +326,12 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.effectiveScoreLoading = false;
     mockState.effectiveScoreError = false;
     mockState.effectiveScoreRefetch.mockClear();
+    mockState.reputationHistoryLoading = false;
+    mockState.reputationHistoryError = false;
+    mockState.reputationHistoryRefetch.mockClear();
+    mockState.reputationMetadataLoading = false;
+    mockState.reputationMetadataError = false;
+    mockState.reputationMetadataRefetch.mockClear();
     mockState.weightedForecastLoading = false;
     mockState.weightedForecastError = false;
     mockState.weightedForecastRefetch.mockClear();
@@ -372,6 +418,37 @@ describe("OnchainMarketDetail settlement", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry score" }));
     expect(mockState.effectiveScoreRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces retryable V4 topic metadata failures", () => {
+    mockState.version = 4n;
+    mockState.reputationMetadataError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText(/Topic unavailable/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load this market's V4 topic metadata."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry topic metadata" }),
+    );
+    expect(mockState.reputationMetadataRefetch).toHaveBeenCalled();
+  });
+
+  it("does not report unavailable reputation history as zero", () => {
+    mockState.version = 4n;
+    mockState.reputationHistoryError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getAllByText("Unavailable")).not.toHaveLength(0);
+    expect(screen.queryByText(/0 · developing/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load your reputation history."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry reputation history" }),
+    );
+    expect(mockState.reputationHistoryRefetch).toHaveBeenCalledOnce();
   });
 
   it("uses a serializable bet-history query key", () => {

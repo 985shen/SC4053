@@ -95,14 +95,24 @@ export default function Create() {
       topicDetails.data?.[index]?.status === "success" &&
       topicDetails.data[index].result[0],
   );
-  const topicConfigurationUnavailable = Boolean(
+  const topicConfigurationLoading = Boolean(
+    v4FactoryAddress &&
+      !registry.isError &&
+      (registry.isLoading ||
+        !registry.data ||
+        (!topicDetails.isError &&
+          (topicDetails.isLoading || !topicDetails.data))),
+  );
+  const topicConfigurationFailed = Boolean(
     v4FactoryAddress &&
       (registry.isError ||
-        registry.isLoading ||
-        !registry.data ||
         topicDetails.isError ||
-        topicDetails.isLoading ||
-        topicDetails.data?.some((result) => result.status === "failure") ||
+        topicDetails.data?.some((result) => result.status === "failure")),
+  );
+  const topicConfigurationUnavailable = Boolean(
+    v4FactoryAddress &&
+      (topicConfigurationLoading ||
+        topicConfigurationFailed ||
         !enabledTopics.length),
   );
   const tokenDetails = useReadContracts({
@@ -397,11 +407,32 @@ export default function Create() {
         {collateralConfigurationLoading && (
           <p className="formMessage">Loading supported collateral tokens…</p>
         )}
-        {topicConfigurationUnavailable && (
-          <p className="formMessage error" role="alert">
-            Unable to load any enabled V4 forecasting topics.
-          </p>
+        {topicConfigurationLoading && (
+          <p className="formMessage">Loading V4 forecasting topics…</p>
         )}
+        {topicConfigurationFailed && (
+          <div className="formMessage error" role="alert">
+            <p>Unable to load V4 forecasting topics.</p>
+            <button
+              className="add"
+              type="button"
+              onClick={() => {
+                void registry.refetch();
+                if (registry.data) void topicDetails.refetch();
+              }}
+            >
+              Retry forecasting topics
+            </button>
+          </div>
+        )}
+        {v4FactoryAddress &&
+          !topicConfigurationLoading &&
+          !topicConfigurationFailed &&
+          !enabledTopics.length && (
+            <p className="formMessage error" role="alert">
+              The V4 registry has no enabled forecasting topics.
+            </p>
+          )}
         <form onSubmit={submit}>
           <label>
             Market question
