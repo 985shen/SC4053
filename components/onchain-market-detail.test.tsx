@@ -66,6 +66,10 @@ vi.mock("@/components/v2-order-book", () => ({
   V2OrderBook: () => <p>V2 order book</p>,
 }));
 
+vi.mock("@/components/v5-resolution-voting", () => ({
+  V5ResolutionVoting: () => <p>V5 resolution voting</p>,
+}));
+
 vi.mock("wagmi", () => ({
   useAccount: vi.fn(() => ({
     address: mockState.account,
@@ -427,7 +431,7 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText(/Topic unavailable/)).toBeInTheDocument();
     expect(
-      screen.getByText("Unable to load this market's V4 topic metadata."),
+      screen.getByText("Unable to load this market's topic metadata."),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Retry topic metadata" }),

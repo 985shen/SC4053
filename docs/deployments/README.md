@@ -9,4 +9,7 @@ These reports preserve public deployment metadata, lifecycle results, spend acco
 - [V3](sepolia-v3.md)
 - [V4](sepolia-v4.md)
 
+V5 reputation-weighted resolution voting is currently local-only. No V5
+deployment address or public-network test is claimed here.
+
 The contracts are unaudited and intended only for Sepolia demonstration. Never use deployment wallets that hold real assets.
