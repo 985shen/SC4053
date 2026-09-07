@@ -16,7 +16,7 @@ contract DeployV3 {
     VmV3 private constant vm = VmV3(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function run() external returns (KronosightTestSGD token, PredictionMarketFactoryV3 factory) {
-        uint256 privateKey = vm.envUint("PRIVATE_KEY");
+        uint256 privateKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address deployer = vm.addr(privateKey);
         vm.startBroadcast(privateKey);
         token = new KronosightTestSGD(deployer);

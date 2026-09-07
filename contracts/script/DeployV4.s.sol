@@ -17,7 +17,7 @@ contract DeployV4 {
     VmV4Deploy private constant vm = VmV4Deploy(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function run() external returns (TopicReputationRegistryV4 registry, KronosightTestSGD token, PredictionMarketFactoryV4 factory) {
-        uint256 privateKey = vm.envUint("PRIVATE_KEY");
+        uint256 privateKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address deployer = vm.addr(privateKey);
         vm.startBroadcast(privateKey);
         registry = new TopicReputationRegistryV4(deployer);

@@ -81,7 +81,7 @@ Configure only the values needed for the selected workflow:
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect  | Public WalletConnect Cloud project ID                   |
 | `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC  | Credential-free public Sepolia endpoint                 |
 | `SEPOLIA_RPC_URL`                      | Deploying contracts     | HTTPS or WebSocket endpoint for Ethereum Sepolia        |
-| `DEPLOYER_PRIVATE_KEY`                 | Deploying V5            | Dedicated Sepolia-only deployment key                   |
+| `DEPLOYER_PRIVATE_KEY`                 | Deploying any version   | Dedicated Sepolia-only deployment key                   |
 | `CREATOR_PRIVATE_KEY`                  | V5 live testing         | Separate market-creator key                             |
 | `ARBITRATOR_PRIVATE_KEY`               | V5 live testing         | Separate independent-arbitrator key                     |
 | `PARTICIPANT_ONE_PRIVATE_KEY`          | V5 live testing         | First participant and voter key                         |
