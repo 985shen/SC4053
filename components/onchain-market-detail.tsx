@@ -551,20 +551,34 @@ export function OnchainMarketDetail({
               This topic-specific signal is separate from the collateral-derived
               market price and never changes payouts.
             </p>
-            {outcomes.map((name, index) => {
-              const probability =
-                Number((weightedProbabilities?.[index] ?? 0n) / 10n ** 14n) /
-                100;
-              return (
-                <div className="chartRow" key={name}>
-                  <b>{name}</b>
-                  <div className="bar">
-                    <i style={{ width: `${probability}%` }} />
+            {!weightedProbabilities && !weightedProbabilitiesRead.isError && (
+              <p className="fine">Loading reputation-weighted forecast…</p>
+            )}
+            {weightedProbabilitiesRead.isError && (
+              <div className="formMessage error" role="alert">
+                <p>Unable to load the reputation-weighted forecast.</p>
+                <button
+                  className="add"
+                  onClick={() => weightedProbabilitiesRead.refetch()}
+                >
+                  Retry forecast
+                </button>
+              </div>
+            )}
+            {weightedProbabilities &&
+              outcomes.map((name, index) => {
+                const probability =
+                  Number(weightedProbabilities[index] / 10n ** 14n) / 100;
+                return (
+                  <div className="chartRow" key={name}>
+                    <b>{name}</b>
+                    <div className="bar">
+                      <i style={{ width: `${probability}%` }} />
+                    </div>
+                    <strong>{probability.toFixed(2)}%</strong>
                   </div>
-                  <strong>{probability.toFixed(2)}%</strong>
-                </div>
-              );
-            })}
+                );
+              })}
             {account && (
               <div className="info">
                 <div>

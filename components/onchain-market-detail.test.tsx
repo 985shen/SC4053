@@ -40,6 +40,9 @@ const mockState = vi.hoisted(() => ({
   secondaryVolume: 0n,
   signalBasis: 1n,
   reputationFinalized: false,
+  weightedForecastLoading: false,
+  weightedForecastError: false,
+  weightedForecastRefetch: vi.fn(),
 }));
 
 vi.mock("@/lib/contracts", async (importOriginal) => {
@@ -83,6 +86,16 @@ vi.mock("wagmi", () => ({
         effectiveScore: 5n * 10n ** 17n,
         reputations: [5n * 10n ** 17n, 1n, 1n, 1n],
       };
+      if (functionName === "reputationWeightedProbabilities") {
+        return {
+          data: mockState.weightedForecastLoading
+            ? undefined
+            : values[functionName],
+          isError: mockState.weightedForecastError,
+          isLoading: mockState.weightedForecastLoading,
+          refetch: mockState.weightedForecastRefetch,
+        };
+      }
       return {
         data: values[functionName],
         isError: false,
@@ -233,6 +246,9 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.secondaryVolume = 0n;
     mockState.signalBasis = 1n;
     mockState.reputationFinalized = false;
+    mockState.weightedForecastLoading = false;
+    mockState.weightedForecastError = false;
+    mockState.weightedForecastRefetch.mockClear();
     writeContract.mockClear();
   });
 
@@ -259,6 +275,27 @@ describe("OnchainMarketDetail settlement", () => {
     expect(
       screen.queryByRole("button", { name: "Finalize my topic reputation" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not present an unavailable V4 forecast as zero probabilities", () => {
+    mockState.version = 4n;
+    mockState.weightedForecastLoading = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByText("Loading reputation-weighted forecast…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("0.00%")).not.toBeInTheDocument();
+
+    cleanup();
+    mockState.weightedForecastLoading = false;
+    mockState.weightedForecastError = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.getByText("Unable to load the reputation-weighted forecast."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry forecast" }));
+    expect(mockState.weightedForecastRefetch).toHaveBeenCalledOnce();
   });
 
   it("uses a serializable bet-history query key", () => {
