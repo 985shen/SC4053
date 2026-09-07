@@ -120,6 +120,69 @@ contract PredictionMarketV5VotingTest {
         market.revealVote(0, keccak256("copied"));
     }
 
+    function testCommitmentIsDomainSeparatedAndMayBeReplaced() public {
+        bytes32 firstSalt = keccak256("first");
+        bytes32 replacementSalt = keccak256("replacement");
+        bytes32 commitment = market.voteCommitment(VOTER_ONE, 0, firstSalt);
+        assertEq(uint256(commitment), uint256(keccak256(abi.encode(address(market), VOTER_ONE, 0, firstSalt))));
+        require(commitment != market.voteCommitment(VOTER_TWO, 0, firstSalt), "voter domain missing");
+        require(commitment != market.voteCommitment(VOTER_ONE, 1, firstSalt), "outcome domain missing");
+
+        vm.warp(resolutionTime - 1);
+        vm.prank(VOTER_ONE);
+        vm.expectRevert(PredictionMarketV5.VotingUnavailable.selector);
+        market.commitVote(commitment);
+
+        vm.warp(resolutionTime);
+        vm.prank(VOTER_ONE);
+        vm.expectRevert(PredictionMarketV5.InvalidCommitment.selector);
+        market.commitVote(bytes32(0));
+        vm.prank(VOTER_ONE);
+        market.commitVote(commitment);
+        bytes32 replacement = market.voteCommitment(VOTER_ONE, 1, replacementSalt);
+        vm.prank(VOTER_ONE);
+        market.commitVote(replacement);
+        assertEq(uint256(market.voteCommitments(VOTER_ONE)), uint256(replacement));
+
+        vm.warp(resolutionTime + market.COMMIT_PERIOD());
+        vm.prank(VOTER_ONE);
+        vm.expectRevert(PredictionMarketV5.VotingUnavailable.selector);
+        market.commitVote(replacement);
+        vm.prank(VOTER_ONE);
+        market.revealVote(1, replacementSalt);
+        vm.prank(VOTER_ONE);
+        vm.expectRevert(PredictionMarketV5.AlreadyVoted.selector);
+        market.revealVote(1, replacementSalt);
+    }
+
+    function testCreatorAndArbitratorCannotVoteDespiteReputationAndExposure() public {
+        _seedReputation(address(this), 1e18);
+        _seedReputation(ARBITRATOR, 1e18);
+        vm.deal(ARBITRATOR, 1 ether);
+        market.buy{value: 0.01 ether}(0, 0);
+        vm.prank(ARBITRATOR);
+        market.buy{value: 0.01 ether}(0, 0);
+
+        vm.warp(resolutionTime);
+        vm.expectRevert(PredictionMarketV5.IneligibleVoter.selector);
+        market.commitVote(bytes32(uint256(1)));
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarketV5.IneligibleVoter.selector);
+        market.commitVote(bytes32(uint256(2)));
+    }
+
+    function testRevealWindowEndsExactlyAtDeadline() public {
+        bytes32 salt = keccak256("deadline");
+        bytes32 commitment = market.voteCommitment(VOTER_ONE, 0, salt);
+        vm.warp(resolutionTime);
+        vm.prank(VOTER_ONE);
+        market.commitVote(commitment);
+        vm.warp(resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD());
+        vm.prank(VOTER_ONE);
+        vm.expectRevert(PredictionMarketV5.VotingUnavailable.selector);
+        market.revealVote(0, salt);
+    }
+
     function testRevealedVoteIsCappedAndDisputeRequiresArbitrator() public {
         bytes32 salt = keccak256("cap");
         bytes32 secondSalt = keccak256("second");
@@ -147,6 +210,47 @@ contract PredictionMarketV5VotingTest {
         assertEq(market.winningOutcome(), 1);
     }
 
+    function testDisputeRequiresRevealedVoterAndBlocksUndisputedFinalization() public {
+        bytes32 saltOne = keccak256("dispute-one");
+        bytes32 saltTwo = keccak256("dispute-two");
+        bytes32 commitmentOne = market.voteCommitment(VOTER_ONE, 0, saltOne);
+        bytes32 commitmentTwo = market.voteCommitment(VOTER_TWO, 0, saltTwo);
+        vm.warp(resolutionTime);
+        vm.prank(VOTER_ONE);
+        market.commitVote(commitmentOne);
+        vm.prank(VOTER_TWO);
+        market.commitVote(commitmentTwo);
+        vm.warp(resolutionTime + market.COMMIT_PERIOD());
+        vm.prank(VOTER_ONE);
+        market.revealVote(0, saltOne);
+        vm.prank(VOTER_TWO);
+        market.revealVote(0, saltTwo);
+        vm.warp(resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD());
+        market.tallyVotes();
+
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarketV5.DisputeUnavailable.selector);
+        market.resolveDispute(0);
+        vm.prank(OUTSIDER);
+        vm.expectRevert(PredictionMarketV5.IneligibleVoter.selector);
+        market.disputeVoteResult();
+        vm.expectRevert(PredictionMarketV5.DisputeUnavailable.selector);
+        market.finalizeVoteResult();
+        vm.prank(VOTER_TWO);
+        market.disputeVoteResult();
+        vm.prank(VOTER_ONE);
+        vm.expectRevert(PredictionMarketV5.DisputeUnavailable.selector);
+        market.disputeVoteResult();
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarketV5.DisputeUnavailable.selector);
+        market.resolveDispute(2);
+        vm.prank(ARBITRATOR);
+        market.resolveDispute(0);
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarketV5.VotingUnavailable.selector);
+        market.resolveDispute(0);
+    }
+
     function testNoQuorumFallsBackToPermissionlessCancellation() public {
         vm.warp(resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD());
         vm.expectRevert(PredictionMarketV5.QuorumNotMet.selector);
@@ -157,6 +261,7 @@ contract PredictionMarketV5VotingTest {
             resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD() + market.DISPUTE_PERIOD()
                 + market.GRACE_PERIOD()
         );
+        vm.prank(OUTSIDER);
         market.cancel();
         assertEq(uint256(market.status()), uint256(PredictionMarketV5.Status.Cancelled));
     }
