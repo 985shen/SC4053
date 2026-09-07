@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { appChainLabel } from "@/lib/chain";
 import { use, useState } from "react";
 import { isAddress, parseEther } from "viem";
 import { WalletButton } from "@/components/wallet-button";
@@ -37,7 +38,7 @@ export default function Detail({
         <Link href="/">← All markets</Link>
         <span className="network">
           <i />
-          Sepolia
+          {appChainLabel}
         </span>
         <WalletButton />
       </nav>
@@ -141,7 +142,8 @@ export default function Detail({
               Demo only
             </button>
             <p className="fine">
-              Deploy and configure a factory to trade live Sepolia markets.
+              Deploy and configure a factory to trade live {appChainLabel}{" "}
+              markets.
             </p>
           </aside>
         </div>

@@ -14,7 +14,7 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { appChain } from "@/lib/chain";
 import { v5MarketAbi } from "@/lib/contracts";
 
 export function V5ResolutionVoting({
@@ -158,7 +158,7 @@ export function V5ResolutionVoting({
       | "finalizeVoteResult"
       | "resolveDispute",
   ) {
-    if (!account || chainId !== sepolia.id) return;
+    if (!account || chainId !== appChain.id) return;
     const args =
       functionName === "commitVote"
         ? ([computedCommitment!] as const)
@@ -172,7 +172,7 @@ export function V5ResolutionVoting({
       abi: v5MarketAbi,
       functionName,
       args: args as never,
-      chainId: sepolia.id,
+      chainId: appChain.id,
     });
   }
 

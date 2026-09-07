@@ -215,6 +215,10 @@ These commands must not use `SEPOLIA_RPC_URL` or `--broadcast`. A developer who
 needs a multi-transaction node smoke test may separately deploy to a disposable
 localhost Anvil chain (chain ID `31337`) using only Anvil's generated accounts;
 that smoke test is optional and does not replace the deterministic Foundry suite.
+Set `NEXT_PUBLIC_LOCAL_RPC_URL=http://127.0.0.1:8545` while running that smoke
+test. This opt-in switches the browser from Sepolia to the local Anvil chain;
+leave it unset for normal Sepolia operation. Configure only localhost factory
+addresses in the same shell and discard the chain and generated keys afterward.
 
 ## V5 reputation-weighted resolution voting
 

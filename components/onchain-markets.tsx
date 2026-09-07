@@ -15,6 +15,7 @@ import {
   v4MarketAbi,
   v5MarketAbi,
 } from "@/lib/contracts";
+import { appChainLabel } from "@/lib/chain";
 
 type MarketFilter = "All" | "Open" | "Closed";
 
@@ -107,8 +108,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   const collateralSymbols = useReadContracts({
     contracts: collateralEntries.flatMap((_, index) => {
       const token = collateralMetadata.data?.[index * 2]?.result as
-        | `0x${string}`
-        | undefined;
+        `0x${string}` | undefined;
       return token && token !== zeroAddress
         ? [{ address: token, abi: erc20Abi, functionName: "symbol" as const }]
         : [];
@@ -143,7 +143,8 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (!configuredFactories.length) {
     return (
       <p className="chainNotice">
-        Demo catalog · configure a Sepolia factory address to load live markets.
+        Demo catalog · configure a {appChainLabel} factory address to load live
+        markets.
       </p>
     );
   }
@@ -153,14 +154,14 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (factoryReadFailed)
     return (
       <div className="chainNotice" role="alert">
-        <p>Unable to load the configured factory from Sepolia.</p>
+        <p>Unable to load the configured factory from {appChainLabel}.</p>
         <button className="add" onClick={() => factories.refetch()}>
           Retry
         </button>
       </div>
     );
   if (factories.isLoading)
-    return <p className="chainNotice">Loading Sepolia markets…</p>;
+    return <p className="chainNotice">Loading {appChainLabel} markets…</p>;
   if (!marketEntries.length)
     return (
       <p className="chainNotice">
@@ -174,7 +175,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (marketReadFailed)
     return (
       <div className="chainNotice" role="alert">
-        <p>Some market details could not be loaded from Sepolia.</p>
+        <p>Some market details could not be loaded from {appChainLabel}.</p>
         <button className="add" onClick={() => markets.refetch()}>
           Retry
         </button>
@@ -188,7 +189,10 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (v3CollateralReadFailed)
     return (
       <div className="chainNotice" role="alert">
-        <p>Some V3–V5 collateral details could not be loaded from Sepolia.</p>
+        <p>
+          Some V3–V5 collateral details could not be loaded from {appChainLabel}
+          .
+        </p>
         <button className="add" onClick={() => collateralMetadata.refetch()}>
           Retry
         </button>
@@ -224,27 +228,20 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
           const offset = index * 9;
           const question = markets.data?.[offset]?.result as string | undefined;
           const outcomes = markets.data?.[offset + 1]?.result as
-            | string[]
-            | undefined;
+            string[] | undefined;
           const collateral = markets.data?.[offset + 2]?.result as
-            | bigint
-            | undefined;
+            bigint | undefined;
           const closeTime = markets.data?.[offset + 3]?.result as
-            | bigint
-            | undefined;
+            bigint | undefined;
           const resolutionTime = markets.data?.[offset + 4]?.result as
-            | bigint
-            | undefined;
+            bigint | undefined;
           const status = Number(markets.data?.[offset + 5]?.result ?? 0);
           const probabilities = markets.data?.[offset + 6]?.result as
-            | bigint[]
-            | undefined;
+            bigint[] | undefined;
           const totalBets = markets.data?.[offset + 7]?.result as
-            | bigint
-            | undefined;
+            bigint | undefined;
           const gracePeriod = markets.data?.[offset + 8]?.result as
-            | bigint
-            | undefined;
+            bigint | undefined;
           const versionLabel =
             version === "v5"
               ? "V5"
@@ -265,8 +262,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
           const token =
             version === "v3" || version === "v4" || version === "v5"
               ? (collateralMetadata.data?.[collateralIndex * 2]?.result as
-                  | `0x${string}`
-                  | undefined)
+                  `0x${string}` | undefined)
               : undefined;
           const decimals =
             version === "v3" || version === "v4" || version === "v5"
@@ -285,8 +281,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
           const symbol =
             token && token !== zeroAddress
               ? ((collateralSymbols.data?.[tokenIndex]?.result as
-                  | string
-                  | undefined) ?? "ERC-20")
+                  string | undefined) ?? "ERC-20")
               : "ETH";
           const tradingClosed = closeTime
             ? now >= Number(closeTime) * 1000

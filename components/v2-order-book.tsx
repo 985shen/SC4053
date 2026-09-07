@@ -17,7 +17,7 @@ import {
   useWatchContractEvent,
   useWriteContract,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { appChain, appChainLabel } from "@/lib/chain";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
 import {
   erc20Abi,
@@ -235,7 +235,7 @@ export function V2OrderBook({
     );
     return () => window.clearTimeout(timeout);
   }, [now, visibleOrders]);
-  const isSepolia = chainId === sepolia.id;
+  const isSepolia = chainId === appChain.id;
 
   function createOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -259,7 +259,7 @@ export function V2OrderBook({
         abi,
         functionName: "createSellOrder",
         args: [BigInt(selectedOutcome), shares, priceWad, expiry],
-        chainId: sepolia.id,
+        chainId: appChain.id,
       });
     } catch (caught) {
       setOrderError(
@@ -285,7 +285,7 @@ export function V2OrderBook({
           abi: erc20Abi,
           functionName: "approve",
           args: [address, payment],
-          chainId: sepolia.id,
+          chainId: appChain.id,
         });
       } else {
         writeContract(
@@ -296,14 +296,14 @@ export function V2OrderBook({
                 functionName: "fillSellOrder",
                 args: [order.id, shares, payment, deadline],
                 value: payment,
-                chainId: sepolia.id,
+                chainId: appChain.id,
               }
             : {
                 address,
                 abi: v3MarketAbi,
                 functionName: "fillSellOrderToken",
                 args: [order.id, shares, payment, deadline],
-                chainId: sepolia.id,
+                chainId: appChain.id,
               },
         );
       }
@@ -322,7 +322,7 @@ export function V2OrderBook({
       abi,
       functionName,
       args: [orderId],
-      chainId: sepolia.id,
+      chainId: appChain.id,
     });
   }
 
@@ -330,8 +330,8 @@ export function V2OrderBook({
     <div className="chart orderBook">
       <p>{version.toUpperCase()} ON-CHAIN SELL ORDERS</p>
       <p className="fine">
-        Orders and escrow are stored by this Sepolia contract. No database is
-        required to fill or cancel them.
+        Orders and escrow are stored by this {appChainLabel} contract. No
+        database is required to fill or cancel them.
       </p>
       {!tradingClosed && (
         <form onSubmit={createOrder} className="orderForm">
@@ -384,7 +384,7 @@ export function V2OrderBook({
       {orders.isLoading && <p className="fine">Loading on-chain orders…</p>}
       {orders.isError && (
         <div role="alert" className="formMessage error">
-          Unable to reconstruct the order book from Sepolia.
+          Unable to reconstruct the order book from {appChainLabel}.
           <button className="add" onClick={() => orders.refetch()}>
             Retry
           </button>
@@ -482,7 +482,7 @@ export function V2OrderBook({
               address,
               abi,
               functionName: "claimProceeds",
-              chainId: sepolia.id,
+              chainId: appChain.id,
             })
           }
         >

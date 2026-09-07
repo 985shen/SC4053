@@ -18,7 +18,7 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { appChain, appChainLabel, transactionExplorerUrl } from "@/lib/chain";
 import { WalletButton } from "@/components/wallet-button";
 import {
   factoryAbi,
@@ -59,7 +59,7 @@ export default function Create() {
   const receipt = useWaitForTransactionReceipt({
     hash: submittedTransaction?.hash,
   });
-  const isSepolia = chainId === sepolia.id;
+  const isSepolia = chainId === appChain.id;
   const creationFactory =
     v5FactoryAddress ??
     v4FactoryAddress ??
@@ -114,23 +114,23 @@ export default function Create() {
   );
   const topicConfigurationLoading = Boolean(
     (v5FactoryAddress || v4FactoryAddress) &&
-      !registry.isError &&
-      (registry.isLoading ||
-        !registry.data ||
-        (!topicDetails.isError &&
-          (topicDetails.isLoading || !topicDetails.data))),
+    !registry.isError &&
+    (registry.isLoading ||
+      !registry.data ||
+      (!topicDetails.isError &&
+        (topicDetails.isLoading || !topicDetails.data))),
   );
   const topicConfigurationFailed = Boolean(
     (v5FactoryAddress || v4FactoryAddress) &&
-      (registry.isError ||
-        topicDetails.isError ||
-        topicDetails.data?.some((result) => result.status === "failure")),
+    (registry.isError ||
+      topicDetails.isError ||
+      topicDetails.data?.some((result) => result.status === "failure")),
   );
   const topicConfigurationUnavailable = Boolean(
     (v5FactoryAddress || v4FactoryAddress) &&
-      (topicConfigurationLoading ||
-        topicConfigurationFailed ||
-        !enabledTopics.length),
+    (topicConfigurationLoading ||
+      topicConfigurationFailed ||
+      !enabledTopics.length),
   );
   const tokenDetails = useReadContracts({
     contracts: (knownTokens.data ?? []).flatMap((token) => [
@@ -147,22 +147,22 @@ export default function Create() {
   const knownTokensFailed = Boolean(collateralFactory && knownTokens.isError);
   const knownTokensLoading = Boolean(
     collateralFactory &&
-      !knownTokensFailed &&
-      (knownTokens.isLoading || knownTokens.data === undefined),
+    !knownTokensFailed &&
+    (knownTokens.isLoading || knownTokens.data === undefined),
   );
   const tokenDetailsFailed = Boolean(
     collateralFactory &&
-      knownTokens.data?.length &&
-      (tokenDetails.isError ||
-        tokenDetails.data?.some((result) => result.status === "failure")),
+    knownTokens.data?.length &&
+    (tokenDetails.isError ||
+      tokenDetails.data?.some((result) => result.status === "failure")),
   );
   const tokenDetailsLoading = Boolean(
     collateralFactory &&
-      knownTokens.data?.length &&
-      !tokenDetailsFailed &&
-      (tokenDetails.isLoading ||
-        !tokenDetails.data ||
-        tokenDetails.data.length !== knownTokens.data.length * 2),
+    knownTokens.data?.length &&
+    !tokenDetailsFailed &&
+    (tokenDetails.isLoading ||
+      !tokenDetails.data ||
+      tokenDetails.data.length !== knownTokens.data.length * 2),
   );
   const collateralConfigurationLoading =
     knownTokensLoading || tokenDetailsLoading;
@@ -175,14 +175,12 @@ export default function Create() {
   const selectedConfig =
     selectedIndex >= 0
       ? (tokenDetails.data?.[selectedIndex * 2]?.result as
-          | readonly [boolean, number]
-          | undefined)
+          readonly [boolean, number] | undefined)
       : undefined;
   const selectedSymbol =
     selectedIndex >= 0
       ? (tokenDetails.data?.[selectedIndex * 2 + 1]?.result as
-          | string
-          | undefined)
+          string | undefined)
       : "ETH";
   const parsedLiquidity = useMemo(() => {
     try {
@@ -319,7 +317,7 @@ export default function Create() {
             functionName: "createNativeMarket",
             args: [...commonArgs, topicId],
             value: liquidity,
-            chainId: sepolia.id,
+            chainId: appChain.id,
           },
           submissionOptions,
         );
@@ -330,7 +328,7 @@ export default function Create() {
             abi: reputationFactoryAbi,
             functionName: "createTokenMarket",
             args: [...commonArgs, topicId, collateralToken, liquidity],
-            chainId: sepolia.id,
+            chainId: appChain.id,
           },
           submissionOptions,
         );
@@ -344,7 +342,7 @@ export default function Create() {
             functionName: "createNativeMarket",
             args: commonArgs,
             value: liquidity,
-            chainId: sepolia.id,
+            chainId: appChain.id,
           },
           submissionOptions,
         );
@@ -355,7 +353,7 @@ export default function Create() {
             abi: v3FactoryAbi,
             functionName: "createTokenMarket",
             args: [...commonArgs, collateralToken, liquidity],
-            chainId: sepolia.id,
+            chainId: appChain.id,
           },
           submissionOptions,
         );
@@ -368,7 +366,7 @@ export default function Create() {
           functionName: "createMarket",
           args: commonArgs,
           value: liquidity,
-          chainId: sepolia.id,
+          chainId: appChain.id,
         },
         submissionOptions,
       );
@@ -384,7 +382,7 @@ export default function Create() {
         <Link href="/">Markets</Link>
         <span className="network">
           <i />
-          Sepolia
+          {appChainLabel}
         </span>
         <WalletButton />
       </nav>
@@ -561,14 +559,12 @@ export default function Create() {
                   setCollateralToken(event.target.value as Address)
                 }
               >
-                <option value={zeroAddress}>Sepolia ETH</option>
+                <option value={zeroAddress}>{appChainLabel} ETH</option>
                 {(knownTokens.data ?? []).map((token, index) => {
                   const config = tokenDetails.data?.[index * 2]?.result as
-                    | readonly [boolean, number]
-                    | undefined;
+                    readonly [boolean, number] | undefined;
                   const symbol = tokenDetails.data?.[index * 2 + 1]?.result as
-                    | string
-                    | undefined;
+                    string | undefined;
                   return config?.[0] ? (
                     <option value={token} key={token}>
                       {symbol ?? token}
@@ -608,7 +604,7 @@ export default function Create() {
                     abi: erc20Abi,
                     functionName: "approve",
                     args: [collateralFactory, parsedLiquidity],
-                    chainId: sepolia.id,
+                    chainId: appChain.id,
                   },
                   {
                     onSuccess: (submittedHash) =>
@@ -640,7 +636,7 @@ export default function Create() {
             {!isConnected
               ? "Connect wallet to create"
               : !isSepolia
-                ? "Switch wallet to Sepolia"
+                ? `Switch wallet to ${appChainLabel}`
                 : isPending
                   ? "Confirm in wallet…"
                   : "Create market"}
@@ -655,13 +651,17 @@ export default function Create() {
               {submittedTransaction.kind === "approval"
                 ? "Approval submitted: "
                 : "Market creation submitted: "}
-              <a
-                href={`https://sepolia.etherscan.io/tx/${submittedTransaction.hash}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                view on Etherscan
-              </a>
+              {transactionExplorerUrl(submittedTransaction.hash) ? (
+                <a
+                  href={transactionExplorerUrl(submittedTransaction.hash)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  view on Etherscan
+                </a>
+              ) : (
+                "local transaction"
+              )}
             </p>
           )}
           {receipt.isSuccess && submittedTransaction?.kind === "approval" && (

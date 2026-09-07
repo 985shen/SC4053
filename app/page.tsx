@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { appChainLabel, isLocalChain } from "@/lib/chain";
 import { WalletButton } from "@/components/wallet-button";
 import { MarketCard } from "@/components/market-card";
 import { OnchainMarkets } from "@/components/onchain-markets";
@@ -24,7 +25,7 @@ export default function Home() {
         </div>
         <span className="network">
           <i />
-          Sepolia
+          {appChainLabel}
         </span>
         <WalletButton />
       </nav>
@@ -90,7 +91,11 @@ export default function Home() {
       </section>
       <footer>
         <span>◈ Kronosight</span>
-        <p>Built for Sepolia. Test ETH only — no real funds.</p>
+        <p>
+          Built for {appChainLabel}.{" "}
+          {isLocalChain ? "Disposable local" : "Test"}
+          ETH only — no real funds.
+        </p>
       </footer>
     </main>
   );

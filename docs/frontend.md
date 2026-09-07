@@ -97,3 +97,9 @@ Next.js embeds public variables in browser code. See the
 [quick start](../README.md#quick-start), and the
 [V4 deployment report](deployments/sepolia-v4.md) for verified addresses and
 public live-test evidence.
+
+For an isolated browser smoke test, set
+`NEXT_PUBLIC_LOCAL_RPC_URL=http://127.0.0.1:8545`. This development-only override
+uses a disposable Anvil chain with chain ID `31337` instead of Sepolia. Configure
+only localhost factory addresses in that shell, use Anvil-generated accounts,
+and discard the chain afterward.

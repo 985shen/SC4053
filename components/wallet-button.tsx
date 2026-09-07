@@ -1,7 +1,7 @@
 "use client";
 
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { appChain, appChainLabel } from "@/lib/chain";
 
 function connectorLabel(id: string, name: string) {
   if (id === "injected") return "Browser wallet";
@@ -14,13 +14,13 @@ export function WalletButton() {
   const { connectors, connect, error, isPending, variables } = useConnect();
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
-  if (isConnected && chainId !== sepolia.id)
+  if (isConnected && chainId !== appChain.id)
     return (
       <button
         className="wallet warn"
-        onClick={() => switchChain({ chainId: sepolia.id })}
+        onClick={() => switchChain({ chainId: appChain.id })}
       >
-        Switch to Sepolia
+        Switch to {appChainLabel}
       </button>
     );
   if (isConnected)

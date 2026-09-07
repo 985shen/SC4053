@@ -51,10 +51,10 @@ export const v5FactoryAddress: Address | undefined = v5FactoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
   (configuredFactoryAddress && !factoryAddresses.length) ||
-    (configuredV2FactoryAddress && !v2FactoryAddresses.length) ||
-    (configuredV3FactoryAddress && !v3FactoryAddresses.length) ||
-    (configuredV4FactoryAddress && !v4FactoryAddresses.length) ||
-    (configuredV5FactoryAddress && !v5FactoryAddresses.length),
+  (configuredV2FactoryAddress && !v2FactoryAddresses.length) ||
+  (configuredV3FactoryAddress && !v3FactoryAddresses.length) ||
+  (configuredV4FactoryAddress && !v4FactoryAddresses.length) ||
+  (configuredV5FactoryAddress && !v5FactoryAddresses.length),
 );
 
 export type ContractVersion = "v1" | "v2" | "v3" | "v4" | "v5";

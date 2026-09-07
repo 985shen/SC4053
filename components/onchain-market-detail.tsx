@@ -18,7 +18,7 @@ import {
   useWriteContract,
 } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
-import { sepolia } from "wagmi/chains";
+import { appChain, appChainLabel, transactionExplorerUrl } from "@/lib/chain";
 import {
   erc20Abi,
   marketAbi,
@@ -149,10 +149,10 @@ export function OnchainMarketDetail({
   });
   const tokenAllowanceRequired = Boolean(
     account &&
-      (detectedVersion === "v3" ||
-        detectedVersion === "v4" ||
-        detectedVersion === "v5") &&
-      collateralToken !== zeroAddress,
+    (detectedVersion === "v3" ||
+      detectedVersion === "v4" ||
+      detectedVersion === "v5") &&
+    collateralToken !== zeroAddress,
   );
   const tokenAllowanceFailed = tokenAllowanceRequired && tokenAllowance.isError;
   const tokenAllowanceLoading =
@@ -251,7 +251,7 @@ export function OnchainMarketDetail({
       !reputationRegistry ||
       topicDetails.isLoading ||
       !topic);
-  const publicClient = usePublicClient({ chainId: sepolia.id });
+  const publicClient = usePublicClient({ chainId: appChain.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
   const market = useReadContracts({
@@ -324,8 +324,8 @@ export function OnchainMarketDetail({
     query: {
       enabled: Boolean(
         account &&
-          (detectedVersion === "v4" || detectedVersion === "v5") &&
-          outcomes.length,
+        (detectedVersion === "v4" || detectedVersion === "v5") &&
+        outcomes.length,
       ),
     },
   });
@@ -404,9 +404,9 @@ export function OnchainMarketDetail({
     args: account && topicId ? { account, topicId } : undefined,
     enabled: Boolean(
       (detectedVersion === "v4" || detectedVersion === "v5") &&
-        account &&
-        topicId &&
-        reputationRegistry,
+      account &&
+      topicId &&
+      reputationRegistry,
     ),
     onLogs: () => {
       void effectiveScoreRead.refetch();
@@ -450,7 +450,7 @@ export function OnchainMarketDetail({
     (tokenAllowance.data as bigint) < investment;
   const isArbitrator = account?.toLowerCase() === arbitrator?.toLowerCase();
   const isCreator = account?.toLowerCase() === creator?.toLowerCase();
-  const isSepolia = chainId === sepolia.id;
+  const isSepolia = chainId === appChain.id;
   const [now, setNow] = useState(() => Date.now());
   const cancellationTime =
     detectedVersion === "v5"
@@ -483,8 +483,7 @@ export function OnchainMarketDetail({
   const winningShares =
     ((positions.data?.[winningOutcome]?.result as bigint | undefined) ?? 0n) +
     ((positions.data?.[outcomes.length + 1 + winningOutcome]?.result as
-      | bigint
-      | undefined) ?? 0n);
+      bigint | undefined) ?? 0n);
   const contribution =
     (positions.data?.[outcomes.length]?.result as bigint | undefined) ?? 0n;
   const participantClaimable =
@@ -531,7 +530,7 @@ export function OnchainMarketDetail({
                     : v3MarketAbi,
               functionName: "buyToken",
               args: [BigInt(outcome), investment, minShares],
-              chainId: sepolia.id,
+              chainId: appChain.id,
             }
           : {
               address,
@@ -539,7 +538,7 @@ export function OnchainMarketDetail({
               functionName,
               args: [BigInt(outcome), minShares],
               value: investment,
-              chainId: sepolia.id,
+              chainId: appChain.id,
             },
       );
     } else if (functionName === "finalizeReputation") {
@@ -548,7 +547,7 @@ export function OnchainMarketDetail({
         abi: v4MarketAbi,
         functionName,
         args: [account],
-        chainId: sepolia.id,
+        chainId: appChain.id,
       });
     } else if (functionName === "resolve") {
       writeContract({
@@ -556,14 +555,14 @@ export function OnchainMarketDetail({
         abi: contractAbi,
         functionName,
         args: [BigInt(outcome)],
-        chainId: sepolia.id,
+        chainId: appChain.id,
       });
     } else {
       writeContract({
         address,
         abi: contractAbi,
         functionName,
-        chainId: sepolia.id,
+        chainId: appChain.id,
       });
     }
   }
@@ -573,7 +572,7 @@ export function OnchainMarketDetail({
   if (marketReadFailed)
     return (
       <div className="chainNotice" role="alert">
-        <p>Unable to load this market from Sepolia.</p>
+        <p>Unable to load this market from {appChainLabel}.</p>
         <button className="add" onClick={() => refetch()}>
           Retry
         </button>
@@ -582,7 +581,9 @@ export function OnchainMarketDetail({
   if (collateralMetadataFailed)
     return (
       <div className="chainNotice" role="alert">
-        <p>Unable to load this market&apos;s collateral from Sepolia.</p>
+        <p>
+          Unable to load this market&apos;s collateral from {appChainLabel}.
+        </p>
         <button className="add" onClick={() => collateralMetadata.refetch()}>
           Retry
         </button>
@@ -591,7 +592,7 @@ export function OnchainMarketDetail({
   if (collateralMetadataLoading)
     return <p className="chainNotice">Loading market collateral…</p>;
   if (market.isLoading || !question)
-    return <p className="chainNotice">Loading market from Sepolia…</p>;
+    return <p className="chainNotice">Loading market from {appChainLabel}…</p>;
   return (
     <div className="detail">
       <section>
@@ -876,7 +877,10 @@ export function OnchainMarketDetail({
           )}
           {betHistory.isError && (
             <div className="formMessage error" role="alert">
-              <p>Unable to load the market&apos;s bet events from Sepolia.</p>
+              <p>
+                Unable to load the market&apos;s bet events from {appChainLabel}
+                .
+              </p>
               <button className="add" onClick={() => betHistory.refetch()}>
                 Retry bet history
               </button>
@@ -912,13 +916,15 @@ export function OnchainMarketDetail({
                       shares
                     </span>
                   </div>
-                  <a
-                    href={`https://sepolia.etherscan.io/tx/${bet.transactionHash}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View transaction
-                  </a>
+                  {transactionExplorerUrl(bet.transactionHash) && (
+                    <a
+                      href={transactionExplorerUrl(bet.transactionHash)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View transaction
+                    </a>
+                  )}
                 </article>
               );
             })}
@@ -928,7 +934,8 @@ export function OnchainMarketDetail({
         <h2>{status === 0 ? "Buy outcome shares" : "Market settlement"}</h2>
         {account && !isSepolia && (
           <p className="formMessage error" role="alert">
-            Switch your wallet to Sepolia before submitting a transaction.
+            Switch your wallet to {appChainLabel} before submitting a
+            transaction.
           </p>
         )}
         <label>Choose an outcome</label>
@@ -994,7 +1001,7 @@ export function OnchainMarketDetail({
                     abi: erc20Abi,
                     functionName: "approve",
                     args: [address, investment],
-                    chainId: sepolia.id,
+                    chainId: appChain.id,
                   })
                 }
               >
@@ -1076,10 +1083,10 @@ export function OnchainMarketDetail({
             )}
           </>
         )}
-        {hash && (
+        {hash && transactionExplorerUrl(hash) && (
           <p className="fine">
             <a
-              href={`https://sepolia.etherscan.io/tx/${hash}`}
+              href={transactionExplorerUrl(hash)}
               target="_blank"
               rel="noreferrer"
             >
