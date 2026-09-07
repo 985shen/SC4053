@@ -228,6 +228,9 @@ contract PredictionMarketV5VotingTest {
         vm.warp(resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD());
         market.tallyVotes();
 
+        vm.prank(ARBITRATOR);
+        vm.expectRevert(PredictionMarketV5.DisputeUnavailable.selector);
+        market.resolveDispute(0);
         vm.prank(OUTSIDER);
         vm.expectRevert(PredictionMarketV5.IneligibleVoter.selector);
         market.disputeVoteResult();
@@ -258,6 +261,7 @@ contract PredictionMarketV5VotingTest {
             resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD() + market.DISPUTE_PERIOD()
                 + market.GRACE_PERIOD()
         );
+        vm.prank(OUTSIDER);
         market.cancel();
         assertEq(uint256(market.status()), uint256(PredictionMarketV5.Status.Cancelled));
     }
