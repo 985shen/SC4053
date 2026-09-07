@@ -3,6 +3,7 @@ import {
   parseFactoryAddress,
   parseFactoryAddresses,
   v4MarketAbi,
+  reputationRegistryAbi,
 } from "./contracts";
 
 describe("parseFactoryAddress", () => {
@@ -46,6 +47,16 @@ describe("v4MarketAbi", () => {
       v4MarketAbi.some(
         (entry) =>
           entry.type === "event" && entry.name === "ReputationFinalized",
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("reputationRegistryAbi", () => {
+  it("includes the global reputation update event", () => {
+    expect(
+      reputationRegistryAbi.some(
+        (entry) => entry.type === "event" && entry.name === "ReputationUpdated",
       ),
     ).toBe(true);
   });

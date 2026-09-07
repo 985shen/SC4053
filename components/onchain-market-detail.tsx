@@ -329,6 +329,19 @@ export function OnchainMarketDetail({
       void betHistory.refetch();
     },
   });
+  useWatchContractEvent({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    eventName: "ReputationUpdated",
+    args: account && topicId ? { account, topicId } : undefined,
+    enabled: Boolean(
+      detectedVersion === "v4" && account && topicId && reputationRegistry,
+    ),
+    onLogs: () => {
+      void effectiveScoreRead.refetch();
+      void reputationRead.refetch();
+    },
+  });
 
   const question = data?.[0]?.result as string | undefined;
   const description = data?.[1]?.result as string | undefined;

@@ -663,6 +663,20 @@ export const v4MarketAbi = [
 
 export const reputationRegistryAbi = [
   {
+    type: "event",
+    name: "ReputationUpdated",
+    inputs: [
+      { name: "account", type: "address", indexed: true },
+      { name: "topicId", type: "bytes32", indexed: true },
+      { name: "market", type: "address", indexed: true },
+      { name: "oldScore", type: "uint256", indexed: false },
+      { name: "newScore", type: "uint256", indexed: false },
+      { name: "creditedEvidence", type: "uint256", indexed: false },
+      { name: "totalEvidence", type: "uint256", indexed: false },
+      { name: "resolvedForecasts", type: "uint256", indexed: false },
+    ],
+  },
+  {
     type: "function",
     name: "topics",
     stateMutability: "view",
