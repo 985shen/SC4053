@@ -166,7 +166,6 @@ export function OnchainMarketDetail({
   const topicId = topicRead.data;
   const reputationRegistry = registryRead.data;
   const weightedProbabilities = weightedProbabilitiesRead.data;
-  const reputationFinalized = Boolean(finalizedRead.data);
   const topicDetails = useReadContract({
     address: reputationRegistry,
     abi: reputationRegistryAbi,
@@ -580,29 +579,56 @@ export function OnchainMarketDetail({
                 );
               })}
             {account && (
-              <div className="info">
-                <div>
-                  <span>Your topic score</span>
-                  <b>
-                    {effectiveScore
-                      ? `${Number(effectiveScore) / 1e16}%`
-                      : "50% neutral"}
-                  </b>
+              <>
+                <div className="info">
+                  <div>
+                    <span>Your topic score</span>
+                    <b>
+                      {effectiveScore !== undefined
+                        ? `${Number(effectiveScore) / 1e16}%`
+                        : effectiveScoreRead.isError
+                          ? "Unavailable"
+                          : "Loading…"}
+                    </b>
+                  </div>
+                  <div>
+                    <span>Resolved forecasts</span>
+                    <b>
+                      {reputation?.[2]?.toString() ?? "0"}{" "}
+                      {Number(reputation?.[2] ?? 0n) >= 5
+                        ? "· established"
+                        : "· developing"}
+                    </b>
+                  </div>
                 </div>
-                <div>
-                  <span>Resolved forecasts</span>
-                  <b>
-                    {reputation?.[2]?.toString() ?? "0"}{" "}
-                    {Number(reputation?.[2] ?? 0n) >= 5
-                      ? "· established"
-                      : "· developing"}
-                  </b>
-                </div>
-              </div>
+                {effectiveScoreRead.isError && (
+                  <div className="formMessage error" role="alert">
+                    <p>Unable to load your topic reputation score.</p>
+                    <button
+                      className="add"
+                      onClick={() => effectiveScoreRead.refetch()}
+                    >
+                      Retry score
+                    </button>
+                  </div>
+                )}
+                {finalizedRead.isError && (
+                  <div className="formMessage error" role="alert">
+                    <p>Unable to verify your reputation finalization status.</p>
+                    <button
+                      className="add"
+                      onClick={() => finalizedRead.refetch()}
+                    >
+                      Retry finalization status
+                    </button>
+                  </div>
+                )}
+              </>
             )}
             {account &&
               status === 1 &&
-              !reputationFinalized &&
+              finalizedRead.isSuccess &&
+              finalizedRead.data === false &&
               totalSignalBasis > 0n &&
               account.toLowerCase() !== creator?.toLowerCase() &&
               account.toLowerCase() !== arbitrator?.toLowerCase() && (

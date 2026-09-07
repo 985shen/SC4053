@@ -40,6 +40,12 @@ const mockState = vi.hoisted(() => ({
   secondaryVolume: 0n,
   signalBasis: 1n,
   reputationFinalized: false,
+  finalizedStatusLoading: false,
+  finalizedStatusError: false,
+  finalizedStatusRefetch: vi.fn(),
+  effectiveScoreLoading: false,
+  effectiveScoreError: false,
+  effectiveScoreRefetch: vi.fn(),
   weightedForecastLoading: false,
   weightedForecastError: false,
   weightedForecastRefetch: vi.fn(),
@@ -96,10 +102,38 @@ vi.mock("wagmi", () => ({
           refetch: mockState.weightedForecastRefetch,
         };
       }
+      if (functionName === "reputationFinalized") {
+        return {
+          data:
+            mockState.finalizedStatusLoading || mockState.finalizedStatusError
+              ? undefined
+              : mockState.reputationFinalized,
+          isError: mockState.finalizedStatusError,
+          isLoading: mockState.finalizedStatusLoading,
+          isSuccess:
+            !mockState.finalizedStatusLoading &&
+            !mockState.finalizedStatusError,
+          refetch: mockState.finalizedStatusRefetch,
+        };
+      }
+      if (functionName === "effectiveScore") {
+        return {
+          data:
+            mockState.effectiveScoreLoading || mockState.effectiveScoreError
+              ? undefined
+              : values[functionName],
+          isError: mockState.effectiveScoreError,
+          isLoading: mockState.effectiveScoreLoading,
+          isSuccess:
+            !mockState.effectiveScoreLoading && !mockState.effectiveScoreError,
+          refetch: mockState.effectiveScoreRefetch,
+        };
+      }
       return {
         data: values[functionName],
         isError: false,
         isLoading: false,
+        isSuccess: true,
         refetch: vi.fn(),
       };
     }
@@ -246,6 +280,12 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.secondaryVolume = 0n;
     mockState.signalBasis = 1n;
     mockState.reputationFinalized = false;
+    mockState.finalizedStatusLoading = false;
+    mockState.finalizedStatusError = false;
+    mockState.finalizedStatusRefetch.mockClear();
+    mockState.effectiveScoreLoading = false;
+    mockState.effectiveScoreError = false;
+    mockState.effectiveScoreRefetch.mockClear();
     mockState.weightedForecastLoading = false;
     mockState.weightedForecastError = false;
     mockState.weightedForecastRefetch.mockClear();
@@ -296,6 +336,42 @@ describe("OnchainMarketDetail settlement", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry forecast" }));
     expect(mockState.weightedForecastRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("waits for finalization status before offering the V4 action", () => {
+    mockState.version = 4n;
+    mockState.account = "0x000000000000000000000000000000000000b0b0";
+    mockState.finalizedStatusLoading = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.queryByRole("button", { name: "Finalize my topic reputation" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    mockState.finalizedStatusLoading = false;
+    mockState.finalizedStatusError = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.getByText("Unable to verify your reputation finalization status."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry finalization status" }),
+    );
+    expect(mockState.finalizedStatusRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("does not report a failed topic score read as neutral", () => {
+    mockState.version = 4n;
+    mockState.effectiveScoreError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("50% neutral")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load your topic reputation score."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry score" }));
+    expect(mockState.effectiveScoreRefetch).toHaveBeenCalledOnce();
   });
 
   it("uses a serializable bet-history query key", () => {
