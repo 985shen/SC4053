@@ -4,29 +4,81 @@
 
 ## Responsive navigation
 
-On narrow screens, the navigation condenses its brand and keeps both wallet choices in a single compact row; connection errors expand the navigation instead of overlapping page content.
+On narrow screens, the navigation condenses its brand and keeps both wallet
+choices in a single compact row; connection errors expand the navigation instead
+of overlapping page content.
 
-## Factory discovery and network safety
+## Version-aware factory discovery
 
-Set `NEXT_PUBLIC_FACTORY_ADDRESS` to the comma-separated, newest-first V1-family factory list (V1.2 before V1.1) and `NEXT_PUBLIC_V2_FACTORY_ADDRESS` to the separately versioned V2 list. When V2 is configured, its first factory receives new market creation transactions; otherwise creation falls back to the first V1-family factory. The interface discovers markets from every configured factory and routes each market through its matching ABI so earlier liabilities remain accessible. Until a factory is configured, the interface keeps live actions disabled and clearly labels its sample catalog as demo data.
+The frontend supports every immutable deployment from V1.1 through V4. Configure
+comma-separated factory lists newest-first:
 
-The configured factory address is validated before any RPC request. Contract-read failures show retryable error states instead of indefinite loading placeholders, and unknown demo-market IDs show a dedicated not-found page. All contract writes are pinned to Sepolia and remain disabled while the connected wallet is on another network.
+- `NEXT_PUBLIC_FACTORY_ADDRESS` — V1-family factories (V1.2 before V1.1).
+- `NEXT_PUBLIC_V2_FACTORY_ADDRESS` — V2 order-book factories.
+- `NEXT_PUBLIC_V3_FACTORY_ADDRESS` — V3 native/token factories.
+- `NEXT_PUBLIC_V4_FACTORY_ADDRESS` — V4 native/token/reputation factories. The
+  deployed Sepolia factory is `0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2`.
 
-## Market discovery and history
+The newest configured product version receives new market-creation transactions;
+V4 takes precedence over V3, V2, and then the V1 family. Discovery still reads
+every configured factory and routes each market through its matching ABI, so
+older positions and liabilities remain accessible. Never replace an older
+factory address with the V4 address or remove a factory that owns live state.
+With no factory configured, the interface disables live actions and clearly
+labels the sample catalog as demo data.
 
-Live market cards participate in the Open/Closed filters and show lifecycle status, outcome probabilities, trading and resolution dates, collateral, and total bet count. Cards move between the filters at the exact trading deadline. Market details also display cumulative trading volume, the connected wallet's available shares for every outcome, and a market-wide purchase history reconstructed from public `SharesBought` events using provider-friendly bounded block ranges, with links to the Sepolia transactions. V2 pages additionally show escrowed shares and reconstruct sell orders from public events before confirming their current contract state. Participant settlement remains pull-based; displaying events does not require storing or iterating over a bettor list in the contract.
+Configured addresses are validated before RPC requests. Contract-read failures
+show retryable errors rather than indefinite loading placeholders, and unknown
+demo-market IDs show a dedicated not-found page. All writes are pinned to
+Sepolia and disabled while the wallet is on another network.
+
+## Market discovery, history, and V4 signals
+
+Live cards participate in the Open/Closed filters and show lifecycle status,
+collateral-derived probabilities, deadlines, collateral, and bet count. Detail
+pages show volume, wallet positions, and purchase history reconstructed from
+bounded `SharesBought` log scans. V2–V4 pages also show escrowed shares and
+reconstruct sell orders from public events before confirming their current
+contract state.
+
+V3 and V4 support native ETH and allowlisted ERC-20 collateral with the market's
+stored symbol and decimals. V4 additionally displays the immutable topic and the
+reputation-weighted forecast separately from the collateral-derived probability.
+Connected participants can inspect their topic score and evidence state and,
+after resolution, permissionlessly finalize their own one-time reputation
+observation when eligible. Reputation finalization is independent from financial
+claims. Event display and settlement never require an on-chain bettor list.
 
 ## Market creation
 
-Market creation validates unique non-empty outcomes, future ordered timestamps, positive liquidity, and an arbitrator address independent from the creator before requesting a transaction. The contract independently enforces the creator/arbitrator separation. Multi-outcome probabilities are normalized to exactly 100% at contract precision and displayed with two decimal places.
+Creation validates unique non-empty outcomes, future ordered timestamps,
+positive liquidity, and an arbitrator distinct from the creator. V3 and V4
+creators choose native ETH or an allowlisted token and approve token liquidity
+when needed. V4 creators also choose one enabled topic: Politics, Sports,
+Economics, or Technology. The contracts independently enforce these constraints.
+Multi-outcome probabilities normalize to exactly 100% at contract precision and
+display with two decimal places.
 
-## Lifecycle and settlement
+## Trading, lifecycle, and settlement
 
-Lifecycle actions are shown only when their on-chain timing and wallet requirements are satisfied: arbitrator resolution after the resolution timestamp, public cancellation after the grace period, and settlement claims only for wallets with available funds.
-Open market pages automatically refresh their time-dependent controls as trading, resolution, and cancellation boundaries pass; a manual reload is not required.
+Primary purchases quote variable collateral amounts with slippage protection.
+V2–V4 holders can create, partially fill, cancel, and recover fixed-price sell
+orders before the applicable boundary. V4 transfers the signal basis to the buyer
+and reweights it with the buyer's topic score without changing collateral-backed
+shares or payouts.
 
-Creators see a separate settlement action after resolution or cancellation to recover liquidity remaining after participant liabilities are reserved. Participant payout/refund claims and creator remainder claims are independent pull payments.
+Lifecycle actions appear only when their on-chain timing and wallet requirements
+are satisfied: arbitrator resolution after `resolutionTime`, public cancellation
+after the grace period, and claims only for wallets with available funds. Open
+pages refresh controls as trading, resolution, and cancellation boundaries pass.
+Participant payouts or refunds, seller proceeds, and creator remainders remain
+independent pull payments.
 
 ## Environment setup
 
-See the [Cursor Cloud Agent guide](cursor-cloud-agent.md) for managed cloud environments and the main [quick start](../README.md#quick-start) for local configuration.
+Use only a credential-free endpoint in `NEXT_PUBLIC_SEPOLIA_RPC_URL`, because
+Next.js embeds public variables in browser code. See the
+[Cursor Cloud Agent guide](cursor-cloud-agent.md), the main
+[quick start](../README.md#quick-start), and the
+[V4 deployment report](deployments/sepolia-v4.md) for verified addresses and
+public live-test evidence.

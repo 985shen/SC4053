@@ -1,6 +1,6 @@
 # Kronosight Prediction Market
 
-Kronosight is a Sepolia-first Ethereum prediction market demonstration. Anyone can create a multi-outcome market, provide initial liquidity, buy outcome shares, inspect implied probabilities, and nominate a wallet that resolves the result. Winning shares redeem for test ETH.
+Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline lets anyone create a topic-tagged, multi-outcome market using native test ETH or allowlisted ERC-20 collateral, trade fully collateralized outcome shares through primary purchases and a sell-only peer-to-peer order book, compare collateral-derived probabilities with a separate reputation-weighted forecast, and nominate an independent arbitrator. Winning shares redeem for one smallest collateral unit; reputation never changes financial payouts. Earlier V1.1–V3 deployments remain independently supported so their positions and liabilities stay accessible.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
@@ -15,10 +15,10 @@ npm run dev
 Configure `.env.local` without committing it:
 
 ```dotenv
-NEXT_PUBLIC_FACTORY_ADDRESS=0xReplacementFactoryAddress,0xOriginalFactoryAddress
-NEXT_PUBLIC_V2_FACTORY_ADDRESS=0xV2FactoryAddress
-NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xV3FactoryAddress
-NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xV4FactoryAddress
+NEXT_PUBLIC_FACTORY_ADDRESS=0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144,0x3864F1Cc752a428167C86840B1E139F2e51998Bf
+NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E
+NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64
+NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -44,9 +44,15 @@ set +a
 bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 # V2 only, after a separate preflight and explicit spending authorization:
 bash scripts/forge.sh script script/DeployV2.s.sol:DeployV2 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+# V3 preflight; add --broadcast only after explicit spending authorization:
+bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_RPC_URL"
+# V4 preflight; deploys the registry, kSGD token, factory, and configuration:
+bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"
+# After checking the V4 preflight and obtaining explicit spending authorization:
+bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment scripts read `PRIVATE_KEY` directly from the environment and never print it. Each command prints its public factory address and writes Foundry's public broadcast receipt under `contracts/broadcast/` (ignored by Git). After an authorized V1-family deployment, prepend its factory to `NEXT_PUBLIC_FACTORY_ADDRESS`; after an authorized V2 deployment, prepend its factory to `NEXT_PUBLIC_V2_FACTORY_ADDRESS`. Never remove a factory that still owns liabilities. Restart the frontend and verify that the home page labels and loads markets from every configured factory version.
+Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and `PRIVATE_KEY`; repeat this loading step in each new deployment shell. The deployment scripts read `PRIVATE_KEY` directly from the environment and never print it. A command without `--broadcast` is the required read-only preflight. Broadcasting always requires separate explicit authorization and a maximum aggregate Sepolia-ETH spend. A broadcast writes Foundry's public receipt under `contracts/broadcast/` (ignored by Git). Add each verified factory to its matching version variable, newest first, and never remove a factory that owns liabilities. Restart the frontend and verify that it labels and loads markets from every configured version. The existing V4 deployment addresses and evidence are recorded in the [V4 Sepolia report](docs/deployments/sepolia-v4.md).
 
 Run all local checks before deployment:
 
@@ -60,13 +66,14 @@ npm run build
 
 ## Demonstration sequence
 
-1. Connect a dedicated wallet and use the network prompt to switch to Sepolia.
-2. Create a market with two to eight unique outcomes, future close and resolution timestamps, an independent arbitrator, and test-ETH liquidity.
-3. Open the new live market, request quotes for variable ETH amounts, and purchase outcomes from separate test wallets. Confirm that shares and implied probabilities update after confirmation.
-4. Confirm purchases stop at the trading deadline. After the resolution timestamp, connect the nominated arbitrator and resolve one outcome.
-5. Connect a winning participant to claim winning shares, then connect the creator to claim the remaining liquidity using the separate creator action.
-6. For cancellation testing on V1.2, leave another market unresolved until one hour after its resolution timestamp, cancel it from any wallet, then claim participant refunds and the creator remainder separately.
-7. Record the factory, market, and transaction links from Sepolia Etherscan for the walkthrough.
+1. Configure all verified factory addresses above, start the app, connect a dedicated test wallet, and use the network prompt to switch to Sepolia. Confirm that V1.1–V4 markets remain discoverable and version-labelled.
+2. Select V4 creation, choose Politics, Sports, Economics, or Technology, and create a market with two to eight unique outcomes, future close and resolution timestamps, an independent arbitrator, and either test-ETH or allowlisted kSGD liquidity. Approve the V4 factory first when using kSGD.
+3. Open the V4 market from separate participant wallets. Request primary quotes, approve the market for token purchases when applicable, buy opposing outcomes, and confirm that shares, collateral-derived probabilities, and the separately labelled reputation-weighted forecast update.
+4. From a holder, create a fixed-price sell order that expires by `closeTime`; fill it partially or completely from another wallet, withdraw seller proceeds, and verify that shares and V4 net-exposure influence move to the buyer without creating new redemption liability.
+5. Confirm primary purchases and order fills stop at `closeTime` and that the reputation-weighted signal freezes. Recover any remaining order escrow after the trading boundary.
+6. After `resolutionTime`, connect the nominated arbitrator and resolve one outcome. From eligible participant wallets, finalize each one-time topic-reputation observation and confirm that reputation finalization is separate from settlement.
+7. Claim winner payouts from current winning holders, withdraw any remaining seller proceeds, and claim the creator remainder through their separate pull-payment actions. For the cancellation path, leave another V4 market unresolved until the one-hour grace period passes, cancel permissionlessly, and claim holder refunds and creator remainder separately.
+8. Record factory, registry, token, market, and transaction links from Sepolia Etherscan and compare the walkthrough with the [V4 public deployment report](docs/deployments/sepolia-v4.md). Never reuse real-value wallets or expose authenticated RPC credentials.
 
 ## V2 roadmap: fully on-chain order book
 
@@ -82,8 +89,8 @@ Kronosight versions are cumulative product baselines, not isolated feature demon
 
 - V1.1 and V1.2 provide the native-ETH primary market, with seven-day and one-hour cancellation grace periods respectively. V1.2 is the V1-family baseline carried into V2.
 - V2 retains all V1.2 behavior and adds the sell-only peer-to-peer order book.
-- V3 must retain native-ETH markets and the complete V2 order book while adding supported ERC-20 collateral as an additional per-market option.
-- V4 must retain every V3 market, trading, collateral, order-book, lifecycle, and settlement capability while adding topic-specific reputation and reputation-weighted signals.
+- V3 retains native-ETH markets and the complete V2 order book while adding supported ERC-20 collateral as an additional per-market option.
+- V4 retains every V3 market, trading, collateral, order-book, lifecycle, and settlement capability while adding topic-specific reputation and reputation-weighted signals.
 
 A future version may remove prior behavior only through an explicit, separately approved requirement change with migration and fallback consequences documented before implementation. Its test suite must rerun the preceding version's behavioral matrix against the new implementation, plus tests for the new feature.
 
@@ -116,7 +123,7 @@ bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_
 
 ## V4 topic reputation
 
-V4 is an independently deployable extension of V3. It preserves native and
+V4 is an independently deployed extension of V3. It preserves native and
 allowlisted ERC-20 collateral, the sell-only order book, and pull settlement,
 while adding a separate reputation-weighted forecast signal. V4 is deployed
 independently and must not replace or hide any configured V1–V3 factory.
@@ -146,20 +153,23 @@ choose one of the four enabled topics, supports both collateral modes and the
 inherited order book, and labels the reputation-weighted forecast separately
 from the collateral-derived market probability. Connected participants can view
 their topic score and evidence state and permissionlessly finalize their own
-eligible observation after resolution. Configure `NEXT_PUBLIC_V4_FACTORY_ADDRESS`
-with the independently deployed factory only after its address is verified for the
-target network.
+eligible observation after resolution. The verified Sepolia deployment uses
+factory `0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2`, registry
+`0x9999aCa3215a4E3a3E196c875f557FF389e325Fa`, and kSGD token
+`0x5238813439963FdafeF1A5eb18C722CD8De72140`; configure the factory through
+`NEXT_PUBLIC_V4_FACTORY_ADDRESS` while retaining every V1–V3 factory.
 
-The initial topics are politics, sports, economics, and technology. Deploy the
-development suite with:
+The initial topics are politics, sports, economics, and technology. Reproduce the
+required read-only deployment preflight with:
 
 ```bash
 bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"
 ```
 
-Omit `--broadcast` for the required read-only preflight. No V4 deployment is
-authorized by this documentation; obtain explicit authorization and a maximum
-Sepolia ETH spend before broadcasting.
+The command intentionally omits `--broadcast`. The public V4 deployment and live
+test are complete; any additional deployment is a distinct operation and still
+requires explicit authorization and a maximum Sepolia ETH spend before adding
+`--broadcast`.
 
 Use a dedicated Sepolia-only wallet. Never use or commit a wallet that controls real assets. `SEPOLIA_RPC_URL` and `PRIVATE_KEY` are consumed only by deployment tooling; browser-accessible configuration must use the `NEXT_PUBLIC_` variables. `NEXT_PUBLIC_SEPOLIA_RPC_URL` is optional and must only contain a credential-free public endpoint because Next.js embeds it in browser code.
 
