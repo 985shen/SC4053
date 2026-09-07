@@ -36,16 +36,24 @@ export const v3FactoryAddresses = parseFactoryAddresses(
   configuredV3FactoryAddress,
 );
 export const v3FactoryAddress: Address | undefined = v3FactoryAddresses[0];
+const configuredV4FactoryAddress =
+  process.env.NEXT_PUBLIC_V4_FACTORY_ADDRESS?.trim();
+export const v4FactoryAddresses = parseFactoryAddresses(
+  configuredV4FactoryAddress,
+);
+export const v4FactoryAddress: Address | undefined = v4FactoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
   (configuredFactoryAddress && !factoryAddresses.length) ||
     (configuredV2FactoryAddress && !v2FactoryAddresses.length) ||
-    (configuredV3FactoryAddress && !v3FactoryAddresses.length),
+    (configuredV3FactoryAddress && !v3FactoryAddresses.length) ||
+    (configuredV4FactoryAddress && !v4FactoryAddresses.length),
 );
 
-export type ContractVersion = "v1" | "v2" | "v3";
+export type ContractVersion = "v1" | "v2" | "v3" | "v4";
 
 export const configuredFactories = [
+  ...v4FactoryAddresses.map((address) => ({ address, version: "v4" as const })),
   ...v3FactoryAddresses.map((address) => ({ address, version: "v3" as const })),
   ...v2FactoryAddresses.map((address) => ({ address, version: "v2" as const })),
   ...factoryAddresses.map((address) => ({ address, version: "v1" as const })),
@@ -111,6 +119,32 @@ export const v3FactoryAbi = [
       { name: "initialLiquidity", type: "uint256" },
     ],
     outputs: [{ name: "market", type: "address" }],
+  },
+] as const;
+
+export const v4FactoryAbi = [
+  v3FactoryAbi[0],
+  v3FactoryAbi[1],
+  v3FactoryAbi[2],
+  {
+    ...v3FactoryAbi[3],
+    inputs: [...factoryAbi[1].inputs, { name: "topicId", type: "bytes32" }],
+  },
+  {
+    ...v3FactoryAbi[4],
+    inputs: [
+      ...factoryAbi[1].inputs,
+      { name: "topicId", type: "bytes32" },
+      { name: "token", type: "address" },
+      { name: "initialLiquidity", type: "uint256" },
+    ],
+  },
+  {
+    type: "function",
+    name: "reputationRegistry",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
   },
 ] as const;
 
@@ -543,6 +577,139 @@ export const v3MarketAbi = [
       { name: "deadline", type: "uint64" },
     ],
     outputs: [],
+  },
+] as const;
+
+export const v4MarketAbi = [
+  ...v3MarketAbi,
+  {
+    type: "event",
+    name: "InfluenceChanged",
+    inputs: [
+      { name: "account", type: "address", indexed: true },
+      { name: "outcome", type: "uint256", indexed: true },
+      { name: "oldBasis", type: "uint256", indexed: false },
+      { name: "newBasis", type: "uint256", indexed: false },
+      { name: "oldContribution", type: "uint256", indexed: false },
+      { name: "newContribution", type: "uint256", indexed: false },
+      { name: "snapshotScore", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "ReputationFinalized",
+    inputs: [
+      { name: "account", type: "address", indexed: true },
+      { name: "observationScore", type: "uint256", indexed: false },
+      { name: "evidence", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "function",
+    name: "topicId",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "bytes32" }],
+  },
+  {
+    type: "function",
+    name: "reputationRegistry",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
+  {
+    type: "function",
+    name: "reputationWeightedProbabilities",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256[]" }],
+  },
+  {
+    type: "function",
+    name: "signalBasis",
+    stateMutability: "view",
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "outcome", type: "uint256" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "weightedContribution",
+    stateMutability: "view",
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "outcome", type: "uint256" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "reputationFinalized",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "finalizeReputation",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [],
+  },
+] as const;
+
+export const reputationRegistryAbi = [
+  {
+    type: "event",
+    name: "ReputationUpdated",
+    inputs: [
+      { name: "account", type: "address", indexed: true },
+      { name: "topicId", type: "bytes32", indexed: true },
+      { name: "market", type: "address", indexed: true },
+      { name: "oldScore", type: "uint256", indexed: false },
+      { name: "newScore", type: "uint256", indexed: false },
+      { name: "creditedEvidence", type: "uint256", indexed: false },
+      { name: "totalEvidence", type: "uint256", indexed: false },
+      { name: "resolvedForecasts", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "function",
+    name: "topics",
+    stateMutability: "view",
+    inputs: [{ name: "topicId", type: "bytes32" }],
+    outputs: [
+      { name: "enabled", type: "bool" },
+      { name: "label", type: "string" },
+    ],
+  },
+  {
+    type: "function",
+    name: "effectiveScore",
+    stateMutability: "view",
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "topicId", type: "bytes32" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "reputations",
+    stateMutability: "view",
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "topicId", type: "bytes32" },
+    ],
+    outputs: [
+      { name: "score", type: "uint128" },
+      { name: "evidence", type: "uint128" },
+      { name: "resolvedForecasts", type: "uint64" },
+      { name: "lastUpdatedAt", type: "uint64" },
+    ],
   },
 ] as const;
 

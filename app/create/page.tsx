@@ -4,8 +4,10 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   isAddress,
+  keccak256,
   parseEther,
   parseUnits,
+  stringToBytes,
   zeroAddress,
   type Address,
 } from "viem";
@@ -23,10 +25,21 @@ import {
   factoryAddress,
   factoryConfigurationError,
   erc20Abi,
+  reputationRegistryAbi,
   v3FactoryAbi,
   v3FactoryAddress,
+  v4FactoryAbi,
+  v4FactoryAddress,
   v2FactoryAddress,
 } from "@/lib/contracts";
+
+const V4_TOPICS = ["politics", "sports", "economics", "technology"].map(
+  (name) => ({
+    name,
+    id: keccak256(stringToBytes(name)),
+    label: `${name[0].toUpperCase()}${name.slice(1)}`,
+  }),
+);
 
 export default function Create() {
   const { address: account, chainId, isConnected } = useAccount();
@@ -35,6 +48,7 @@ export default function Create() {
   const [validationError, setValidationError] = useState<string>();
   const [collateralToken, setCollateralToken] = useState<Address>(zeroAddress);
   const [liquidityAmount, setLiquidityAmount] = useState("0.1");
+  const [topic, setTopic] = useState("technology");
   const [pendingKind, setPendingKind] = useState<"approval" | "creation">();
   const [submittedTransaction, setSubmittedTransaction] = useState<{
     hash: `0x${string}`;
@@ -45,44 +59,88 @@ export default function Create() {
   });
   const isSepolia = chainId === sepolia.id;
   const creationFactory =
-    v3FactoryAddress ?? v2FactoryAddress ?? factoryAddress;
-  const creationVersion = v3FactoryAddress
-    ? "V3"
-    : v2FactoryAddress
-      ? "V2"
-      : "the configured V1 factory";
+    v4FactoryAddress ?? v3FactoryAddress ?? v2FactoryAddress ?? factoryAddress;
+  const collateralFactory = v4FactoryAddress ?? v3FactoryAddress;
+  const collateralFactoryAbi = v4FactoryAddress ? v4FactoryAbi : v3FactoryAbi;
+  const creationVersion = v4FactoryAddress
+    ? "V4"
+    : v3FactoryAddress
+      ? "V3"
+      : v2FactoryAddress
+        ? "V2"
+        : "the configured V1 factory";
   const knownTokens = useReadContract({
-    address: v3FactoryAddress,
-    abi: v3FactoryAbi,
+    address: collateralFactory,
+    abi: collateralFactoryAbi,
     functionName: "allKnownTokens",
-    query: { enabled: Boolean(v3FactoryAddress) },
+    query: { enabled: Boolean(collateralFactory) },
   });
+  const registry = useReadContract({
+    address: v4FactoryAddress,
+    abi: v4FactoryAbi,
+    functionName: "reputationRegistry",
+    query: { enabled: Boolean(v4FactoryAddress) },
+  });
+  const topicDetails = useReadContracts({
+    contracts: V4_TOPICS.map(({ id }) => ({
+      address: registry.data!,
+      abi: reputationRegistryAbi,
+      functionName: "topics" as const,
+      args: [id] as const,
+    })),
+    query: { enabled: Boolean(v4FactoryAddress && registry.data) },
+  });
+  const enabledTopics = V4_TOPICS.filter(
+    (_, index) =>
+      topicDetails.data?.[index]?.status === "success" &&
+      topicDetails.data[index].result[0],
+  );
+  const topicConfigurationLoading = Boolean(
+    v4FactoryAddress &&
+      !registry.isError &&
+      (registry.isLoading ||
+        !registry.data ||
+        (!topicDetails.isError &&
+          (topicDetails.isLoading || !topicDetails.data))),
+  );
+  const topicConfigurationFailed = Boolean(
+    v4FactoryAddress &&
+      (registry.isError ||
+        topicDetails.isError ||
+        topicDetails.data?.some((result) => result.status === "failure")),
+  );
+  const topicConfigurationUnavailable = Boolean(
+    v4FactoryAddress &&
+      (topicConfigurationLoading ||
+        topicConfigurationFailed ||
+        !enabledTopics.length),
+  );
   const tokenDetails = useReadContracts({
     contracts: (knownTokens.data ?? []).flatMap((token) => [
       {
-        address: v3FactoryAddress!,
-        abi: v3FactoryAbi,
+        address: collateralFactory!,
+        abi: collateralFactoryAbi,
         functionName: "tokenConfigs" as const,
         args: [token] as const,
       },
       { address: token, abi: erc20Abi, functionName: "symbol" as const },
     ]),
-    query: { enabled: Boolean(knownTokens.data?.length) },
+    query: { enabled: Boolean(collateralFactory && knownTokens.data?.length) },
   });
-  const knownTokensFailed = Boolean(v3FactoryAddress && knownTokens.isError);
+  const knownTokensFailed = Boolean(collateralFactory && knownTokens.isError);
   const knownTokensLoading = Boolean(
-    v3FactoryAddress &&
+    collateralFactory &&
       !knownTokensFailed &&
       (knownTokens.isLoading || knownTokens.data === undefined),
   );
   const tokenDetailsFailed = Boolean(
-    v3FactoryAddress &&
+    collateralFactory &&
       knownTokens.data?.length &&
       (tokenDetails.isError ||
         tokenDetails.data?.some((result) => result.status === "failure")),
   );
   const tokenDetailsLoading = Boolean(
-    v3FactoryAddress &&
+    collateralFactory &&
       knownTokens.data?.length &&
       !tokenDetailsFailed &&
       (tokenDetails.isLoading ||
@@ -122,10 +180,11 @@ export default function Create() {
     address: collateralToken === zeroAddress ? undefined : collateralToken,
     abi: erc20Abi,
     functionName: "allowance",
-    args: account && v3FactoryAddress ? [account, v3FactoryAddress] : undefined,
+    args:
+      account && collateralFactory ? [account, collateralFactory] : undefined,
     query: {
       enabled: Boolean(
-        account && v3FactoryAddress && collateralToken !== zeroAddress,
+        account && collateralFactory && collateralToken !== zeroAddress,
       ),
     },
   });
@@ -136,6 +195,14 @@ export default function Create() {
   useEffect(() => {
     if (receipt.isSuccess) void refetchAllowance();
   }, [receipt.isSuccess, refetchAllowance]);
+  useEffect(() => {
+    if (
+      enabledTopics.length &&
+      !enabledTopics.some(({ name }) => name === topic)
+    ) {
+      setTopic(enabledTopics[0].name);
+    }
+  }, [enabledTopics, topic]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,7 +211,8 @@ export default function Create() {
       !creationFactory ||
       !account ||
       !isSepolia ||
-      collateralConfigurationUnavailable
+      collateralConfigurationUnavailable ||
+      topicConfigurationUnavailable
     )
       return;
     const data = new FormData(event.currentTarget);
@@ -223,7 +291,34 @@ export default function Create() {
       onSuccess: (submittedHash: `0x${string}`) =>
         setSubmittedTransaction({ hash: submittedHash, kind: "creation" }),
     };
-    if (v3FactoryAddress) {
+    if (v4FactoryAddress) {
+      const topicId = enabledTopics.find(({ name }) => name === topic)?.id;
+      if (!topicId) return;
+      if (collateralToken === zeroAddress) {
+        writeContract(
+          {
+            address: v4FactoryAddress,
+            abi: v4FactoryAbi,
+            functionName: "createNativeMarket",
+            args: [...commonArgs, topicId],
+            value: liquidity,
+            chainId: sepolia.id,
+          },
+          submissionOptions,
+        );
+      } else {
+        writeContract(
+          {
+            address: v4FactoryAddress,
+            abi: v4FactoryAbi,
+            functionName: "createTokenMarket",
+            args: [...commonArgs, topicId, collateralToken, liquidity],
+            chainId: sepolia.id,
+          },
+          submissionOptions,
+        );
+      }
+    } else if (v3FactoryAddress) {
       if (collateralToken === zeroAddress) {
         writeContract(
           {
@@ -285,18 +380,18 @@ export default function Create() {
         </p>
         {factoryConfigurationError ? (
           <p className="formMessage error">
-            A configured V1-family, V2, or V3 factory address is not a valid
+            A configured V1-family, V2, V3, or V4 factory address is not a valid
             Ethereum address.
           </p>
         ) : !creationFactory ? (
           <p className="formMessage error">
-            Set a V1-family, V2, or V3 factory address before creating an
+            Set a V1-family, V2, V3, or V4 factory address before creating an
             on-chain market.
           </p>
         ) : null}
         {collateralConfigurationFailed && (
           <div className="formMessage error" role="alert">
-            <p>Unable to load the V3 supported collateral tokens.</p>
+            <p>Unable to load the supported collateral tokens.</p>
             <button
               className="add"
               type="button"
@@ -310,8 +405,34 @@ export default function Create() {
           </div>
         )}
         {collateralConfigurationLoading && (
-          <p className="formMessage">Loading V3 supported collateral tokens…</p>
+          <p className="formMessage">Loading supported collateral tokens…</p>
         )}
+        {topicConfigurationLoading && (
+          <p className="formMessage">Loading V4 forecasting topics…</p>
+        )}
+        {topicConfigurationFailed && (
+          <div className="formMessage error" role="alert">
+            <p>Unable to load V4 forecasting topics.</p>
+            <button
+              className="add"
+              type="button"
+              onClick={() => {
+                void registry.refetch();
+                if (registry.data) void topicDetails.refetch();
+              }}
+            >
+              Retry forecasting topics
+            </button>
+          </div>
+        )}
+        {v4FactoryAddress &&
+          !topicConfigurationLoading &&
+          !topicConfigurationFailed &&
+          !enabledTopics.length && (
+            <p className="formMessage error" role="alert">
+              The V4 registry has no enabled forecasting topics.
+            </p>
+          )}
         <form onSubmit={submit}>
           <label>
             Market question
@@ -392,8 +513,27 @@ export default function Create() {
               placeholder="0x…"
             />
           </label>
+          {v4FactoryAddress && (
+            <label>
+              Forecasting topic
+              <select
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+              >
+                {enabledTopics.map(({ name, label }) => (
+                  <option value={name} key={name}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <small>
+                Topic reputation changes only the forecast signal, never
+                payouts.
+              </small>
+            </label>
+          )}
           <label htmlFor="liquidity">Initial liquidity</label>
-          {v3FactoryAddress && (
+          {collateralFactory && (
             <label>
               Collateral asset
               <select
@@ -435,7 +575,7 @@ export default function Create() {
             <b>{selectedSymbol}</b>
           </div>
           <small>More liquidity means more stable prices.</small>
-          {needsApproval && v3FactoryAddress && (
+          {needsApproval && collateralFactory && (
             <button
               className="add"
               type="button"
@@ -449,7 +589,7 @@ export default function Create() {
                     address: collateralToken,
                     abi: erc20Abi,
                     functionName: "approve",
-                    args: [v3FactoryAddress!, parsedLiquidity],
+                    args: [collateralFactory, parsedLiquidity],
                     chainId: sepolia.id,
                   },
                   {
@@ -475,7 +615,8 @@ export default function Create() {
               !isSepolia ||
               isPending ||
               needsApproval ||
-              collateralConfigurationUnavailable
+              collateralConfigurationUnavailable ||
+              topicConfigurationUnavailable
             }
           >
             {!isConnected

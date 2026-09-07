@@ -38,7 +38,29 @@ const mockState = vi.hoisted(() => ({
   winningOutcome: 0n,
   version: 1n,
   secondaryVolume: 0n,
+  signalBasis: 1n,
+  reputationFinalized: false,
+  finalizedStatusLoading: false,
+  finalizedStatusError: false,
+  finalizedStatusRefetch: vi.fn(),
+  effectiveScoreLoading: false,
+  effectiveScoreError: false,
+  effectiveScoreRefetch: vi.fn(),
+  reputationHistoryLoading: false,
+  reputationHistoryError: false,
+  reputationHistoryRefetch: vi.fn(),
+  reputationMetadataLoading: false,
+  reputationMetadataError: false,
+  reputationMetadataRefetch: vi.fn(),
+  weightedForecastLoading: false,
+  weightedForecastError: false,
+  weightedForecastRefetch: vi.fn(),
 }));
+
+vi.mock("@/lib/contracts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/contracts")>();
+  return actual;
+});
 
 vi.mock("@/components/v2-order-book", () => ({
   V2OrderBook: () => <p>V2 order book</p>,
@@ -64,53 +86,155 @@ vi.mock("wagmi", () => ({
         refetch: mockState.allowanceRefetch,
       };
     }
+    if (mockState.version === 4n) {
+      const values: Record<string, unknown> = {
+        VERSION: 4n,
+        topicId:
+          "0x1af0b65d7996fb7854a5f9ad28b95c38f8801e8b0a14b7db2a7c353f7f3d161f",
+        reputationRegistry: "0x0000000000000000000000000000000000000009",
+        reputationWeightedProbabilities: [6n * 10n ** 17n, 4n * 10n ** 17n],
+        reputationFinalized: mockState.reputationFinalized,
+        topics: [true, "Technology"],
+        effectiveScore: 5n * 10n ** 17n,
+        reputations: [5n * 10n ** 17n, 1n, 1n, 1n],
+      };
+      if (
+        functionName === "topicId" ||
+        functionName === "reputationRegistry" ||
+        functionName === "topics"
+      ) {
+        return {
+          data:
+            mockState.reputationMetadataLoading ||
+            mockState.reputationMetadataError
+              ? undefined
+              : values[functionName],
+          isError: mockState.reputationMetadataError,
+          isLoading: mockState.reputationMetadataLoading,
+          isSuccess:
+            !mockState.reputationMetadataLoading &&
+            !mockState.reputationMetadataError,
+          refetch: mockState.reputationMetadataRefetch,
+        };
+      }
+      if (functionName === "reputationWeightedProbabilities") {
+        return {
+          data: mockState.weightedForecastLoading
+            ? undefined
+            : values[functionName],
+          isError: mockState.weightedForecastError,
+          isLoading: mockState.weightedForecastLoading,
+          refetch: mockState.weightedForecastRefetch,
+        };
+      }
+      if (functionName === "reputationFinalized") {
+        return {
+          data:
+            mockState.finalizedStatusLoading || mockState.finalizedStatusError
+              ? undefined
+              : mockState.reputationFinalized,
+          isError: mockState.finalizedStatusError,
+          isLoading: mockState.finalizedStatusLoading,
+          isSuccess:
+            !mockState.finalizedStatusLoading &&
+            !mockState.finalizedStatusError,
+          refetch: mockState.finalizedStatusRefetch,
+        };
+      }
+      if (functionName === "effectiveScore") {
+        return {
+          data:
+            mockState.effectiveScoreLoading || mockState.effectiveScoreError
+              ? undefined
+              : values[functionName],
+          isError: mockState.effectiveScoreError,
+          isLoading: mockState.effectiveScoreLoading,
+          isSuccess:
+            !mockState.effectiveScoreLoading && !mockState.effectiveScoreError,
+          refetch: mockState.effectiveScoreRefetch,
+        };
+      }
+      if (functionName === "reputations") {
+        return {
+          data:
+            mockState.reputationHistoryLoading ||
+            mockState.reputationHistoryError
+              ? undefined
+              : values[functionName],
+          isError: mockState.reputationHistoryError,
+          isLoading: mockState.reputationHistoryLoading,
+          isSuccess:
+            !mockState.reputationHistoryLoading &&
+            !mockState.reputationHistoryError,
+          refetch: mockState.reputationHistoryRefetch,
+        };
+      }
+      return {
+        data: values[functionName],
+        isError: false,
+        isLoading: false,
+        isSuccess: true,
+        refetch: vi.fn(),
+      };
+    }
     return mockState.version === 2n || mockState.version === 3n
       ? { data: mockState.version, isError: false }
       : { data: undefined, isError: true };
   }),
-  useReadContracts: vi.fn(({ contracts }: { contracts: unknown[] }) =>
-    contracts.length === 2 && mockState.version === 3n
-      ? {
-          data: mockState.collateralMetadataLoading
-            ? undefined
-            : mockState.collateralMetadataError
-              ? [{ status: "failure" }, { result: 6 }]
-              : [
-                  { status: "success", result: mockState.collateralToken },
-                  {
-                    status: "success",
-                    result: mockState.collateralToken === zeroAddress ? 18 : 6,
-                  },
-                ],
-          isError: mockState.collateralMetadataError,
-          isLoading: mockState.collateralMetadataLoading,
-          refetch: vi.fn(),
-        }
-      : contracts.length === 1
+  useReadContracts: vi.fn(
+    ({ contracts }: { contracts: { functionName?: string }[] }) =>
+      contracts[0]?.functionName === "signalBasis"
         ? {
-            data: [{ result: 1n }],
-            isLoading: !mockState.quoteReady,
-            isSuccess: mockState.quoteReady,
+            data: contracts.map(() => ({
+              status: "success",
+              result: mockState.signalBasis,
+            })),
             refetch: vi.fn(),
           }
-        : contracts.length === 3 || contracts.length === 5
+        : contracts.length === 2 &&
+            (mockState.version === 3n || mockState.version === 4n)
           ? {
-              data: [
-                { result: mockState.shares },
-                { result: 0n },
-                { result: mockState.contribution },
-                ...(contracts.length === 5
-                  ? [{ result: 0n }, { result: 0n }]
-                  : []),
-              ],
+              data: mockState.collateralMetadataLoading
+                ? undefined
+                : mockState.collateralMetadataError
+                  ? [{ status: "failure" }, { result: 6 }]
+                  : [
+                      { status: "success", result: mockState.collateralToken },
+                      {
+                        status: "success",
+                        result:
+                          mockState.collateralToken === zeroAddress ? 18 : 6,
+                      },
+                    ],
+              isError: mockState.collateralMetadataError,
+              isLoading: mockState.collateralMetadataLoading,
               refetch: vi.fn(),
             }
-          : {
-              data: stateData(),
-              isError: mockState.marketReadError,
-              isLoading: false,
-              refetch: vi.fn(),
-            },
+          : contracts.length === 1
+            ? {
+                data: [{ result: 1n }],
+                isLoading: !mockState.quoteReady,
+                isSuccess: mockState.quoteReady,
+                refetch: vi.fn(),
+              }
+            : contracts.length === 3 || contracts.length === 5
+              ? {
+                  data: [
+                    { result: mockState.shares },
+                    { result: 0n },
+                    { result: mockState.contribution },
+                    ...(contracts.length === 5
+                      ? [{ result: 0n }, { result: 0n }]
+                      : []),
+                  ],
+                  refetch: vi.fn(),
+                }
+              : {
+                  data: stateData(),
+                  isError: mockState.marketReadError,
+                  isLoading: false,
+                  refetch: vi.fn(),
+                },
   ),
   useWaitForTransactionReceipt: vi.fn(() => ({ isSuccess: false })),
   usePublicClient: vi.fn(() => ({ getContractEvents: vi.fn() })),
@@ -194,6 +318,23 @@ describe("OnchainMarketDetail settlement", () => {
     mockState.winningOutcome = 0n;
     mockState.version = 1n;
     mockState.secondaryVolume = 0n;
+    mockState.signalBasis = 1n;
+    mockState.reputationFinalized = false;
+    mockState.finalizedStatusLoading = false;
+    mockState.finalizedStatusError = false;
+    mockState.finalizedStatusRefetch.mockClear();
+    mockState.effectiveScoreLoading = false;
+    mockState.effectiveScoreError = false;
+    mockState.effectiveScoreRefetch.mockClear();
+    mockState.reputationHistoryLoading = false;
+    mockState.reputationHistoryError = false;
+    mockState.reputationHistoryRefetch.mockClear();
+    mockState.reputationMetadataLoading = false;
+    mockState.reputationMetadataError = false;
+    mockState.reputationMetadataRefetch.mockClear();
+    mockState.weightedForecastLoading = false;
+    mockState.weightedForecastError = false;
+    mockState.weightedForecastRefetch.mockClear();
     writeContract.mockClear();
   });
 
@@ -203,6 +344,111 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("only offers V4 reputation finalization to wallets with signal basis", () => {
+    mockState.version = 4n;
+    mockState.account = "0x000000000000000000000000000000000000b0b0";
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByRole("button", { name: "Finalize my topic reputation" }),
+    ).toBeEnabled();
+
+    cleanup();
+    mockState.signalBasis = 0n;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.queryByRole("button", { name: "Finalize my topic reputation" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not present an unavailable V4 forecast as zero probabilities", () => {
+    mockState.version = 4n;
+    mockState.weightedForecastLoading = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(
+      screen.getByText("Loading reputation-weighted forecast…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("0.00%")).not.toBeInTheDocument();
+
+    cleanup();
+    mockState.weightedForecastLoading = false;
+    mockState.weightedForecastError = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.getByText("Unable to load the reputation-weighted forecast."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry forecast" }));
+    expect(mockState.weightedForecastRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("waits for finalization status before offering the V4 action", () => {
+    mockState.version = 4n;
+    mockState.account = "0x000000000000000000000000000000000000b0b0";
+    mockState.finalizedStatusLoading = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.queryByRole("button", { name: "Finalize my topic reputation" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    mockState.finalizedStatusLoading = false;
+    mockState.finalizedStatusError = true;
+    render(<OnchainMarketDetail address={market} />);
+    expect(
+      screen.getByText("Unable to verify your reputation finalization status."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry finalization status" }),
+    );
+    expect(mockState.finalizedStatusRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("does not report a failed topic score read as neutral", () => {
+    mockState.version = 4n;
+    mockState.effectiveScoreError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("50% neutral")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load your topic reputation score."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry score" }));
+    expect(mockState.effectiveScoreRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces retryable V4 topic metadata failures", () => {
+    mockState.version = 4n;
+    mockState.reputationMetadataError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText(/Topic unavailable/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load this market's V4 topic metadata."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry topic metadata" }),
+    );
+    expect(mockState.reputationMetadataRefetch).toHaveBeenCalled();
+  });
+
+  it("does not report unavailable reputation history as zero", () => {
+    mockState.version = 4n;
+    mockState.reputationHistoryError = true;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getAllByText("Unavailable")).not.toHaveLength(0);
+    expect(screen.queryByText(/0 · developing/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load your reputation history."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry reputation history" }),
+    );
+    expect(mockState.reputationHistoryRefetch).toHaveBeenCalledOnce();
   });
 
   it("uses a serializable bet-history query key", () => {

@@ -24,6 +24,8 @@ import {
   marketAbi,
   v2MarketAbi,
   v3MarketAbi,
+  v4MarketAbi,
+  reputationRegistryAbi,
   type ContractVersion,
 } from "@/lib/contracts";
 import { V2OrderBook } from "@/components/v2-order-book";
@@ -43,51 +45,55 @@ export function OnchainMarketDetail({
     query: { enabled: true, retry: 2 },
   });
   const detectedVersion: ContractVersion =
-    versionRead.data === 3n
-      ? "v3"
-      : versionRead.data === 2n
-        ? "v2"
-        : (version ?? "v1");
+    versionRead.data === 4n
+      ? "v4"
+      : versionRead.data === 3n
+        ? "v3"
+        : versionRead.data === 2n
+          ? "v2"
+          : (version ?? "v1");
   const contractAbi =
-    detectedVersion === "v3"
-      ? v3MarketAbi
-      : detectedVersion === "v2"
-        ? v2MarketAbi
-        : marketAbi;
+    detectedVersion === "v4"
+      ? v4MarketAbi
+      : detectedVersion === "v3"
+        ? v3MarketAbi
+        : detectedVersion === "v2"
+          ? v2MarketAbi
+          : marketAbi;
   const { address: account, chainId } = useAccount();
   const collateralMetadata = useReadContracts({
     contracts:
-      detectedVersion === "v3"
+      detectedVersion === "v3" || detectedVersion === "v4"
         ? [
             {
               address,
-              abi: v3MarketAbi,
+              abi: detectedVersion === "v4" ? v4MarketAbi : v3MarketAbi,
               functionName: "collateralToken" as const,
             },
             {
               address,
-              abi: v3MarketAbi,
+              abi: detectedVersion === "v4" ? v4MarketAbi : v3MarketAbi,
               functionName: "collateralDecimals" as const,
             },
           ]
         : [],
-    query: { enabled: detectedVersion === "v3" },
+    query: { enabled: detectedVersion === "v3" || detectedVersion === "v4" },
   });
   const collateralMetadataFailed =
-    detectedVersion === "v3" &&
+    (detectedVersion === "v3" || detectedVersion === "v4") &&
     (collateralMetadata.isError ||
       collateralMetadata.data?.some((result) => result.status === "failure"));
   const collateralMetadataLoading =
-    detectedVersion === "v3" &&
+    (detectedVersion === "v3" || detectedVersion === "v4") &&
     (collateralMetadata.isLoading || !collateralMetadata.data);
   const collateralToken =
-    detectedVersion === "v3"
+    detectedVersion === "v3" || detectedVersion === "v4"
       ? ((collateralMetadata.data?.[0]?.result as Address | undefined) ??
         zeroAddress)
       : zeroAddress;
   const rawCollateralDecimals = collateralMetadata.data?.[1]?.result;
   const collateralDecimals =
-    detectedVersion === "v3" &&
+    (detectedVersion === "v3" || detectedVersion === "v4") &&
     (typeof rawCollateralDecimals === "bigint" ||
       typeof rawCollateralDecimals === "number")
       ? Number(rawCollateralDecimals)
@@ -110,7 +116,9 @@ export function OnchainMarketDetail({
     query: { enabled: Boolean(account && collateralToken !== zeroAddress) },
   });
   const tokenAllowanceRequired = Boolean(
-    account && detectedVersion === "v3" && collateralToken !== zeroAddress,
+    account &&
+      (detectedVersion === "v3" || detectedVersion === "v4") &&
+      collateralToken !== zeroAddress,
   );
   const tokenAllowanceFailed = tokenAllowanceRequired && tokenAllowance.isError;
   const tokenAllowanceLoading =
@@ -123,8 +131,75 @@ export function OnchainMarketDetail({
     address,
     abi: v2MarketAbi,
     functionName: "totalSecondaryVolume",
-    query: { enabled: detectedVersion === "v2" || detectedVersion === "v3" },
+    query: {
+      enabled:
+        detectedVersion === "v2" ||
+        detectedVersion === "v3" ||
+        detectedVersion === "v4",
+    },
   });
+  const topicRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "topicId",
+    query: { enabled: detectedVersion === "v4" },
+  });
+  const registryRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "reputationRegistry",
+    query: { enabled: detectedVersion === "v4" },
+  });
+  const weightedProbabilitiesRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "reputationWeightedProbabilities",
+    query: { enabled: detectedVersion === "v4" },
+  });
+  const finalizedRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "reputationFinalized",
+    args: account ? [account] : undefined,
+    query: { enabled: detectedVersion === "v4" && Boolean(account) },
+  });
+  const topicId = topicRead.data;
+  const reputationRegistry = registryRead.data;
+  const weightedProbabilities = weightedProbabilitiesRead.data;
+  const topicDetails = useReadContract({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    functionName: "topics",
+    args: topicId ? [topicId] : undefined,
+    query: { enabled: Boolean(topicId && reputationRegistry) },
+  });
+  const effectiveScoreRead = useReadContract({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    functionName: "effectiveScore",
+    args: account && topicId ? [account, topicId] : undefined,
+    query: { enabled: Boolean(account && topicId && reputationRegistry) },
+  });
+  const reputationRead = useReadContract({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    functionName: "reputations",
+    args: account && topicId ? [account, topicId] : undefined,
+    query: { enabled: Boolean(account && topicId && reputationRegistry) },
+  });
+  const topic = topicDetails.data;
+  const effectiveScore = effectiveScoreRead.data;
+  const reputation = reputationRead.data;
+  const reputationMetadataFailed =
+    topicRead.isError || registryRead.isError || topicDetails.isError;
+  const reputationMetadataLoading =
+    !reputationMetadataFailed &&
+    (topicRead.isLoading ||
+      registryRead.isLoading ||
+      !topicId ||
+      !reputationRegistry ||
+      topicDetails.isLoading ||
+      !topic);
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
@@ -162,12 +237,16 @@ export function OnchainMarketDetail({
             address,
             abi: contractAbi,
             functionName:
-              detectedVersion === "v2" || detectedVersion === "v3"
+              detectedVersion === "v2" ||
+              detectedVersion === "v3" ||
+              detectedVersion === "v4"
                 ? ("cancellationBasis" as const)
                 : ("contributions" as const),
             args: [account] as const,
           },
-          ...(detectedVersion === "v2" || detectedVersion === "v3"
+          ...(detectedVersion === "v2" ||
+          detectedVersion === "v3" ||
+          detectedVersion === "v4"
             ? outcomes.map((_, index) => ({
                 address,
                 abi: v2MarketAbi,
@@ -179,9 +258,31 @@ export function OnchainMarketDetail({
       : [],
     query: { enabled: Boolean(account && outcomes.length) },
   });
+  const signalBasis = useReadContracts({
+    contracts:
+      account && detectedVersion === "v4"
+        ? outcomes.map((_, index) => ({
+            address,
+            abi: v4MarketAbi,
+            functionName: "signalBasis" as const,
+            args: [account, BigInt(index)] as const,
+          }))
+        : [],
+    query: {
+      enabled: Boolean(account && detectedVersion === "v4" && outcomes.length),
+    },
+  });
+  const totalSignalBasis = (signalBasis.data ?? []).reduce(
+    (total, result) =>
+      total +
+      (result.status === "success" && typeof result.result === "bigint"
+        ? result.result
+        : 0n),
+    0n,
+  );
   const investment = useMemo(() => {
     try {
-      return detectedVersion === "v3"
+      return detectedVersion === "v3" || detectedVersion === "v4"
         ? parseUnits(amount, collateralDecimals)
         : parseEther(amount);
     } catch {
@@ -229,7 +330,25 @@ export function OnchainMarketDetail({
       void refetch();
       void secondaryVolume.refetch();
       void positions.refetch();
+      void signalBasis.refetch();
+      void weightedProbabilitiesRead.refetch();
+      void finalizedRead.refetch();
+      void effectiveScoreRead.refetch();
+      void reputationRead.refetch();
       void betHistory.refetch();
+    },
+  });
+  useWatchContractEvent({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    eventName: "ReputationUpdated",
+    args: account && topicId ? { account, topicId } : undefined,
+    enabled: Boolean(
+      detectedVersion === "v4" && account && topicId && reputationRegistry,
+    ),
+    onLogs: () => {
+      void effectiveScoreRead.refetch();
+      void reputationRead.refetch();
     },
   });
 
@@ -244,15 +363,17 @@ export function OnchainMarketDetail({
   const creatorClaimed = Boolean(data?.[9]?.result);
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const versionLabel =
-    detectedVersion === "v3"
-      ? "V3"
-      : detectedVersion === "v2"
-        ? "V2"
-        : gracePeriod === 7n * 24n * 60n * 60n
-          ? "V1.1"
-          : gracePeriod === 60n * 60n
-            ? "V1.2"
-            : "V1";
+    detectedVersion === "v4"
+      ? "V4"
+      : detectedVersion === "v3"
+        ? "V3"
+        : detectedVersion === "v2"
+          ? "V2"
+          : gracePeriod === 7n * 24n * 60n * 60n
+            ? "V1.1"
+            : gracePeriod === 60n * 60n
+              ? "V1.2"
+              : "V1";
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
   const displayedVolume =
@@ -321,17 +442,19 @@ export function OnchainMarketDetail({
       | "resolve"
       | "cancel"
       | "claim"
-      | "claimCreatorRemainder",
+      | "claimCreatorRemainder"
+      | "finalizeReputation",
   ) {
     if (!account || !isSepolia) return;
     if (functionName === "buy") {
       if (!quote.isSuccess || !quotedShares) return;
       const minShares = (quotedShares * 97n) / 100n;
       writeContract(
-        detectedVersion === "v3" && collateralToken !== zeroAddress
+        (detectedVersion === "v3" || detectedVersion === "v4") &&
+          collateralToken !== zeroAddress
           ? {
               address,
-              abi: v3MarketAbi,
+              abi: detectedVersion === "v4" ? v4MarketAbi : v3MarketAbi,
               functionName: "buyToken",
               args: [BigInt(outcome), investment, minShares],
               chainId: sepolia.id,
@@ -345,6 +468,14 @@ export function OnchainMarketDetail({
               chainId: sepolia.id,
             },
       );
+    } else if (functionName === "finalizeReputation") {
+      writeContract({
+        address,
+        abi: v4MarketAbi,
+        functionName,
+        args: [account],
+        chainId: sepolia.id,
+      });
     } else if (functionName === "resolve") {
       writeContract({
         address,
@@ -417,6 +548,148 @@ export function OnchainMarketDetail({
             );
           })}
         </div>
+        {detectedVersion === "v4" && (
+          <div
+            className="chart"
+            aria-label="Reputation-weighted forecast signal"
+          >
+            <p>
+              REPUTATION-WEIGHTED FORECAST ·{" "}
+              {topic?.[1] ??
+                (reputationMetadataFailed
+                  ? "Topic unavailable"
+                  : "Loading topic…")}
+            </p>
+            <p className="fine">
+              This topic-specific signal is separate from the collateral-derived
+              market price and never changes payouts.
+            </p>
+            {reputationMetadataLoading && (
+              <p className="fine">Loading V4 topic metadata…</p>
+            )}
+            {reputationMetadataFailed && (
+              <div className="formMessage error" role="alert">
+                <p>Unable to load this market&apos;s V4 topic metadata.</p>
+                <button
+                  className="add"
+                  onClick={() => {
+                    void topicRead.refetch();
+                    void registryRead.refetch();
+                    void topicDetails.refetch();
+                  }}
+                >
+                  Retry topic metadata
+                </button>
+              </div>
+            )}
+            {!weightedProbabilities && !weightedProbabilitiesRead.isError && (
+              <p className="fine">Loading reputation-weighted forecast…</p>
+            )}
+            {weightedProbabilitiesRead.isError && (
+              <div className="formMessage error" role="alert">
+                <p>Unable to load the reputation-weighted forecast.</p>
+                <button
+                  className="add"
+                  onClick={() => weightedProbabilitiesRead.refetch()}
+                >
+                  Retry forecast
+                </button>
+              </div>
+            )}
+            {weightedProbabilities &&
+              outcomes.map((name, index) => {
+                const probability =
+                  Number(weightedProbabilities[index] / 10n ** 14n) / 100;
+                return (
+                  <div className="chartRow" key={name}>
+                    <b>{name}</b>
+                    <div className="bar">
+                      <i style={{ width: `${probability}%` }} />
+                    </div>
+                    <strong>{probability.toFixed(2)}%</strong>
+                  </div>
+                );
+              })}
+            {account && !reputationMetadataFailed && (
+              <>
+                <div className="info">
+                  <div>
+                    <span>Your topic score</span>
+                    <b>
+                      {effectiveScore !== undefined
+                        ? `${Number(effectiveScore) / 1e16}%`
+                        : effectiveScoreRead.isError
+                          ? "Unavailable"
+                          : "Loading…"}
+                    </b>
+                  </div>
+                  <div>
+                    <span>Resolved forecasts</span>
+                    <b>
+                      {reputation
+                        ? `${reputation[2]} ${
+                            Number(reputation[2]) >= 5
+                              ? "· established"
+                              : "· developing"
+                          }`
+                        : reputationRead.isError
+                          ? "Unavailable"
+                          : "Loading…"}
+                    </b>
+                  </div>
+                </div>
+                {effectiveScoreRead.isError && (
+                  <div className="formMessage error" role="alert">
+                    <p>Unable to load your topic reputation score.</p>
+                    <button
+                      className="add"
+                      onClick={() => effectiveScoreRead.refetch()}
+                    >
+                      Retry score
+                    </button>
+                  </div>
+                )}
+                {reputationRead.isError && (
+                  <div className="formMessage error" role="alert">
+                    <p>Unable to load your reputation history.</p>
+                    <button
+                      className="add"
+                      onClick={() => reputationRead.refetch()}
+                    >
+                      Retry reputation history
+                    </button>
+                  </div>
+                )}
+                {finalizedRead.isError && (
+                  <div className="formMessage error" role="alert">
+                    <p>Unable to verify your reputation finalization status.</p>
+                    <button
+                      className="add"
+                      onClick={() => finalizedRead.refetch()}
+                    >
+                      Retry finalization status
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+            {account &&
+              status === 1 &&
+              finalizedRead.isSuccess &&
+              finalizedRead.data === false &&
+              totalSignalBasis > 0n &&
+              account.toLowerCase() !== creator?.toLowerCase() &&
+              account.toLowerCase() !== arbitrator?.toLowerCase() && (
+                <button
+                  className="add"
+                  disabled={!isSepolia || isPending}
+                  onClick={() => transact("finalizeReputation")}
+                >
+                  Finalize my topic reputation
+                </button>
+              )}
+          </div>
+        )}
         <div className="info">
           <div>
             <span>Trading closes</span>
@@ -474,7 +747,9 @@ export function OnchainMarketDetail({
                       0n,
                     collateralDecimals,
                   )}
-                  {(detectedVersion === "v2" || detectedVersion === "v3") && (
+                  {(detectedVersion === "v2" ||
+                    detectedVersion === "v3" ||
+                    detectedVersion === "v4") && (
                     <small>
                       {" "}
                       available ·{" "}
@@ -491,7 +766,9 @@ export function OnchainMarketDetail({
             ))}
           </div>
         )}
-        {(detectedVersion === "v2" || detectedVersion === "v3") &&
+        {(detectedVersion === "v2" ||
+          detectedVersion === "v3" ||
+          detectedVersion === "v4") &&
           closeTime && (
             <V2OrderBook
               address={address}
@@ -499,7 +776,7 @@ export function OnchainMarketDetail({
               closeTime={closeTime}
               tradingClosed={tradingClosed}
               publicClient={publicClient}
-              version={detectedVersion === "v3" ? "v3" : "v2"}
+              version={detectedVersion}
               collateralToken={collateralToken}
               collateralDecimals={collateralDecimals}
               collateralSymbol={collateralSymbol}
@@ -725,6 +1002,11 @@ export function OnchainMarketDetail({
               tokenAllowance.refetch();
               quote.refetch();
               positions.refetch();
+              signalBasis.refetch();
+              weightedProbabilitiesRead.refetch();
+              finalizedRead.refetch();
+              effectiveScoreRead.refetch();
+              reputationRead.refetch();
               betHistory.refetch();
             }}
           >

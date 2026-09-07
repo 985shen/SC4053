@@ -12,6 +12,7 @@ import {
   marketAbi,
   v2MarketAbi,
   v3MarketAbi,
+  v4MarketAbi,
 } from "@/lib/contracts";
 
 type MarketFilter = "All" | "Open" | "Closed";
@@ -48,11 +49,13 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   const markets = useReadContracts({
     contracts: marketEntries.flatMap(({ address, version }) => {
       const abi =
-        version === "v3"
-          ? v3MarketAbi
-          : version === "v2"
-            ? v2MarketAbi
-            : marketAbi;
+        version === "v4"
+          ? v4MarketAbi
+          : version === "v3"
+            ? v3MarketAbi
+            : version === "v2"
+              ? v2MarketAbi
+              : marketAbi;
       return [
         { address, abi, functionName: "question" as const },
         { address, abi, functionName: "outcomes" as const },
@@ -67,28 +70,34 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
     }),
     query: { enabled: Boolean(marketEntries.length) },
   });
-  const v3Entries = marketEntries.filter((entry) => entry.version === "v3");
-  const v3Collateral = useReadContracts({
-    contracts: v3Entries.flatMap(({ address }) => [
-      { address, abi: v3MarketAbi, functionName: "collateralToken" as const },
+  const collateralEntries = marketEntries.filter(
+    (entry) => entry.version === "v3" || entry.version === "v4",
+  );
+  const collateralMetadata = useReadContracts({
+    contracts: collateralEntries.flatMap(({ address, version }) => [
       {
         address,
-        abi: v3MarketAbi,
+        abi: version === "v4" ? v4MarketAbi : v3MarketAbi,
+        functionName: "collateralToken" as const,
+      },
+      {
+        address,
+        abi: version === "v4" ? v4MarketAbi : v3MarketAbi,
         functionName: "collateralDecimals" as const,
       },
     ]),
-    query: { enabled: Boolean(v3Entries.length) },
+    query: { enabled: Boolean(collateralEntries.length) },
   });
-  const v3Symbols = useReadContracts({
-    contracts: v3Entries.flatMap((_, index) => {
-      const token = v3Collateral.data?.[index * 2]?.result as
+  const collateralSymbols = useReadContracts({
+    contracts: collateralEntries.flatMap((_, index) => {
+      const token = collateralMetadata.data?.[index * 2]?.result as
         | `0x${string}`
         | undefined;
       return token && token !== zeroAddress
         ? [{ address: token, abi: erc20Abi, functionName: "symbol" as const }]
         : [];
     }),
-    query: { enabled: Boolean(v3Collateral.data) },
+    query: { enabled: Boolean(collateralMetadata.data) },
   });
 
   useEffect(() => {
@@ -111,7 +120,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
   if (factoryConfigurationError) {
     return (
       <p className="chainNotice error" role="alert">
-        A configured V1-family, V2, or V3 factory is not a valid Ethereum
+        A configured V1-family, V2, V3, or V4 factory is not a valid Ethereum
         address.
       </p>
     );
@@ -158,25 +167,25 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
     );
 
   const v3CollateralReadFailed =
-    v3Entries.length > 0 &&
-    (v3Collateral.isError ||
-      v3Collateral.data?.some((result) => result.status === "failure"));
+    collateralEntries.length > 0 &&
+    (collateralMetadata.isError ||
+      collateralMetadata.data?.some((result) => result.status === "failure"));
   if (v3CollateralReadFailed)
     return (
       <div className="chainNotice" role="alert">
-        <p>Some V3 collateral details could not be loaded from Sepolia.</p>
-        <button className="add" onClick={() => v3Collateral.refetch()}>
+        <p>Some V3/V4 collateral details could not be loaded from Sepolia.</p>
+        <button className="add" onClick={() => collateralMetadata.refetch()}>
           Retry
         </button>
       </div>
     );
   const v3CollateralLoading =
-    v3Entries.length > 0 &&
-    (v3Collateral.isLoading ||
-      !v3Collateral.data ||
-      v3Collateral.data.length !== v3Entries.length * 2);
+    collateralEntries.length > 0 &&
+    (collateralMetadata.isLoading ||
+      !collateralMetadata.data ||
+      collateralMetadata.data.length !== collateralEntries.length * 2);
   if (v3CollateralLoading)
-    return <p className="chainNotice">Loading V3 collateral details…</p>;
+    return <p className="chainNotice">Loading V3/V4 collateral details…</p>;
 
   const normalizedFilter: MarketFilter =
     filter === "Open" || filter === "Closed" ? filter : "All";
@@ -222,36 +231,45 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
             | bigint
             | undefined;
           const versionLabel =
-            version === "v3"
-              ? "V3"
-              : version === "v2"
-                ? "V2"
-                : gracePeriod === 7n * 24n * 60n * 60n
-                  ? "V1.1"
-                  : gracePeriod === 60n * 60n
-                    ? "V1.2"
-                    : "V1";
-          const v3Index = v3Entries.findIndex(
+            version === "v4"
+              ? "V4"
+              : version === "v3"
+                ? "V3"
+                : version === "v2"
+                  ? "V2"
+                  : gracePeriod === 7n * 24n * 60n * 60n
+                    ? "V1.1"
+                    : gracePeriod === 60n * 60n
+                      ? "V1.2"
+                      : "V1";
+          const collateralIndex = collateralEntries.findIndex(
             (entry) => entry.address.toLowerCase() === address.toLowerCase(),
           );
           const token =
-            version === "v3"
-              ? (v3Collateral.data?.[v3Index * 2]?.result as
+            version === "v3" || version === "v4"
+              ? (collateralMetadata.data?.[collateralIndex * 2]?.result as
                   | `0x${string}`
                   | undefined)
               : undefined;
           const decimals =
-            version === "v3"
-              ? Number(v3Collateral.data?.[v3Index * 2 + 1]?.result ?? 18)
+            version === "v3" || version === "v4"
+              ? Number(
+                  collateralMetadata.data?.[collateralIndex * 2 + 1]?.result ??
+                    18,
+                )
               : 18;
-          const tokenIndex = v3Entries.slice(0, v3Index).filter((_, index) => {
-            const precedingToken = v3Collateral.data?.[index * 2]?.result;
-            return precedingToken && precedingToken !== zeroAddress;
-          }).length;
+          const tokenIndex = collateralEntries
+            .slice(0, collateralIndex)
+            .filter((_, index) => {
+              const precedingToken =
+                collateralMetadata.data?.[index * 2]?.result;
+              return precedingToken && precedingToken !== zeroAddress;
+            }).length;
           const symbol =
             token && token !== zeroAddress
-              ? ((v3Symbols.data?.[tokenIndex]?.result as string | undefined) ??
-                "ERC-20")
+              ? ((collateralSymbols.data?.[tokenIndex]?.result as
+                  | string
+                  | undefined) ?? "ERC-20")
               : "ETH";
           const tradingClosed = closeTime
             ? now >= Number(closeTime) * 1000
@@ -279,7 +297,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                 <span className="volume">
                   {versionLabel} ·{" "}
                   {collateral
-                    ? version === "v3"
+                    ? version === "v3" || version === "v4"
                       ? formatUnits(collateral, decimals)
                       : formatEther(collateral)
                     : "0"}{" "}
