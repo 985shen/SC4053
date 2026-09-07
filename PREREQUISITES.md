@@ -81,10 +81,14 @@ Configure only the values needed for the selected workflow:
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect  | Public WalletConnect Cloud project ID                   |
 | `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC  | Credential-free public Sepolia endpoint                 |
 | `SEPOLIA_RPC_URL`                      | Deploying contracts     | HTTPS or WebSocket endpoint for Ethereum Sepolia        |
-| `PRIVATE_KEY`                          | Deploying contracts     | Private key for a dedicated Sepolia-only deployer       |
+| `DEPLOYER_PRIVATE_KEY`                 | Deploying V5            | Dedicated Sepolia-only deployment key                   |
+| `CREATOR_PRIVATE_KEY`                  | V5 live testing         | Separate market-creator key                             |
+| `ARBITRATOR_PRIVATE_KEY`               | V5 live testing         | Separate independent-arbitrator key                     |
+| `PARTICIPANT_ONE_PRIVATE_KEY`          | V5 live testing         | First participant and voter key                         |
+| `PARTICIPANT_TWO_PRIVATE_KEY`          | V5 live testing         | Second participant and voter key                        |
 | `V4_REPUTATION_REGISTRY`               | V5 deployment preflight | Read-only source of established V4 reputation           |
 
-`NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. In particular, only use a credential-free endpoint for `NEXT_PUBLIC_SEPOLIA_RPC_URL`. `PRIVATE_KEY`, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
+`NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. In particular, only use a credential-free endpoint for `NEXT_PUBLIC_SEPOLIA_RPC_URL`. Role-specific private keys, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
 
 ```bash
 set -a
@@ -92,7 +96,10 @@ source .env.local
 set +a
 
 test -n "${SEPOLIA_RPC_URL:-}" && echo "SEPOLIA_RPC_URL is configured"
-test -n "${PRIVATE_KEY:-}" && echo "PRIVATE_KEY is configured"
+for name in DEPLOYER_PRIVATE_KEY CREATOR_PRIVATE_KEY ARBITRATOR_PRIVATE_KEY \
+  PARTICIPANT_ONE_PRIVATE_KEY PARTICIPANT_TWO_PRIVATE_KEY; do
+  test -n "${!name:-}" && echo "$name is configured"
+done
 ```
 
 `source` executes shell syntax, so only load the `.env.local` file you created and control. `set -a` exports its assignments to child processes such as Forge without printing their values. Run these commands in each new deployment shell; Next.js reads `.env.local` itself, but Forge does not.
