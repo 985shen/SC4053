@@ -71,13 +71,18 @@ cp .env.example .env.local
 
 Configure only the values needed for the selected workflow:
 
-| Variable                               | Required when          | Description                                             |
-| -------------------------------------- | ---------------------- | ------------------------------------------------------- |
-| `NEXT_PUBLIC_FACTORY_ADDRESS`          | Using live markets     | Comma-separated, newest-first Sepolia factory addresses |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect | Public WalletConnect Cloud project ID                   |
-| `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC | Credential-free public Sepolia endpoint                 |
-| `SEPOLIA_RPC_URL`                      | Deploying contracts    | HTTPS or WebSocket endpoint for Ethereum Sepolia        |
-| `PRIVATE_KEY`                          | Deploying contracts    | Private key for a dedicated Sepolia-only deployer       |
+| Variable                               | Required when           | Description                                             |
+| -------------------------------------- | ----------------------- | ------------------------------------------------------- |
+| `NEXT_PUBLIC_FACTORY_ADDRESS`          | Using live markets      | Comma-separated, newest-first Sepolia factory addresses |
+| `NEXT_PUBLIC_V2_FACTORY_ADDRESS`       | Discovering V2          | Separately versioned V2 factory list                    |
+| `NEXT_PUBLIC_V3_FACTORY_ADDRESS`       | Discovering V3          | Native/token V3 factory list                            |
+| `NEXT_PUBLIC_V4_FACTORY_ADDRESS`       | Discovering V4          | Deployed forecasting-reputation V4 factory list         |
+| `NEXT_PUBLIC_V5_FACTORY_ADDRESS`       | Developing V5           | Local voting-enabled V5 factory list                    |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Offering WalletConnect  | Public WalletConnect Cloud project ID                   |
+| `NEXT_PUBLIC_SEPOLIA_RPC_URL`          | Overriding browser RPC  | Credential-free public Sepolia endpoint                 |
+| `SEPOLIA_RPC_URL`                      | Deploying contracts     | HTTPS or WebSocket endpoint for Ethereum Sepolia        |
+| `PRIVATE_KEY`                          | Deploying contracts     | Private key for a dedicated Sepolia-only deployer       |
+| `V4_REPUTATION_REGISTRY`               | V5 deployment preflight | Read-only source of established V4 reputation           |
 
 `NEXT_PUBLIC_` values are intentionally embedded in browser code and must not contain secrets. In particular, only use a credential-free endpoint for `NEXT_PUBLIC_SEPOLIA_RPC_URL`. `PRIVATE_KEY`, RPC credentials, seed phrases, and `.env.local` must never be printed, shared, or committed. Confirm secret availability without displaying values:
 
@@ -98,7 +103,7 @@ Restart the development server after changing a `NEXT_PUBLIC_` variable.
 
 ### Demo catalog only
 
-No blockchain configuration is required. Leave `NEXT_PUBLIC_FACTORY_ADDRESS` empty, then run:
+No blockchain configuration is required. Leave every `NEXT_PUBLIC_*_FACTORY_ADDRESS` empty, then run:
 
 ```bash
 npm run dev
@@ -108,7 +113,7 @@ The interface explicitly labels sample data as a demo and disables live contract
 
 ### Live Sepolia application
 
-Deploy or obtain the Sepolia factory addresses, set `NEXT_PUBLIC_FACTORY_ADDRESS` to a comma-separated, newest-first list, and start the frontend. New markets use the first factory while discovery includes every factory:
+Configure each independently versioned factory through its matching variable and start the frontend. The newest configured version receives creation transactions while discovery includes all configured factories. V5 is local-only until separately authorized and verified:
 
 ```bash
 npm run dev
@@ -116,9 +121,9 @@ npm run dev
 
 Open `http://localhost:3000`, connect a wallet, and switch it to Sepolia when prompted.
 
-### Deploy a new factory
+### Preflight a V5 factory suite
 
-The deployer must have Sepolia test ETH and both deployment-only environment variables must be present in the shell. Never place a real-asset private key in this environment.
+The V5 preflight requires the deployment-only variables plus the verified V4 reputation-registry address. Never place a real-asset private key in this environment. Do not add `--broadcast` without explicit authorization and an aggregate Sepolia-ETH spending cap.
 
 ```bash
 set -a
@@ -126,12 +131,11 @@ source .env.local
 set +a
 
 npm run contracts:compile
-bash scripts/forge.sh script script/Deploy.s.sol:Deploy \
-  --rpc-url "$SEPOLIA_RPC_URL" \
-  --broadcast
+bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 \
+  --rpc-url "$SEPOLIA_RPC_URL"
 ```
 
-Prepend the resulting public factory address to `NEXT_PUBLIC_FACTORY_ADDRESS`. Retain older factories that still own markets or liabilities. Foundry broadcast output may include public transaction metadata but is ignored by Git.
+After an authorized and verified deployment, prepend the resulting factory to `NEXT_PUBLIC_V5_FACTORY_ADDRESS`. Retain every older factory that owns markets or liabilities. Foundry broadcast output may include public transaction metadata but is ignored by Git.
 
 ## 6. Validation checklist
 

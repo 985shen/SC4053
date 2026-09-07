@@ -12,9 +12,11 @@ V1.2 preserves those features with a one-hour grace period. Both are deployed on
 Sepolia. V1.2 completed the public cancellation and pull-payment workflow, and
 the evidence is documented in `README.md`.
 
-The V1-family and V2 live-testing milestones are complete. Preserve every
-deployment as an immutable, supported version while the remaining requirements
-are delivered cumulatively in separately versioned contracts. The V1.1
+The V1-family, V2, V3, and V4 live-testing milestones are complete. Requirement 5
+has been redefined from reputation-weighted forecasting to reputation-weighted
+resolution voting, which deployed V4 does not satisfy. V5 is the current local
+implementation objective. Preserve every deployment as an immutable, supported
+version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:
@@ -23,8 +25,12 @@ does not block later versions but must not be abandoned:
    trading closes through a fully on-chain peer-to-peer order book.
 2. **V3 (complete, V2 + Requirement 4):** markets may use supported ERC-20
    tokens as collateral while retaining native ETH.
-3. **V4 (current objective):** implement Requirement 5 — maintain topic-specific forecasting
-   reputations and derive an outcome signal from reputation-weighted bets.
+3. **V4 (complete historical milestone):** topic-specific forecasting
+   reputations and an outcome signal derived from reputation-weighted bets. This
+   is not the revised Requirement 5.
+4. **V5 (local candidate, revised Requirement 5):** reputation-weighted
+   commit-reveal voting determines market resolution, subject to quorum,
+   individual influence limits, disputes, and a cancellation fallback.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional
@@ -38,6 +44,7 @@ scope is cumulative even though deployments and liabilities remain separate:
   native-ETH markets.
 - **V4:** all V3 functionality plus topic reputation and reputation-weighted
   signals.
+- **V5:** all V4 functionality plus reputation-weighted resolution voting.
 
 Every new implementation must rerun the preceding version's behavioral and
 safety test matrix in addition to tests for its new requirement. Removing prior
@@ -187,6 +194,32 @@ period. Its accelerated cancellation test completed on September 4, 2026.
   markets together and displayed six-decimal kSGD values. It also exposed and
   fixed a BigInt query-key serialization error on live market detail pages.
 
+## V4 Sepolia deployment and testing
+
+- Source commit: `50295fce04fd5edc01227057002d36eb36bd76cc`.
+- Factory: `0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2`.
+- Topic reputation registry: `0x9999aCa3215a4E3a3E196c875f557FF389e325Fa`.
+- Kronosight Test SGD: `0x5238813439963FdafeF1A5eb18C722CD8De72140`.
+- Deployment completed in block `11651888` at `2026-09-07T04:36:12Z`.
+  Runtime reads verified the factory, registry, token, owner relationships,
+  six-decimal kSGD allowlist entry, and the four enabled initial topics.
+- The Technology native-resolution market and Economics kSGD-resolution market
+  completed primary trading, resolution, one-time reputation finalization,
+  participant claims, and creator settlement. The native market also completed
+  a secondary share transfer and seller-proceeds withdrawal. Both markets ended
+  Resolved with zero collateral balances and zero pending proceeds.
+- Both reputation-weighted forecasts normalized to `1e18` and froze at the
+  trading boundary. Topic-specific winning-forecaster scores and evidence were
+  recorded once in the registry.
+- The run submitted 35 successful transactions. One token sell-order attempt
+  reverted after its expiry became invalid and changed no state; token secondary
+  transfers remain covered by the local V4 lifecycle suite.
+- Actual gas, including the reverted attempt, was
+  `0.017426592133637421` Sepolia ETH. Conservative gross native spend was
+  `0.017634404633637421` Sepolia ETH, below the authorized `0.075` ETH cap.
+- Complete addresses, transaction links, lifecycle results, and limitations are
+  recorded in `docs/deployments/sepolia-v4.md`.
+
 Configure
 `NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E`
 to enable V2. Do not remove any V1.1 or V1.2 factory because positions and
@@ -321,10 +354,10 @@ native-resolution and token-cancellation live-test liabilities are fully
 settled. Preserve the deployed factory and both markets as an immutable,
 supported version.
 
-### V4 — V3 + Requirement 5
+### Completed V4 — original forecasting interpretation
 
-V4 must preserve the complete V3 feature and safety surface, including both
-collateral modes and the sell order book, and additionally assign each
+V4 preserves the complete V3 feature and safety surface, including both
+collateral modes and the sell order book, and additionally assigns each
 forecaster a reputation score per defined topic, such as politics, sports,
 economics, or technology, based only on an auditable history of resolved
 forecasts in that topic. A strong politics record must not automatically confer
@@ -343,7 +376,7 @@ different demonstrated records for the relevant topic. Precisely define
 fixed-point scaling, rounding, zero-history behavior, score snapshots, and when
 the signal stops updating so the result is deterministic and auditable.
 
-Weight current net outcome exposure, not cumulative trade volume. V4 must keep a
+V4 weights current net outcome exposure, not cumulative trade volume, and keeps a
 per-account, per-outcome net-stake basis for this signal: a buy adds stake, and
 an order-book fill removes the transferred basis from the seller and adds it to
 the buyer using a documented deterministic cost-basis rule. Reweight
@@ -361,6 +394,44 @@ change the displayed weighted forecast but must never multiply a payout, mint
 uncollateralized redeemable shares, or weaken the rule that financial
 liabilities remain fully collateralized. The frontend must clearly distinguish
 the reputation-weighted signal from any collateral-derived market price.
+
+### V5 — revised Requirement 5: reputation-weighted voting
+
+V5 is a separately deployable local candidate because deployed V4 is immutable.
+It preserves V4's financial, collateral, order-book, forecasting, and reputation
+accounting, but removes direct normal-case arbitrator resolution. Only
+non-creator, non-arbitrator participants with current net signal basis and at
+least five resolved forecasts plus `5e18` normalized evidence in the market topic
+may vote.
+
+The V5 registry reads the immutable V4 registry as a reputation source until an
+account receives its first V5 observation, then stores that account's cumulative
+score, evidence, and forecast count locally. This preserves credential history
+without modifying V4 or moving any market position or liability.
+
+Voting uses a one-day commit period followed by a one-day reveal period. The
+commitment is domain-separated by market and voter. Revealed weight uses the
+topic-score snapshot attached to each portion of current net exposure when that
+exposure was acquired. Individual weights, the total voting weight, the cap, and
+quorum therefore use one consistent frozen snapshot basis. A single voter is
+capped at 20% of total market reputation-weighted exposure, and
+revealed capped weight must meet a 30% quorum, so one wallet cannot resolve a
+market alone. Anyone may tally a unique leading outcome; ties and insufficient
+quorum do not resolve the market.
+
+Tally opens a one-day dispute window. Any voter who revealed may raise one
+dispute, after which only the independent arbitrator selects the final outcome.
+If nobody disputes, anyone may finalize the provisional outcome after the
+window. If voting or dispute resolution stalls, anyone may cancel after the
+commit, reveal, dispute, and one-hour grace periods. Settlement remains
+pull-based and reputation changes vote influence only—it never changes shares or
+the one-smallest-unit redemption rule.
+
+The evidence threshold, topic isolation, economic exposure, commit-reveal
+secrecy, quorum, and individual cap mitigate low-cost Sybil identities, copying,
+front-running, and whale dominance but cannot prove one-human-one-account. V5
+must remain disabled by default until independent review, the full regression
+suite, an authorized Sepolia deployment, and live voting tests are complete.
 
 ## Security and environment
 

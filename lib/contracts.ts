@@ -42,17 +42,25 @@ export const v4FactoryAddresses = parseFactoryAddresses(
   configuredV4FactoryAddress,
 );
 export const v4FactoryAddress: Address | undefined = v4FactoryAddresses[0];
+const configuredV5FactoryAddress =
+  process.env.NEXT_PUBLIC_V5_FACTORY_ADDRESS?.trim();
+export const v5FactoryAddresses = parseFactoryAddresses(
+  configuredV5FactoryAddress,
+);
+export const v5FactoryAddress: Address | undefined = v5FactoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
   (configuredFactoryAddress && !factoryAddresses.length) ||
     (configuredV2FactoryAddress && !v2FactoryAddresses.length) ||
     (configuredV3FactoryAddress && !v3FactoryAddresses.length) ||
-    (configuredV4FactoryAddress && !v4FactoryAddresses.length),
+    (configuredV4FactoryAddress && !v4FactoryAddresses.length) ||
+    (configuredV5FactoryAddress && !v5FactoryAddresses.length),
 );
 
-export type ContractVersion = "v1" | "v2" | "v3" | "v4";
+export type ContractVersion = "v1" | "v2" | "v3" | "v4" | "v5";
 
 export const configuredFactories = [
+  ...v5FactoryAddresses.map((address) => ({ address, version: "v5" as const })),
   ...v4FactoryAddresses.map((address) => ({ address, version: "v4" as const })),
   ...v3FactoryAddresses.map((address) => ({ address, version: "v3" as const })),
   ...v2FactoryAddresses.map((address) => ({ address, version: "v2" as const })),
@@ -147,6 +155,8 @@ export const v4FactoryAbi = [
     outputs: [{ type: "address" }],
   },
 ] as const;
+
+export const v5FactoryAbi = v4FactoryAbi;
 
 export const marketAbi = [
   {
@@ -661,6 +671,149 @@ export const v4MarketAbi = [
   },
 ] as const;
 
+export const v5MarketAbi = [
+  ...v4MarketAbi,
+  {
+    type: "event",
+    name: "VoteCommitted",
+    inputs: [
+      { name: "voter", type: "address", indexed: true },
+      { name: "commitment", type: "bytes32", indexed: true },
+    ],
+  },
+  {
+    type: "event",
+    name: "VoteRevealed",
+    inputs: [
+      { name: "voter", type: "address", indexed: true },
+      { name: "outcome", type: "uint256", indexed: true },
+      { name: "weight", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "function",
+    name: "COMMIT_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "REVEAL_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "DISPUTE_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "voteTalliedAt",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "voteDisputed",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "proposedOutcome",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalRevealedVoteWeight",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "outcomeVoteWeights",
+    stateMutability: "view",
+    inputs: [{ name: "outcome", type: "uint256" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "voteCommitments",
+    stateMutability: "view",
+    inputs: [{ name: "voter", type: "address" }],
+    outputs: [{ type: "bytes32" }],
+  },
+  {
+    type: "function",
+    name: "voteRevealed",
+    stateMutability: "view",
+    inputs: [{ name: "voter", type: "address" }],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "commitVote",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "commitment", type: "bytes32" }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "revealVote",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "outcome", type: "uint256" },
+      { name: "salt", type: "bytes32" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "tallyVotes",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "disputeVoteResult",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "finalizeVoteResult",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "resolveDispute",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "outcome", type: "uint256" }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "cancellationEligibleAt",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
+
 export const reputationRegistryAbi = [
   {
     type: "event",
@@ -709,6 +862,25 @@ export const reputationRegistryAbi = [
       { name: "evidence", type: "uint128" },
       { name: "resolvedForecasts", type: "uint64" },
       { name: "lastUpdatedAt", type: "uint64" },
+    ],
+  },
+] as const;
+
+export const reputationRegistryV5Abi = [
+  ...reputationRegistryAbi,
+  {
+    type: "function",
+    name: "reputationOf",
+    stateMutability: "view",
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "topicId", type: "bytes32" },
+    ],
+    outputs: [
+      { name: "score", type: "uint256" },
+      { name: "evidence", type: "uint256" },
+      { name: "resolvedForecasts", type: "uint256" },
+      { name: "lastUpdatedAt", type: "uint256" },
     ],
   },
 ] as const;

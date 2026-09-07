@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   topicsRefetch: vi.fn(),
   useV3: false,
   useV4: false,
+  useV5: false,
   writeContract: vi.fn(),
 }));
 
@@ -47,6 +48,12 @@ vi.mock("@/lib/contracts", () => ({
       : undefined;
   },
   v4FactoryAbi: [],
+  get v5FactoryAddress() {
+    return state.useV5
+      ? "0x0000000000000000000000000000000000000007"
+      : undefined;
+  },
+  v5FactoryAbi: [],
   reputationRegistryAbi: [],
   erc20Abi: [],
 }));
@@ -72,7 +79,9 @@ vi.mock("wagmi", () => ({
     if (functionName === "reputationRegistry") {
       return {
         data:
-          state.useV4 && !state.registryLoading && !state.registryError
+          (state.useV4 || state.useV5) &&
+          !state.registryLoading &&
+          !state.registryError
             ? "0x0000000000000000000000000000000000000006"
             : undefined,
         isError: state.registryError,
@@ -157,6 +166,7 @@ describe("Create market", () => {
     state.tokenDetailsError = false;
     state.useV3 = false;
     state.useV4 = false;
+    state.useV5 = false;
     state.sportsTopicEnabled = true;
     state.registryError = false;
     state.registryLoading = false;
@@ -235,6 +245,23 @@ describe("Create market", () => {
     );
   });
 
+  it("prefers a configured V5 factory for new voting markets", () => {
+    state.useV4 = true;
+    state.useV5 = true;
+    render(<Create />);
+    completeForm();
+    fireEvent.click(screen.getByRole("button", { name: "Create market" }));
+
+    expect(state.writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: "0x0000000000000000000000000000000000000007",
+        functionName: "createNativeMarket",
+        chainId: 11155111,
+      }),
+      expect.any(Object),
+    );
+  });
+
   it("omits V4 topics disabled by the registry", () => {
     state.useV4 = true;
     state.sportsTopicEnabled = false;
@@ -252,9 +279,7 @@ describe("Create market", () => {
     state.useV4 = true;
     state.registryLoading = true;
     render(<Create />);
-    expect(
-      screen.getByText("Loading V4 forecasting topics…"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Loading forecasting topics…")).toBeInTheDocument();
     expect(
       screen.queryByRole("alert", { name: /forecasting topics/i }),
     ).toBeNull();
@@ -264,7 +289,7 @@ describe("Create market", () => {
     state.registryError = true;
     render(<Create />);
     expect(
-      screen.getByText("Unable to load V4 forecasting topics."),
+      screen.getByText("Unable to load forecasting topics."),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Retry forecasting topics" }),
