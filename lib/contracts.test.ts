@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseFactoryAddress, parseFactoryAddresses } from "./contracts";
+import {
+  parseFactoryAddress,
+  parseFactoryAddresses,
+  v4MarketAbi,
+} from "./contracts";
 
 describe("parseFactoryAddress", () => {
   it("normalizes a valid configured address", () => {
@@ -33,5 +37,16 @@ describe("parseFactoryAddresses", () => {
         "0x0000000000000000000000000000000000000001,invalid",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("v4MarketAbi", () => {
+  it("includes the event emitted by permissionless reputation finalization", () => {
+    expect(
+      v4MarketAbi.some(
+        (entry) =>
+          entry.type === "event" && entry.name === "ReputationFinalized",
+      ),
+    ).toBe(true);
   });
 });

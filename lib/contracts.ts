@@ -596,6 +596,15 @@ export const v4MarketAbi = [
     ],
   },
   {
+    type: "event",
+    name: "ReputationFinalized",
+    inputs: [
+      { name: "account", type: "address", indexed: true },
+      { name: "observationScore", type: "uint256", indexed: false },
+      { name: "evidence", type: "uint256", indexed: false },
+    ],
+  },
+  {
     type: "function",
     name: "topicId",
     stateMutability: "view",
