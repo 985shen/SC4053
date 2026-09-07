@@ -50,6 +50,15 @@ stay accessible.
 - `bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V4 deployment preflight
 - `bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V5 deployment preflight
 
+## Branch policy
+
+- The repository has exactly two branches: `main` and `work`.
+- Make every implementation and documentation change on `work`, then merge
+  `work` into `main` through a pull request.
+- Do not create feature, Codex, release, or any other additional branch.
+- After a merge, continue future work on the existing `work` branch by first
+  synchronizing it with `main`.
+
 Use custom Solidity errors, checks-effects-interactions, reentrancy protection
 for external asset transfers, accessible HTML, strict TypeScript, and minimal
 dependencies. Update `README.md` and the relevant deployment report whenever

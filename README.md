@@ -37,6 +37,14 @@ V4_REPUTATION_REGISTRY=0x9999aCa3215a4E3a3E196c875f557FF389e325Fa
 - [Frontend behavior and configuration](docs/frontend.md)
 - [Historical Sepolia deployment reports](docs/deployments/README.md)
 
+## Repository branch policy
+
+The repository must contain exactly two branches: `main` and `work`. Make all
+implementation and documentation changes on the existing `work` branch and
+merge them into `main` through a pull request. Do not create feature, Codex,
+release, or other temporary branches. After each merge, synchronize `work` with
+`main` before starting the next change.
+
 ## Contracts
 
 Contracts live in `contracts/src`. The npm-installed Foundry binary and pinned Solidity compiler can be used with:
