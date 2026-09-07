@@ -464,8 +464,11 @@ plus a maximum aggregate Sepolia-ETH spend before signing or broadcasting.
 ## Repository workflow
 
 - Repository path: `/workspace/SC4053`.
-- Synchronize from `origin/main` and use a focused branch for each version or
-  documentation task.
+- Keep exactly two repository branches: `main` and `work`. Do not create any
+  feature, Codex, release, or other additional branch.
+- Make every implementation and documentation change on the existing `work`
+  branch, merge `work` into `main` through a pull request, and synchronize
+  `work` with `main` before starting the next change.
 - Inspect all applicable `AGENTS.md` files.
 - Confirm no secret, credentialed URL, `.env.local`, Foundry cache, or broadcast
   secret is tracked.
