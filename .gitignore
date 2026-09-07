@@ -3,6 +3,7 @@
 !README.md
 !PREREQUISITES.md
 !context/context.md
+!docs/**/*.md
 node_modules/
 .next/
 out/
