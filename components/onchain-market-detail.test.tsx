@@ -40,6 +40,11 @@ const mockState = vi.hoisted(() => ({
   secondaryVolume: 0n,
 }));
 
+vi.mock("@/lib/contracts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/contracts")>();
+  return actual;
+});
+
 vi.mock("@/components/v2-order-book", () => ({
   V2OrderBook: () => <p>V2 order book</p>,
 }));

@@ -41,6 +41,7 @@ vi.mock("@/lib/contracts", () => ({
   marketAbi: [],
   v2MarketAbi: [],
   v3MarketAbi: [],
+  v4MarketAbi: [],
   erc20Abi: [],
 }));
 
@@ -184,7 +185,7 @@ describe("OnchainMarkets read states", () => {
     render(<OnchainMarkets />);
 
     expect(
-      screen.getByText("Loading V3 collateral details…"),
+      screen.getByText("Loading V3/V4 collateral details…"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/V3 · .* ETH/)).not.toBeInTheDocument();
   });
@@ -195,7 +196,7 @@ describe("OnchainMarkets read states", () => {
 
     expect(
       screen.getByText(
-        "Some V3 collateral details could not be loaded from Sepolia.",
+        "Some V3/V4 collateral details could not be loaded from Sepolia.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

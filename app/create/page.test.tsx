@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   tokenDetailsError: false,
   tokenDetailsRefetch: vi.fn(),
   useV3: false,
+  useV4: false,
   writeContract: vi.fn(),
 }));
 
@@ -33,6 +34,12 @@ vi.mock("@/lib/contracts", () => ({
       : undefined;
   },
   v3FactoryAbi: [],
+  get v4FactoryAddress() {
+    return state.useV4
+      ? "0x0000000000000000000000000000000000000005"
+      : undefined;
+  },
+  v4FactoryAbi: [],
   erc20Abi: [],
 }));
 
@@ -111,6 +118,7 @@ describe("Create market", () => {
     state.knownTokensLoading = false;
     state.tokenDetailsError = false;
     state.useV3 = false;
+    state.useV4 = false;
     state.writeContract.mockClear();
     state.knownTokensRefetch.mockClear();
     state.tokenDetailsRefetch.mockClear();
@@ -157,13 +165,38 @@ describe("Create market", () => {
     );
   });
 
+  it("creates V4 markets with an immutable topic", () => {
+    state.useV4 = true;
+    render(<Create />);
+    completeForm();
+    fireEvent.change(
+      screen.getByRole("combobox", { name: /Forecasting topic/ }),
+      {
+        target: { value: "sports" },
+      },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create market" }));
+
+    expect(state.writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: "0x0000000000000000000000000000000000000005",
+        functionName: "createNativeMarket",
+        args: expect.arrayContaining([
+          "0xecf68b55a3148ada593e183bf15435fbd3f76364946ed2169f5e36e27bc9eafd",
+        ]),
+        chainId: 11155111,
+      }),
+      expect.any(Object),
+    );
+  });
+
   it("blocks creation and retries when the supported-token list fails", () => {
     state.useV3 = true;
     state.knownTokensError = true;
     render(<Create />);
 
     expect(
-      screen.getByText("Unable to load the V3 supported collateral tokens."),
+      screen.getByText("Unable to load the supported collateral tokens."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Create market" }),
@@ -181,7 +214,7 @@ describe("Create market", () => {
     render(<Create />);
 
     expect(
-      screen.getByText("Unable to load the V3 supported collateral tokens."),
+      screen.getByText("Unable to load the supported collateral tokens."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Create market" }),

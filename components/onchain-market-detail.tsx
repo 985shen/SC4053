@@ -24,6 +24,8 @@ import {
   marketAbi,
   v2MarketAbi,
   v3MarketAbi,
+  v4MarketAbi,
+  reputationRegistryAbi,
   type ContractVersion,
 } from "@/lib/contracts";
 import { V2OrderBook } from "@/components/v2-order-book";
@@ -43,51 +45,55 @@ export function OnchainMarketDetail({
     query: { enabled: true, retry: 2 },
   });
   const detectedVersion: ContractVersion =
-    versionRead.data === 3n
-      ? "v3"
-      : versionRead.data === 2n
-        ? "v2"
-        : (version ?? "v1");
+    versionRead.data === 4n
+      ? "v4"
+      : versionRead.data === 3n
+        ? "v3"
+        : versionRead.data === 2n
+          ? "v2"
+          : (version ?? "v1");
   const contractAbi =
-    detectedVersion === "v3"
-      ? v3MarketAbi
-      : detectedVersion === "v2"
-        ? v2MarketAbi
-        : marketAbi;
+    detectedVersion === "v4"
+      ? v4MarketAbi
+      : detectedVersion === "v3"
+        ? v3MarketAbi
+        : detectedVersion === "v2"
+          ? v2MarketAbi
+          : marketAbi;
   const { address: account, chainId } = useAccount();
   const collateralMetadata = useReadContracts({
     contracts:
-      detectedVersion === "v3"
+      detectedVersion === "v3" || detectedVersion === "v4"
         ? [
             {
               address,
-              abi: v3MarketAbi,
+              abi: detectedVersion === "v4" ? v4MarketAbi : v3MarketAbi,
               functionName: "collateralToken" as const,
             },
             {
               address,
-              abi: v3MarketAbi,
+              abi: detectedVersion === "v4" ? v4MarketAbi : v3MarketAbi,
               functionName: "collateralDecimals" as const,
             },
           ]
         : [],
-    query: { enabled: detectedVersion === "v3" },
+    query: { enabled: detectedVersion === "v3" || detectedVersion === "v4" },
   });
   const collateralMetadataFailed =
-    detectedVersion === "v3" &&
+    (detectedVersion === "v3" || detectedVersion === "v4") &&
     (collateralMetadata.isError ||
       collateralMetadata.data?.some((result) => result.status === "failure"));
   const collateralMetadataLoading =
-    detectedVersion === "v3" &&
+    (detectedVersion === "v3" || detectedVersion === "v4") &&
     (collateralMetadata.isLoading || !collateralMetadata.data);
   const collateralToken =
-    detectedVersion === "v3"
+    detectedVersion === "v3" || detectedVersion === "v4"
       ? ((collateralMetadata.data?.[0]?.result as Address | undefined) ??
         zeroAddress)
       : zeroAddress;
   const rawCollateralDecimals = collateralMetadata.data?.[1]?.result;
   const collateralDecimals =
-    detectedVersion === "v3" &&
+    (detectedVersion === "v3" || detectedVersion === "v4") &&
     (typeof rawCollateralDecimals === "bigint" ||
       typeof rawCollateralDecimals === "number")
       ? Number(rawCollateralDecimals)
@@ -110,7 +116,9 @@ export function OnchainMarketDetail({
     query: { enabled: Boolean(account && collateralToken !== zeroAddress) },
   });
   const tokenAllowanceRequired = Boolean(
-    account && detectedVersion === "v3" && collateralToken !== zeroAddress,
+    account &&
+      (detectedVersion === "v3" || detectedVersion === "v4") &&
+      collateralToken !== zeroAddress,
   );
   const tokenAllowanceFailed = tokenAllowanceRequired && tokenAllowance.isError;
   const tokenAllowanceLoading =
@@ -123,8 +131,66 @@ export function OnchainMarketDetail({
     address,
     abi: v2MarketAbi,
     functionName: "totalSecondaryVolume",
-    query: { enabled: detectedVersion === "v2" || detectedVersion === "v3" },
+    query: {
+      enabled:
+        detectedVersion === "v2" ||
+        detectedVersion === "v3" ||
+        detectedVersion === "v4",
+    },
   });
+  const topicRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "topicId",
+    query: { enabled: detectedVersion === "v4" },
+  });
+  const registryRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "reputationRegistry",
+    query: { enabled: detectedVersion === "v4" },
+  });
+  const weightedProbabilitiesRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "reputationWeightedProbabilities",
+    query: { enabled: detectedVersion === "v4" },
+  });
+  const finalizedRead = useReadContract({
+    address,
+    abi: v4MarketAbi,
+    functionName: "reputationFinalized",
+    args: account ? [account] : undefined,
+    query: { enabled: detectedVersion === "v4" && Boolean(account) },
+  });
+  const topicId = topicRead.data;
+  const reputationRegistry = registryRead.data;
+  const weightedProbabilities = weightedProbabilitiesRead.data;
+  const reputationFinalized = Boolean(finalizedRead.data);
+  const topicDetails = useReadContract({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    functionName: "topics",
+    args: topicId ? [topicId] : undefined,
+    query: { enabled: Boolean(topicId && reputationRegistry) },
+  });
+  const effectiveScoreRead = useReadContract({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    functionName: "effectiveScore",
+    args: account && topicId ? [account, topicId] : undefined,
+    query: { enabled: Boolean(account && topicId && reputationRegistry) },
+  });
+  const reputationRead = useReadContract({
+    address: reputationRegistry,
+    abi: reputationRegistryAbi,
+    functionName: "reputations",
+    args: account && topicId ? [account, topicId] : undefined,
+    query: { enabled: Boolean(account && topicId && reputationRegistry) },
+  });
+  const topic = topicDetails.data;
+  const effectiveScore = effectiveScoreRead.data;
+  const reputation = reputationRead.data;
   const publicClient = usePublicClient({ chainId: sepolia.id });
   const [outcome, setOutcome] = useState(0);
   const [amount, setAmount] = useState("0.01");
@@ -162,12 +228,16 @@ export function OnchainMarketDetail({
             address,
             abi: contractAbi,
             functionName:
-              detectedVersion === "v2" || detectedVersion === "v3"
+              detectedVersion === "v2" ||
+              detectedVersion === "v3" ||
+              detectedVersion === "v4"
                 ? ("cancellationBasis" as const)
                 : ("contributions" as const),
             args: [account] as const,
           },
-          ...(detectedVersion === "v2" || detectedVersion === "v3"
+          ...(detectedVersion === "v2" ||
+          detectedVersion === "v3" ||
+          detectedVersion === "v4"
             ? outcomes.map((_, index) => ({
                 address,
                 abi: v2MarketAbi,
@@ -181,7 +251,7 @@ export function OnchainMarketDetail({
   });
   const investment = useMemo(() => {
     try {
-      return detectedVersion === "v3"
+      return detectedVersion === "v3" || detectedVersion === "v4"
         ? parseUnits(amount, collateralDecimals)
         : parseEther(amount);
     } catch {
@@ -244,15 +314,17 @@ export function OnchainMarketDetail({
   const creatorClaimed = Boolean(data?.[9]?.result);
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const versionLabel =
-    detectedVersion === "v3"
-      ? "V3"
-      : detectedVersion === "v2"
-        ? "V2"
-        : gracePeriod === 7n * 24n * 60n * 60n
-          ? "V1.1"
-          : gracePeriod === 60n * 60n
-            ? "V1.2"
-            : "V1";
+    detectedVersion === "v4"
+      ? "V4"
+      : detectedVersion === "v3"
+        ? "V3"
+        : detectedVersion === "v2"
+          ? "V2"
+          : gracePeriod === 7n * 24n * 60n * 60n
+            ? "V1.1"
+            : gracePeriod === 60n * 60n
+              ? "V1.2"
+              : "V1";
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
   const displayedVolume =
@@ -321,17 +393,19 @@ export function OnchainMarketDetail({
       | "resolve"
       | "cancel"
       | "claim"
-      | "claimCreatorRemainder",
+      | "claimCreatorRemainder"
+      | "finalizeReputation",
   ) {
     if (!account || !isSepolia) return;
     if (functionName === "buy") {
       if (!quote.isSuccess || !quotedShares) return;
       const minShares = (quotedShares * 97n) / 100n;
       writeContract(
-        detectedVersion === "v3" && collateralToken !== zeroAddress
+        (detectedVersion === "v3" || detectedVersion === "v4") &&
+          collateralToken !== zeroAddress
           ? {
               address,
-              abi: v3MarketAbi,
+              abi: detectedVersion === "v4" ? v4MarketAbi : v3MarketAbi,
               functionName: "buyToken",
               args: [BigInt(outcome), investment, minShares],
               chainId: sepolia.id,
@@ -345,6 +419,14 @@ export function OnchainMarketDetail({
               chainId: sepolia.id,
             },
       );
+    } else if (functionName === "finalizeReputation") {
+      writeContract({
+        address,
+        abi: v4MarketAbi,
+        functionName,
+        args: [account],
+        chainId: sepolia.id,
+      });
     } else if (functionName === "resolve") {
       writeContract({
         address,
@@ -417,6 +499,68 @@ export function OnchainMarketDetail({
             );
           })}
         </div>
+        {detectedVersion === "v4" && (
+          <div
+            className="chart"
+            aria-label="Reputation-weighted forecast signal"
+          >
+            <p>
+              REPUTATION-WEIGHTED FORECAST · {topic?.[1] ?? "Loading topic…"}
+            </p>
+            <p className="fine">
+              This topic-specific signal is separate from the collateral-derived
+              market price and never changes payouts.
+            </p>
+            {outcomes.map((name, index) => {
+              const probability =
+                Number((weightedProbabilities?.[index] ?? 0n) / 10n ** 14n) /
+                100;
+              return (
+                <div className="chartRow" key={name}>
+                  <b>{name}</b>
+                  <div className="bar">
+                    <i style={{ width: `${probability}%` }} />
+                  </div>
+                  <strong>{probability.toFixed(2)}%</strong>
+                </div>
+              );
+            })}
+            {account && (
+              <div className="info">
+                <div>
+                  <span>Your topic score</span>
+                  <b>
+                    {effectiveScore
+                      ? `${Number(effectiveScore) / 1e16}%`
+                      : "50% neutral"}
+                  </b>
+                </div>
+                <div>
+                  <span>Resolved forecasts</span>
+                  <b>
+                    {reputation?.[2]?.toString() ?? "0"}{" "}
+                    {Number(reputation?.[2] ?? 0n) >= 5
+                      ? "· established"
+                      : "· developing"}
+                  </b>
+                </div>
+              </div>
+            )}
+            {account &&
+              status === 1 &&
+              !reputationFinalized &&
+              account.toLowerCase() !== creator?.toLowerCase() &&
+              account.toLowerCase() !== arbitrator?.toLowerCase() && (
+                <button
+                  className="add"
+                  disabled={!isSepolia || isPending}
+                  onClick={() => transact("finalizeReputation")}
+                >
+                  Finalize my topic reputation
+                </button>
+              )}
+          </div>
+        )}
         <div className="info">
           <div>
             <span>Trading closes</span>
@@ -474,7 +618,9 @@ export function OnchainMarketDetail({
                       0n,
                     collateralDecimals,
                   )}
-                  {(detectedVersion === "v2" || detectedVersion === "v3") && (
+                  {(detectedVersion === "v2" ||
+                    detectedVersion === "v3" ||
+                    detectedVersion === "v4") && (
                     <small>
                       {" "}
                       available ·{" "}
@@ -491,7 +637,9 @@ export function OnchainMarketDetail({
             ))}
           </div>
         )}
-        {(detectedVersion === "v2" || detectedVersion === "v3") &&
+        {(detectedVersion === "v2" ||
+          detectedVersion === "v3" ||
+          detectedVersion === "v4") &&
           closeTime && (
             <V2OrderBook
               address={address}
@@ -499,7 +647,7 @@ export function OnchainMarketDetail({
               closeTime={closeTime}
               tradingClosed={tradingClosed}
               publicClient={publicClient}
-              version={detectedVersion === "v3" ? "v3" : "v2"}
+              version={detectedVersion}
               collateralToken={collateralToken}
               collateralDecimals={collateralDecimals}
               collateralSymbol={collateralSymbol}

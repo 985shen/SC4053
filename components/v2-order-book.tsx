@@ -19,7 +19,12 @@ import {
 } from "wagmi";
 import { sepolia } from "wagmi/chains";
 import { scanEventLogsInChunks } from "@/lib/event-logs";
-import { erc20Abi, v2MarketAbi, v3MarketAbi } from "@/lib/contracts";
+import {
+  erc20Abi,
+  v2MarketAbi,
+  v3MarketAbi,
+  v4MarketAbi,
+} from "@/lib/contracts";
 import {
   applyOrderLifecycleUpdates,
   formatLocalDateTime,
@@ -55,7 +60,7 @@ export function V2OrderBook({
   closeTime: bigint;
   tradingClosed: boolean;
   publicClient?: PublicClient;
-  version?: "v2" | "v3";
+  version?: "v2" | "v3" | "v4";
   collateralToken?: Address;
   collateralDecimals?: number;
   collateralSymbol?: string;
@@ -67,7 +72,12 @@ export function V2OrderBook({
   const [orderError, setOrderError] = useState<string>();
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
-  const abi = version === "v3" ? v3MarketAbi : v2MarketAbi;
+  const abi =
+    version === "v4"
+      ? v4MarketAbi
+      : version === "v3"
+        ? v3MarketAbi
+        : v2MarketAbi;
   const tokenAllowance = useReadContract({
     address: collateralToken === zeroAddress ? undefined : collateralToken,
     abi: erc20Abi,

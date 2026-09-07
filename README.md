@@ -18,6 +18,7 @@ Configure `.env.local` without committing it:
 NEXT_PUBLIC_FACTORY_ADDRESS=0xReplacementFactoryAddress,0xOriginalFactoryAddress
 NEXT_PUBLIC_V2_FACTORY_ADDRESS=0xV2FactoryAddress
 NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xV3FactoryAddress
+NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xV4FactoryAddress
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -50,6 +51,14 @@ seller influence. The resulting probabilities sum outcome contributions and
 normalize them to `1e18`, falling back to equal weights when there is no
 participation. This signal freezes when trading closes and never changes shares,
 quotes, collateral, cancellation refunds, or redemption payouts.
+
+The version-aware frontend discovers V4 factories alongside V1–V3, lets creators
+choose one of the four enabled topics, supports both collateral modes and the
+inherited order book, and labels the reputation-weighted forecast separately
+from the collateral-derived market probability. Connected participants can view
+their topic score and evidence state and permissionlessly finalize their own
+eligible observation after resolution. Leave `NEXT_PUBLIC_V4_FACTORY_ADDRESS`
+unset until the deployed contracts and live lifecycle checks pass.
 
 The initial topics are politics, sports, economics, and technology. Deploy the
 development suite with:
@@ -291,8 +300,8 @@ Configure `NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E89
 
 ## Known limitations
 
-Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. V3 adds native-ETH and allowlisted ERC-20 collateral and is deployed separately on Sepolia. The project has no protocol fees, reputation system, or decentralized dispute process. The fixed-product, token-transfer, and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. V3 adds native-ETH and allowlisted ERC-20 collateral and is deployed separately on Sepolia. The project has no protocol fees or decentralized dispute process. V4 topic reputation is an unaudited forecasting signal and never changes financial payouts. The fixed-product, token-transfer, and order-book arithmetic and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the separately deployed V3 adds allowlisted ERC-20 collateral. All current versions exclude reputation weighting, protocol fees, and decentralized disputes.
+Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the separately deployed V3 adds allowlisted ERC-20 collateral. V1–V3 exclude reputation weighting; V4 adds a separate topic-weighted forecast signal. All versions exclude protocol fees and decentralized disputes.
