@@ -14,8 +14,8 @@ the evidence is documented in `README.md`.
 
 The V1-family, V2, V3, and V4 live-testing milestones are complete. Requirement 5
 has been redefined from reputation-weighted forecasting to reputation-weighted
-resolution voting, which deployed V4 does not satisfy. V5 is the current local
-implementation objective. Preserve every deployment as an immutable, supported
+resolution voting, which deployed V4 does not satisfy. V5 is deployed and its
+public live-validation matrix is the current objective. Preserve every deployment as an immutable, supported
 version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
