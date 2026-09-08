@@ -431,8 +431,10 @@ The evidence threshold, topic isolation, economic exposure, commit-reveal
 secrecy, quorum, and individual cap mitigate low-cost Sybil identities, copying,
 front-running, and whale dominance but cannot prove one-human-one-account. V5
 was deployed to Sepolia from commit
-`dede8737d61df81ae5a6fe0cb211a12de260edef`; it must remain disabled by default
-until the live voting matrix and frontend smoke test are complete.
+`dede8737d61df81ae5a6fe0cb211a12de260edef`. Its three live-test markets were
+created on September 8, 2026, and the multi-day voting and settlement matrix is
+in progress. V5 must remain disabled by default until that matrix and the
+frontend smoke test are complete.
 
 ## Security and environment
 
