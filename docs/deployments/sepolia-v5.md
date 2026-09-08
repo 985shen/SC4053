@@ -48,6 +48,33 @@ All eleven deployment and configuration transactions succeeded in block `1165952
 | Configure registry        | [`0x2a314d…fcc1e2`](https://sepolia.etherscan.io/tx/0x2a314d370ff965e26e2a5547f1af888a07f45d0daa3fe6b1fa48897b9bfcc1e2) |
 | Enable kSGD               | [`0xddce22…0242a9`](https://sepolia.etherscan.io/tx/0xddce2286b3f07aa831e7c23d05ff4ce8626d28baddaa8babe3353b718a0242a9) |
 
-## Pending live validation
+## Live validation in progress
 
-Deployment does not by itself complete the V5 milestone. The authorized live matrix remains pending and must exercise an undisputed native-ETH vote, a disputed kSGD vote with arbitrator fallback, and a stalled-vote cancellation. Each market must settle through pull payments, finish with zero residual collateral and proceeds, and remain within the aggregate `0.15` Sepolia ETH cap. Until that matrix and a frontend smoke test pass, V5 must not be enabled by default for general creation.
+The three live-test markets were created and funded on September 8, 2026 using
+the one-shot `LiveTestV5Setup` script:
+
+- Native undisputed-vote market:
+  [`0xCdAfe1db90100240b7Cd4246E8CF7dE86f7cF3E6`](https://sepolia.etherscan.io/address/0xCdAfe1db90100240b7Cd4246E8CF7dE86f7cF3E6)
+- kSGD disputed-vote market:
+  [`0x190df47Eb7Bc44D269cd32131F7e222770E0901F`](https://sepolia.etherscan.io/address/0x190df47Eb7Bc44D269cd32131F7e222770E0901F)
+- Native stalled-vote cancellation market:
+  [`0x06Ff9cd590e174b733CeB3D2b9E93EaB1Fb3381c`](https://sepolia.etherscan.io/address/0x06Ff9cd590e174b733CeB3D2b9E93EaB1Fb3381c)
+
+All three markets close at `2026-09-08T10:46:12Z` and begin resolution at
+`2026-09-08T11:01:12Z`. The setup submitted 18 successful transactions, used
+14,604,641 gas, and cost `0.015287955569387331` Sepolia ETH. Gross native
+liquidity, purchases, and the order payment total
+`0.000420833333333333` ETH, making conservative setup spend
+`0.015708788902720664` ETH. Aggregate tracked spend is therefore
+`0.043244516737588054` ETH of the authorized `0.15` ETH cap.
+
+Read-only post-setup checks found `marketCount() == 3`, `Open` status on each
+market, exact collateral of `0.0002 ETH`, `120 kSGD`, and `0.0002 ETH`, and zero
+pending seller proceeds after the native secondary fill and pull withdrawal.
+
+The remaining multi-day matrix must exercise an undisputed native-ETH vote, a
+disputed kSGD vote with arbitrator fallback, and permissionless cancellation of
+the stalled-vote market. Each market must settle through pull payments and
+finish with zero residual collateral and proceeds. Until that matrix and a
+frontend smoke test pass, V5 must not be enabled by default for general
+creation.

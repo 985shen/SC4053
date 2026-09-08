@@ -66,6 +66,9 @@ bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_
 bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 # V5 read-only preflight; the deployed address is recorded below:
 bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_RPC_URL"
+# Historical V5 live-test setup preflight. This one-shot script has already
+# created the three documented markets and MUST NOT be broadcast again:
+bash scripts/forge.sh script script/LiveTestV5Setup.s.sol:LiveTestV5Setup --rpc-url "$SEPOLIA_RPC_URL"
 ```
 
 Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and the role-specific private-key variables; repeat this loading step in each new deployment shell. Every versioned deployment script reads `DEPLOYER_PRIVATE_KEY`, while live testing uses the separately configured creator, arbitrator, and participant keys. The scripts never print those values. A command without `--broadcast` is the required read-only preflight. Broadcasting always requires separate explicit authorization and a maximum aggregate Sepolia-ETH spend. A broadcast writes Foundry's public receipt under `contracts/broadcast/` (ignored by Git). Add each verified factory to its matching version variable, newest first, and never remove a factory that owns liabilities. Restart the frontend and verify that it labels and loads markets from every configured version. The existing V4 deployment addresses and evidence are recorded in the [V4 Sepolia report](docs/deployments/sepolia-v4.md).
@@ -269,6 +272,15 @@ update; it then stores the cumulative state locally. Set
 `V4_REPUTATION_REGISTRY` to the verified V4 registry for deployment so established
 history is not reset. This is a read-only continuity mechanism, not a migration
 of V4 markets or liabilities.
+
+The public V5 live-test setup created an undisputed native-ETH voting market at
+`0xCdAfe1db90100240b7Cd4246E8CF7dE86f7cF3E6`, a disputed kSGD voting market at
+`0x190df47Eb7Bc44D269cd32131F7e222770E0901F`, and a stalled-vote cancellation
+market at `0x06Ff9cd590e174b733CeB3D2b9E93EaB1Fb3381c`. The setup script is retained
+only as an auditable record and must not be broadcast again. Continue the
+multi-day lifecycle from those existing markets; see the
+[V5 deployment report](docs/deployments/sepolia-v5.md) for timestamps, spending,
+and current status.
 
 ## Sepolia deployment reports
 
