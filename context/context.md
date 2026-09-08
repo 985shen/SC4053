@@ -28,7 +28,7 @@ does not block later versions but must not be abandoned:
 3. **V4 (complete historical milestone):** topic-specific forecasting
    reputations and an outcome signal derived from reputation-weighted bets. This
    is not the revised Requirement 5.
-4. **V5 (local candidate, revised Requirement 5):** reputation-weighted
+4. **V5 (deployed candidate, revised Requirement 5):** reputation-weighted
    commit-reveal voting determines market resolution, subject to quorum,
    individual influence limits, disputes, and a cancellation fallback.
 
@@ -397,7 +397,7 @@ the reputation-weighted signal from any collateral-derived market price.
 
 ### V5 — revised Requirement 5: reputation-weighted voting
 
-V5 is a separately deployable local candidate because deployed V4 is immutable.
+V5 is a separately deployed candidate because deployed V4 is immutable.
 It preserves V4's financial, collateral, order-book, forecasting, and reputation
 accounting, but removes direct normal-case arbitrator resolution. Only
 non-creator, non-arbitrator participants with current net signal basis and at
@@ -430,8 +430,9 @@ the one-smallest-unit redemption rule.
 The evidence threshold, topic isolation, economic exposure, commit-reveal
 secrecy, quorum, and individual cap mitigate low-cost Sybil identities, copying,
 front-running, and whale dominance but cannot prove one-human-one-account. V5
-must remain disabled by default until independent review, the full regression
-suite, an authorized Sepolia deployment, and live voting tests are complete.
+was deployed to Sepolia from commit
+`dede8737d61df81ae5a6fe0cb211a12de260edef`; it must remain disabled by default
+until the live voting matrix and frontend smoke test are complete.
 
 ## Security and environment
 
