@@ -15,7 +15,7 @@ import {
   useWriteContract,
 } from "wagmi";
 import { sepolia } from "wagmi/chains";
-import { v5MarketAbi } from "@/lib/contracts";
+import { v5MarketAbi, v6MarketAbi } from "@/lib/contracts";
 
 export function V5ResolutionVoting({
   address,
@@ -23,13 +23,16 @@ export function V5ResolutionVoting({
   resolutionTime,
   status,
   arbitrator,
+  version,
 }: {
   address: Address;
   outcomes: string[];
   resolutionTime: bigint;
   status: number;
   arbitrator?: Address;
+  version: "v5" | "v6";
 }) {
+  const votingMarketAbi = version === "v6" ? v6MarketAbi : v5MarketAbi;
   const { address: account, chainId } = useAccount();
   const [outcome, setOutcome] = useState(0);
   const [salt, setSalt] = useState<Hex | "">("");
@@ -38,13 +41,17 @@ export function V5ResolutionVoting({
   const receipt = useWaitForTransactionReceipt({ hash });
   const reads = useReadContracts({
     contracts: [
-      { address, abi: v5MarketAbi, functionName: "COMMIT_PERIOD" },
-      { address, abi: v5MarketAbi, functionName: "REVEAL_PERIOD" },
-      { address, abi: v5MarketAbi, functionName: "DISPUTE_PERIOD" },
-      { address, abi: v5MarketAbi, functionName: "voteTalliedAt" },
-      { address, abi: v5MarketAbi, functionName: "voteDisputed" },
-      { address, abi: v5MarketAbi, functionName: "proposedOutcome" },
-      { address, abi: v5MarketAbi, functionName: "totalRevealedVoteWeight" },
+      { address, abi: votingMarketAbi, functionName: "COMMIT_PERIOD" },
+      { address, abi: votingMarketAbi, functionName: "REVEAL_PERIOD" },
+      { address, abi: votingMarketAbi, functionName: "DISPUTE_PERIOD" },
+      { address, abi: votingMarketAbi, functionName: "voteTalliedAt" },
+      { address, abi: votingMarketAbi, functionName: "voteDisputed" },
+      { address, abi: votingMarketAbi, functionName: "proposedOutcome" },
+      {
+        address,
+        abi: votingMarketAbi,
+        functionName: "totalRevealedVoteWeight",
+      },
     ],
     query: { refetchInterval: 5_000 },
   });
@@ -53,13 +60,13 @@ export function V5ResolutionVoting({
       ? [
           {
             address,
-            abi: v5MarketAbi,
+            abi: votingMarketAbi,
             functionName: "voteCommitments",
             args: [account],
           },
           {
             address,
-            abi: v5MarketAbi,
+            abi: votingMarketAbi,
             functionName: "voteRevealed",
             args: [account],
           },
@@ -70,7 +77,7 @@ export function V5ResolutionVoting({
   const weightReads = useReadContracts({
     contracts: outcomes.map((_, index) => ({
       address,
-      abi: v5MarketAbi,
+      abi: votingMarketAbi,
       functionName: "outcomeVoteWeights" as const,
       args: [BigInt(index)] as const,
     })),
@@ -169,7 +176,7 @@ export function V5ResolutionVoting({
             : undefined;
     writeContract({
       address,
-      abi: v5MarketAbi,
+      abi: votingMarketAbi,
       functionName,
       args: args as never,
       chainId: sepolia.id,

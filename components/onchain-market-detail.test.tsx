@@ -90,9 +90,9 @@ vi.mock("wagmi", () => ({
         refetch: mockState.allowanceRefetch,
       };
     }
-    if (mockState.version === 4n) {
+    if (mockState.version >= 4n) {
       const values: Record<string, unknown> = {
-        VERSION: 4n,
+        VERSION: mockState.version,
         topicId:
           "0x1af0b65d7996fb7854a5f9ad28b95c38f8801e8b0a14b7db2a7c353f7f3d161f",
         reputationRegistry: "0x0000000000000000000000000000000000000009",
@@ -101,6 +101,8 @@ vi.mock("wagmi", () => ({
         topics: [true, "Technology"],
         effectiveScore: 5n * 10n ** 17n,
         reputations: [5n * 10n ** 17n, 1n, 1n, 1n],
+        reputationOf: [5n * 10n ** 17n, 5n * 10n ** 18n, 5n, 1n],
+        cancellationEligibleAt: mockState.resolutionTime + 2_400n,
       };
       if (
         functionName === "topicId" ||
@@ -181,7 +183,7 @@ vi.mock("wagmi", () => ({
         refetch: vi.fn(),
       };
     }
-    return mockState.version === 2n || mockState.version === 3n
+    return mockState.version >= 2n
       ? { data: mockState.version, isError: false }
       : { data: undefined, isError: true };
   }),
@@ -195,8 +197,7 @@ vi.mock("wagmi", () => ({
             })),
             refetch: vi.fn(),
           }
-        : contracts.length === 2 &&
-            (mockState.version === 3n || mockState.version === 4n)
+        : contracts.length === 2 && mockState.version >= 3n
           ? {
               data: mockState.collateralMetadataLoading
                 ? undefined
@@ -348,6 +349,20 @@ describe("OnchainMarketDetail settlement", () => {
 
     expect(screen.getByText("V2 order book")).toBeInTheDocument();
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
+  });
+
+  it("detects V6 and renders accelerated voting without arbitrator resolution", () => {
+    mockState.version = 6n;
+    mockState.status = 0;
+    mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) - 1);
+    mockState.account = arbitrator;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText(/V6 · Open/)).toBeInTheDocument();
+    expect(screen.getByText("V5 resolution voting")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Resolve selected outcome" }),
+    ).not.toBeInTheDocument();
   });
 
   it("only offers V4 reputation finalization to wallets with signal basis", () => {

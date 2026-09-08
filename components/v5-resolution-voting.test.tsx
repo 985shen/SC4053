@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeAbiParameters, keccak256 } from "viem";
+import { v5MarketAbi, v6MarketAbi } from "@/lib/contracts";
 import { V5ResolutionVoting } from "./v5-resolution-voting";
 
 const market = "0x0000000000000000000000000000000000000001";
@@ -68,7 +69,7 @@ vi.mock("wagmi", () => ({
   },
 }));
 
-function renderVoting(status = 0) {
+function renderVoting(status = 0, version: "v5" | "v6" = "v5") {
   return render(
     <V5ResolutionVoting
       address={market}
@@ -76,6 +77,7 @@ function renderVoting(status = 0) {
       resolutionTime={resolutionTime}
       status={status}
       arbitrator={arbitrator}
+      version={version}
     />,
   );
 }
@@ -100,6 +102,24 @@ afterEach(() => {
 });
 
 describe("V5ResolutionVoting", () => {
+  it("selects the independently versioned ABI for each market", () => {
+    const v5 = renderVoting();
+    fireEvent.change(screen.getByLabelText(/Private vote salt/), {
+      target: { value: salt },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Commit secret vote" }));
+    expect(writeContract.mock.calls.at(-1)?.[0].abi).toBe(v5MarketAbi);
+
+    v5.unmount();
+    renderVoting(0, "v6");
+    fireEvent.change(screen.getByLabelText(/Private vote salt/), {
+      target: { value: salt },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Commit secret vote" }));
+    expect(writeContract.mock.calls.at(-1)?.[0].abi).toBe(v6MarketAbi);
+    expect(v6MarketAbi).not.toBe(v5MarketAbi);
+  });
+
   it("computes and submits a domain-separated commitment", () => {
     renderVoting();
     fireEvent.change(screen.getByLabelText(/Private vote salt/), {
@@ -151,6 +171,7 @@ describe("V5ResolutionVoting", () => {
         resolutionTime={resolutionTime}
         status={0}
         arbitrator={arbitrator}
+        version="v5"
       />,
     );
     expect(
@@ -186,6 +207,7 @@ describe("V5ResolutionVoting", () => {
         resolutionTime={resolutionTime}
         status={0}
         arbitrator={arbitrator}
+        version="v5"
       />,
     );
     expect(
@@ -200,6 +222,7 @@ describe("V5ResolutionVoting", () => {
         resolutionTime={resolutionTime}
         status={0}
         arbitrator={arbitrator}
+        version="v5"
       />,
     );
     expect(

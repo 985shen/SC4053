@@ -1,15 +1,17 @@
 # Kronosight Prediction Market Agent Guide
 
 Kronosight is an unaudited, Sepolia-only prediction-market demonstration built
-with Next.js/strict TypeScript, wagmi/viem, and Solidity. V4 is the current,
-deployed product baseline: it preserves native ETH and allowlisted ERC-20
+with Next.js/strict TypeScript, wagmi/viem, and Solidity. V4 is the deployed
+product baseline: it preserves native ETH and allowlisted ERC-20
 collateral, the sell-only peer-to-peer order book, and pull settlement while
 adding topic-specific reputation and a separately displayed
 reputation-weighted forecast signal. Requirement 5 now means
 **reputation-weighted resolution voting**, which V4 does not provide; implement
-that revised requirement only in separately versioned V5 contracts. V1.1 through
-V4 remain immutable, supported deployments whose markets and liabilities must
-stay accessible.
+that revised requirement only in separately versioned V5 or later contracts.
+V6 is the current local-validation objective and accelerates V5's four lifecycle
+periods to ten minutes. V1.1 through V5 remain immutable, supported deployments
+whose markets and liabilities must stay accessible; V6 local testing must not
+reinterpret or migrate them.
 
 ## Invariants
 

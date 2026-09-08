@@ -15,8 +15,11 @@ the evidence is documented in `README.md`.
 The V1-family, V2, V3, and V4 live-testing milestones are complete. Requirement 5
 has been redefined from reputation-weighted forecasting to reputation-weighted
 resolution voting, which deployed V4 does not satisfy. V5 is deployed and its
-public live-validation matrix is the current objective. Preserve every deployment as an immutable, supported
-version. The V1.1
+multi-day public validation remains an independently tracked deployment
+obligation. **The current development objective is full local V6 validation,**
+including the accelerated contract lifecycle, version-aware frontend support,
+and a local browser smoke test. Preserve every deployment as an immutable,
+supported version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:
@@ -31,9 +34,10 @@ does not block later versions but must not be abandoned:
 4. **V5 (deployed candidate, revised Requirement 5):** reputation-weighted
    commit-reveal voting determines market resolution, subject to quorum,
    individual influence limits, disputes, and a cancellation fallback.
-5. **V6 (local accelerated candidate):** preserves V5 behavior with ten-minute
-   commit, reveal, dispute, and cancellation-grace periods for a sub-hour live
-   validation matrix.
+5. **V6 (current local-validation objective):** preserves V5 behavior with
+   ten-minute commit, reveal, dispute, and cancellation-grace periods. Complete
+   deterministic contract, local-chain, and frontend validation before seeking
+   any separate Sepolia deployment authorization.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional
@@ -438,6 +442,21 @@ was deployed to Sepolia from commit
 created on September 8, 2026, and the multi-day voting and settlement matrix is
 in progress. V5 must remain disabled by default until that matrix and the
 frontend smoke test are complete.
+
+### V6 — current objective: accelerated local validation
+
+V6 is the current development and testing objective. It is an independently
+versioned V5-compatible candidate whose commit, reveal, dispute, and
+cancellation-grace periods are each ten minutes. Local validation must cover the
+undisputed native-ETH path, disputed kSGD path, stalled-vote cancellation path,
+pull settlement, exact lifecycle boundaries, historical contract regressions,
+version-aware frontend discovery and creation, voting controls, and a browser
+smoke test. V6 remains disabled when `NEXT_PUBLIC_V6_FACTORY_ADDRESS` is empty.
+
+This local objective does not authorize a Sepolia broadcast and does not replace
+the obligation to finish or document outstanding V1.1 or V5 public liabilities.
+Any future V6 Sepolia deployment still requires a read-only preflight, explicit
+authorization, and a maximum aggregate Sepolia-ETH spend.
 
 ## Security and environment
 

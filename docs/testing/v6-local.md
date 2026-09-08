@@ -1,19 +1,55 @@
-# V6 local validation
+# V6 local validation — current objective
 
 V6 is an independently versioned, local-only accelerated voting candidate. It
 preserves V5 market, collateral, order-book, reputation, resolution, and pull
 settlement behavior while setting the commit, reveal, dispute, and cancellation
 grace periods to ten minutes each. `DeployV6` reads the immutable deployed V5
 registry through `V5_REPUTATION_REGISTRY`; it does not migrate V5 state or
-liabilities.
+liabilities. Full local V6 validation is the current project objective; the V5
+public lifecycle remains a separate deployment obligation.
+
+## Acceptance matrix
+
+Local sign-off requires all of the following:
+
+- the focused V6 suite and every historical Solidity regression pass;
+- exact-boundary coverage for the ten-minute commit, reveal, dispute, and
+  cancellation-grace periods;
+- an undisputed native-ETH resolution path, including secondary share transfer,
+  pull-based seller proceeds, winner claims, and creator settlement;
+- a disputed kSGD resolution path in which only the nominated arbitrator may
+  resolve the dispute;
+- a stalled or no-quorum path that reaches permissionless cancellation and
+  refunds current holders using their transferred deterministic basis;
+- independent reconciliation of collateral, share, escrow, proceeds, and
+  creator liabilities before settlement, followed by zero market collateral,
+  escrow, and pending proceeds after all pull claims;
+- V6 factory discovery, creation, collateral, reputation, order-book, voting,
+  and settlement support in the version-aware frontend while all older factory
+  configurations remain intact; and
+- an accessible local browser smoke test with screenshots of V6 discovery,
+  voting, resolution, and cancellation states.
+
+Use deterministic local accounts only. Time advancement may use Foundry warps
+or local JSON-RPC time controls so the matrix does not wait in real time. Do not
+weaken the Sepolia chain guard in `DeployV6`; any local broadcast must target a
+disposable Anvil instance configured with chain ID `11155111`.
 
 ## Current validation
 
-The focused V6 suite contains all twelve copied V5 voting and settlement
-regressions plus an explicit assertion for the four ten-minute periods. The
-initial focused run passed all thirteen tests. A V6 Sepolia deployment remains
-unauthorized until a read-only preflight is reviewed and a maximum aggregate
-Sepolia-ETH spend is explicitly approved.
+The focused V6 suite contains the twelve copied V5 voting and settlement
+regressions, an explicit assertion for the four ten-minute periods, and an exact
+tally/finalization boundary regression. On September 8, 2026, all fourteen V6
+tests passed. The full historical Solidity run passed 103 tests across twelve
+suites, and the frontend run passed 73 tests across ten files. Formatting,
+ESLint, strict TypeScript, contract compilation, and the production build also
+passed. These deterministic Foundry lifecycles cover undisputed native
+resolution, disputed token resolution, and no-quorum permissionless
+cancellation; the interactive Anvil/browser screenshot portion of the matrix
+remains to be completed.
+
+A V6 Sepolia deployment remains unauthorized until a read-only preflight is
+reviewed and a maximum aggregate Sepolia-ETH spend is explicitly approved.
 
 ## Sepolia preflight
 
