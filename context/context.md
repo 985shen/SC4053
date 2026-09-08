@@ -31,6 +31,9 @@ does not block later versions but must not be abandoned:
 4. **V5 (deployed candidate, revised Requirement 5):** reputation-weighted
    commit-reveal voting determines market resolution, subject to quorum,
    individual influence limits, disputes, and a cancellation fallback.
+5. **V6 (local accelerated candidate):** preserves V5 behavior with ten-minute
+   commit, reveal, dispute, and cancellation-grace periods for a sub-hour live
+   validation matrix.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional
