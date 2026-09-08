@@ -17,3 +17,5 @@ does not make V5 production-ready, and its report does not yet claim a completed
 public-network lifecycle test.
 
 The contracts are unaudited and intended only for Sepolia demonstration. Never use deployment wallets that hold real assets.
+
+- [V6 Sepolia deployment and accelerated live test](sepolia-v6.md)

@@ -300,8 +300,9 @@ It changes `VERSION()` to `6` and shortens the commit, reveal, dispute, and
 cancellation-grace periods to ten minutes each so all three live-test paths can
 finish in approximately one hour. Its registry reads the immutable V5 registry
 as its legacy reputation source; this is credential continuity, not migration
-of V5 markets or liabilities. V6 has not been deployed or authorized for
-broadcast.
+of V5 markets or liabilities. V6 was deployed independently to Sepolia from commit
+`dd33759891e191acb39dc801ecb645d300acbc51`; its accelerated three-market live
+validation is in progress, so it remains disabled by default.
 
 The current validation target is the full local matrix in
 [`docs/testing/v6-local.md`](docs/testing/v6-local.md): an undisputed native-ETH
@@ -320,6 +321,7 @@ Public addresses, lifecycle results, spend accounting, screenshots, and transact
 - [V3](docs/deployments/sepolia-v3.md)
 - [V4](docs/deployments/sepolia-v4.md)
 - [V5](docs/deployments/sepolia-v5.md)
+- [V6](docs/deployments/sepolia-v6.md)
 
 ## Known limitations
 
