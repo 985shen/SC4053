@@ -20,6 +20,7 @@ NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E
 NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64
 NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2
 NEXT_PUBLIC_V5_FACTORY_ADDRESS=0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204
+NEXT_PUBLIC_V6_FACTORY_ADDRESS=
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -29,6 +30,7 @@ ARBITRATOR_PRIVATE_KEY=your_dedicated_sepolia_arbitrator_key
 PARTICIPANT_ONE_PRIVATE_KEY=your_first_sepolia_participant_key
 PARTICIPANT_TWO_PRIVATE_KEY=your_second_sepolia_participant_key
 V4_REPUTATION_REGISTRY=0x9999aCa3215a4E3a3E196c875f557FF389e325Fa
+V5_REPUTATION_REGISTRY=0xC0D159E4deB11175d78B5D4303F87CD2C2D38085
 ```
 
 ## Development guides
@@ -69,6 +71,8 @@ bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_
 # Historical V5 live-test setup preflight. This one-shot script has already
 # created the three documented markets and MUST NOT be broadcast again:
 bash scripts/forge.sh script script/LiveTestV5Setup.s.sol:LiveTestV5Setup --rpc-url "$SEPOLIA_RPC_URL"
+# V6 local/read-only deployment preflight; no V6 broadcast is authorized:
+bash scripts/forge.sh script script/DeployV6.s.sol:DeployV6 --rpc-url "$SEPOLIA_RPC_URL"
 ```
 
 Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and the role-specific private-key variables; repeat this loading step in each new deployment shell. Every versioned deployment script reads `DEPLOYER_PRIVATE_KEY`, while live testing uses the separately configured creator, arbitrator, and participant keys. The scripts never print those values. A command without `--broadcast` is the required read-only preflight. Broadcasting always requires separate explicit authorization and a maximum aggregate Sepolia-ETH spend. A broadcast writes Foundry's public receipt under `contracts/broadcast/` (ignored by Git). Add each verified factory to its matching version variable, newest first, and never remove a factory that owns liabilities. Restart the frontend and verify that it labels and loads markets from every configured version. The existing V4 deployment addresses and evidence are recorded in the [V4 Sepolia report](docs/deployments/sepolia-v4.md).
@@ -281,6 +285,17 @@ only as an auditable record and must not be broadcast again. Continue the
 multi-day lifecycle from those existing markets; see the
 [V5 deployment report](docs/deployments/sepolia-v5.md) for timestamps, spending,
 and current status.
+
+## V6 accelerated voting candidate
+
+V6 is a separately versioned local candidate that preserves V5's financial,
+order-book, collateral, reputation, voting, dispute, and pull-settlement rules.
+It changes `VERSION()` to `6` and shortens the commit, reveal, dispute, and
+cancellation-grace periods to ten minutes each so all three live-test paths can
+finish in approximately one hour. Its registry reads the immutable V5 registry
+as its legacy reputation source; this is credential continuity, not migration
+of V5 markets or liabilities. V6 has not been deployed or authorized for
+broadcast.
 
 ## Sepolia deployment reports
 
