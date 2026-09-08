@@ -10,8 +10,7 @@ of overlapping page content.
 
 ## Version-aware factory discovery
 
-The frontend supports every immutable deployment from V1.1 through V4 and the
-local V5 candidate. Configure
+The frontend supports every immutable deployment from V1.1 through V5. Configure
 comma-separated factory lists newest-first:
 
 - `NEXT_PUBLIC_FACTORY_ADDRESS` — V1-family factories (V1.2 before V1.1).
@@ -19,8 +18,9 @@ comma-separated factory lists newest-first:
 - `NEXT_PUBLIC_V3_FACTORY_ADDRESS` — V3 native/token factories.
 - `NEXT_PUBLIC_V4_FACTORY_ADDRESS` — V4 native/token/reputation factories. The
   deployed Sepolia factory is `0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2`.
-- `NEXT_PUBLIC_V5_FACTORY_ADDRESS` — V5 reputation-voting factories. No Sepolia
-  V5 address is documented or authorized yet.
+- `NEXT_PUBLIC_V5_FACTORY_ADDRESS` — V5 reputation-voting factories. The
+  deployed Sepolia factory is `0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204`;
+  its live voting matrix remains pending.
 
 The newest configured product version receives new market-creation transactions;
 V5 takes precedence over V4, V3, V2, and then the V1 family. Discovery still reads

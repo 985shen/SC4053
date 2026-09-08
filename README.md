@@ -1,6 +1,6 @@
 # Kronosight Prediction Market
 
-Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, and a reputation-weighted forecast signal. Requirement 5 has since been redefined as **reputation-weighted resolution voting**: the new, local-only V5 candidate adds an actual commit-reveal vote whose outcome resolves the market. V4 remains deployed and supported but does not satisfy the revised voting requirement. In V5, reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
+Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, and a reputation-weighted forecast signal. Requirement 5 has since been redefined as **reputation-weighted resolution voting**: the separately deployed V5 candidate adds an actual commit-reveal vote whose outcome resolves the market. V4 remains deployed and supported but does not satisfy the revised voting requirement. In V5, reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit. V5 live voting validation remains pending.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
@@ -19,7 +19,7 @@ NEXT_PUBLIC_FACTORY_ADDRESS=0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144,0x3864F1C
 NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E
 NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64
 NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2
-NEXT_PUBLIC_V5_FACTORY_ADDRESS=
+NEXT_PUBLIC_V5_FACTORY_ADDRESS=0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -64,7 +64,7 @@ bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_
 bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"
 # After checking the V4 preflight and obtaining explicit spending authorization:
 bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
-# V5 local/read-only preflight; no public V5 deployment is authorized:
+# V5 read-only preflight; the deployed address is recorded below:
 bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_RPC_URL"
 ```
 
@@ -82,7 +82,7 @@ npm run build
 
 ## Demonstration sequence
 
-1. Configure all verified deployed factory addresses above, start the app, connect a dedicated test wallet, and use the network prompt to switch to Sepolia. Confirm that V1.1–V4 markets remain discoverable and version-labelled. Use a local V5 factory only for development until a separate deployment is authorized and verified.
+1. Configure all deployed factory addresses above, start the app, connect a dedicated test wallet, and use the network prompt to switch to Sepolia. Confirm that V1.1–V5 markets remain discoverable and version-labelled. V5 live voting validation remains pending, so do not treat its deployment as production-ready.
 2. To demonstrate the revised requirement locally, configure a V5 factory, choose Politics, Sports, Economics, or Technology, and create a market with two to eight unique outcomes, future close and resolution timestamps, an independent dispute arbitrator, and either test-ETH or allowlisted kSGD liquidity. Approve the V5 factory first when using kSGD.
 3. Open the V5 market from separate participant wallets. Request primary quotes, approve the market for token purchases when applicable, buy opposing outcomes, and confirm that shares, collateral-derived probabilities, and the separately labelled reputation-weighted forecast update.
 4. From a holder, create a fixed-price sell order that expires by `closeTime`; fill it partially or completely from another wallet, withdraw seller proceeds, and verify that shares and V4 net-exposure influence move to the buyer without creating new redemption liability.
@@ -258,9 +258,8 @@ five prior resolved forecasts, and at least `5e18` normalized evidence in the
 market topic are eligible. Topic isolation,
 the evidence threshold, economic exposure, commit-reveal secrecy, quorum, and the
 20% individual cap raise the cost of Sybil and copying attacks; they do not prove
-one-human-one-account identity. V5 therefore remains an unaudited local candidate
-until independent security/economic review and a separately authorized Sepolia
-deployment. Configure a verified future factory through
+one-human-one-account identity. V5 therefore remains an unaudited Sepolia-only
+candidate whose public live voting matrix is pending. Configure the deployed factory through
 `NEXT_PUBLIC_V5_FACTORY_ADDRESS`; when present, it becomes the default creation
 factory while every V1–V4 factory remains discoverable.
 
@@ -279,11 +278,12 @@ Public addresses, lifecycle results, spend accounting, screenshots, and transact
 - [V2](docs/deployments/sepolia-v2.md)
 - [V3](docs/deployments/sepolia-v3.md)
 - [V4](docs/deployments/sepolia-v4.md)
+- [V5](docs/deployments/sepolia-v5.md)
 
 ## Known limitations
 
-Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. V3 adds native-ETH and allowlisted ERC-20 collateral and is deployed separately on Sepolia. Deployed V1–V4 have no decentralized resolution vote. V4 topic reputation is only a forecasting signal and never changes financial payouts. The local V5 candidate adds voting but still relies on its named arbitrator for disputed results and does not establish real-world identity. The fixed-product, token-transfer, order-book, voting, and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. V3 adds native-ETH and allowlisted ERC-20 collateral and is deployed separately on Sepolia. Deployed V1–V4 have no decentralized resolution vote. V4 topic reputation is only a forecasting signal and never changes financial payouts. The deployed V5 candidate adds voting but remains disabled by default pending live validation; it still relies on its named arbitrator for disputed results and does not establish real-world identity. The fixed-product, token-transfer, order-book, voting, and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the separately deployed V3 adds allowlisted ERC-20 collateral. V1–V3 exclude reputation weighting; V4 adds a separate topic-weighted forecast signal; local V5 adds resolution voting with an arbitrated dispute fallback. All versions exclude protocol fees.
+Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the separately deployed V3 adds allowlisted ERC-20 collateral. V1–V3 exclude reputation weighting; V4 adds a separate topic-weighted forecast signal; deployed V5 adds resolution voting with an arbitrated dispute fallback but remains disabled by default pending live validation. All versions exclude protocol fees.
