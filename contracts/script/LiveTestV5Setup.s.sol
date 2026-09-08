@@ -27,12 +27,15 @@ contract LiveTestV5Setup {
     uint256 private constant TOKEN_PURCHASE = 10e6;
     bytes32 private constant TECHNOLOGY_TOPIC = keccak256("technology");
 
+    error WrongChain(uint256 chainId);
     error TokenTransferFailed();
 
     function run()
         external
         returns (PredictionMarketV5 nativeVote, PredictionMarketV5 tokenDispute, PredictionMarketV5 cancellation)
     {
+        if (block.chainid != 11155111) revert WrongChain(block.chainid);
+
         uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         uint256 creatorKey = vm.envUint("CREATOR_PRIVATE_KEY");
         uint256 arbitratorKey = vm.envUint("ARBITRATOR_PRIVATE_KEY");
