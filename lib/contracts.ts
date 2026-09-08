@@ -165,7 +165,31 @@ export const v4FactoryAbi = [
 ] as const;
 
 export const v5FactoryAbi = v4FactoryAbi;
-export const v6FactoryAbi = v5FactoryAbi;
+export const v6FactoryAbi = [
+  v3FactoryAbi[0],
+  v3FactoryAbi[1],
+  v3FactoryAbi[2],
+  {
+    ...v3FactoryAbi[3],
+    inputs: [...factoryAbi[1].inputs, { name: "topicId", type: "bytes32" }],
+  },
+  {
+    ...v3FactoryAbi[4],
+    inputs: [
+      ...factoryAbi[1].inputs,
+      { name: "topicId", type: "bytes32" },
+      { name: "token", type: "address" },
+      { name: "initialLiquidity", type: "uint256" },
+    ],
+  },
+  {
+    type: "function",
+    name: "reputationRegistry",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
+] as const;
 
 export const marketAbi = [
   {
@@ -823,7 +847,148 @@ export const v5MarketAbi = [
   },
 ] as const;
 
-export const v6MarketAbi = v5MarketAbi;
+export const v6MarketAbi = [
+  ...v4MarketAbi,
+  {
+    type: "event",
+    name: "VoteCommitted",
+    inputs: [
+      { name: "voter", type: "address", indexed: true },
+      { name: "commitment", type: "bytes32", indexed: true },
+    ],
+  },
+  {
+    type: "event",
+    name: "VoteRevealed",
+    inputs: [
+      { name: "voter", type: "address", indexed: true },
+      { name: "outcome", type: "uint256", indexed: true },
+      { name: "weight", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "function",
+    name: "COMMIT_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "REVEAL_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "DISPUTE_PERIOD",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "voteTalliedAt",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "voteDisputed",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "proposedOutcome",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalRevealedVoteWeight",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "outcomeVoteWeights",
+    stateMutability: "view",
+    inputs: [{ name: "outcome", type: "uint256" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "voteCommitments",
+    stateMutability: "view",
+    inputs: [{ name: "voter", type: "address" }],
+    outputs: [{ type: "bytes32" }],
+  },
+  {
+    type: "function",
+    name: "voteRevealed",
+    stateMutability: "view",
+    inputs: [{ name: "voter", type: "address" }],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "commitVote",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "commitment", type: "bytes32" }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "revealVote",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "outcome", type: "uint256" },
+      { name: "salt", type: "bytes32" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "tallyVotes",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "disputeVoteResult",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "finalizeVoteResult",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "resolveDispute",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "outcome", type: "uint256" }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "cancellationEligibleAt",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
 
 export const reputationRegistryAbi = [
   {

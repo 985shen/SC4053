@@ -822,6 +822,7 @@ export function OnchainMarketDetail({
               resolutionTime={resolutionTime}
               status={status}
               arbitrator={arbitrator}
+              version={detectedVersion}
             />
           )}
         <div className="info">

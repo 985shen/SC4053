@@ -3,6 +3,8 @@ import {
   parseFactoryAddress,
   parseFactoryAddresses,
   v4MarketAbi,
+  v5FactoryAbi,
+  v6FactoryAbi,
   v5MarketAbi,
   v6MarketAbi,
   reputationRegistryAbi,
@@ -83,8 +85,14 @@ describe("v5MarketAbi", () => {
   });
 });
 
-describe("v6MarketAbi", () => {
+describe("V6 ABI boundaries", () => {
+  it("defines a factory ABI independently from V5", () => {
+    expect(v6FactoryAbi).not.toBe(v5FactoryAbi);
+    expect(v6FactoryAbi).toEqual(v5FactoryAbi);
+  });
+
   it("preserves the V5 voting interface under an independent version", () => {
-    expect(v6MarketAbi).toBe(v5MarketAbi);
+    expect(v6MarketAbi).not.toBe(v5MarketAbi);
+    expect(v6MarketAbi).toEqual(v5MarketAbi);
   });
 });
