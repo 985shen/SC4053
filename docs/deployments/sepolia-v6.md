@@ -30,4 +30,14 @@ The one-shot setup created and funded all three markets, completed opposing prim
 
 Setup used 10,224,718 gas and cost `0.015859461498913516` Sepolia ETH. Deployment plus setup gas, gross native collateral, purchases, and the secondary payment total a conservative `0.024827552652099145` ETH under the explicitly authorized `0.15` ETH aggregate cap.
 
+Post-setup reads confirmed that the factory reports three markets and references
+the expected V6 registry and market deployer. Every market reports `VERSION() ==
+6`, Open status, and the shared deadlines above. The native markets each hold
+exactly `0.0002 ETH`; the token market holds exactly `120 kSGD`. Both voters are
+eligible through the immutable V5 Technology reputation source: voter one has a
+`1e18` score, `5.200040625e18` evidence, and five forecasts; voter two has a
+`0.1e18` score, `5.200059375e18` evidence, and five forecasts. A read-only
+preflight also confirmed that committing before `resolutionTime` reverts with
+`VotingUnavailable`.
+
 The voting, dispute, cancellation, pull-settlement, final zero-balance checks, and browser smoke test remain in progress. V6 must remain disabled by default until they pass.
