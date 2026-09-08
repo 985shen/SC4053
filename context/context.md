@@ -34,10 +34,9 @@ does not block later versions but must not be abandoned:
 4. **V5 (deployed candidate, revised Requirement 5):** reputation-weighted
    commit-reveal voting determines market resolution, subject to quorum,
    individual influence limits, disputes, and a cancellation fallback.
-5. **V6 (current local-validation objective):** preserves V5 behavior with
-   ten-minute commit, reveal, dispute, and cancellation-grace periods. Complete
-   deterministic contract, local-chain, and frontend validation before seeking
-   any separate Sepolia deployment authorization.
+5. **V6 (current accelerated live-validation objective):** preserves V5
+   behavior with ten-minute commit, reveal, dispute, and cancellation-grace
+   periods. V6 is deployed on Sepolia and its three-market matrix is in progress.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional
