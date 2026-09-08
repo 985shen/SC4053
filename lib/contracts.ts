@@ -48,18 +48,26 @@ export const v5FactoryAddresses = parseFactoryAddresses(
   configuredV5FactoryAddress,
 );
 export const v5FactoryAddress: Address | undefined = v5FactoryAddresses[0];
+const configuredV6FactoryAddress =
+  process.env.NEXT_PUBLIC_V6_FACTORY_ADDRESS?.trim();
+export const v6FactoryAddresses = parseFactoryAddresses(
+  configuredV6FactoryAddress,
+);
+export const v6FactoryAddress: Address | undefined = v6FactoryAddresses[0];
 
 export const factoryConfigurationError = Boolean(
   (configuredFactoryAddress && !factoryAddresses.length) ||
     (configuredV2FactoryAddress && !v2FactoryAddresses.length) ||
     (configuredV3FactoryAddress && !v3FactoryAddresses.length) ||
     (configuredV4FactoryAddress && !v4FactoryAddresses.length) ||
-    (configuredV5FactoryAddress && !v5FactoryAddresses.length),
+    (configuredV5FactoryAddress && !v5FactoryAddresses.length) ||
+    (configuredV6FactoryAddress && !v6FactoryAddresses.length),
 );
 
-export type ContractVersion = "v1" | "v2" | "v3" | "v4" | "v5";
+export type ContractVersion = "v1" | "v2" | "v3" | "v4" | "v5" | "v6";
 
 export const configuredFactories = [
+  ...v6FactoryAddresses.map((address) => ({ address, version: "v6" as const })),
   ...v5FactoryAddresses.map((address) => ({ address, version: "v5" as const })),
   ...v4FactoryAddresses.map((address) => ({ address, version: "v4" as const })),
   ...v3FactoryAddresses.map((address) => ({ address, version: "v3" as const })),
@@ -157,6 +165,7 @@ export const v4FactoryAbi = [
 ] as const;
 
 export const v5FactoryAbi = v4FactoryAbi;
+export const v6FactoryAbi = v5FactoryAbi;
 
 export const marketAbi = [
   {
@@ -813,6 +822,8 @@ export const v5MarketAbi = [
     outputs: [{ type: "uint256" }],
   },
 ] as const;
+
+export const v6MarketAbi = v5MarketAbi;
 
 export const reputationRegistryAbi = [
   {

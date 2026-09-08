@@ -1,6 +1,12 @@
 # Kronosight Prediction Market
 
-Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, and a reputation-weighted forecast signal. Requirement 5 has since been redefined as **reputation-weighted resolution voting**: the separately deployed V5 candidate adds an actual commit-reveal vote whose outcome resolves the market. V4 remains deployed and supported but does not satisfy the revised voting requirement. In V5, reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit. V5 live voting validation remains pending.
+Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, and a reputation-weighted forecast signal. Requirement 5 has since been redefined as **reputation-weighted resolution voting**: the separately deployed V5 candidate adds an actual commit-reveal vote whose outcome resolves the market. V4 remains deployed and supported but does not satisfy the revised voting requirement. In V5 and V6, reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
+
+**Current objective:** complete full local V6 validation across the focused and
+historical contract suites, a deterministic local-chain lifecycle, and the
+version-aware frontend. The outstanding V5 public validation and earlier live
+liabilities remain separately tracked; local V6 work neither migrates nor
+reinterprets them.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
@@ -286,7 +292,7 @@ multi-day lifecycle from those existing markets; see the
 [V5 deployment report](docs/deployments/sepolia-v5.md) for timestamps, spending,
 and current status.
 
-## V6 accelerated voting candidate
+## V6 accelerated voting candidate — current objective
 
 V6 is a separately versioned local candidate that preserves V5's financial,
 order-book, collateral, reputation, voting, dispute, and pull-settlement rules.
@@ -296,6 +302,14 @@ finish in approximately one hour. Its registry reads the immutable V5 registry
 as its legacy reputation source; this is credential continuity, not migration
 of V5 markets or liabilities. V6 has not been deployed or authorized for
 broadcast.
+
+The current validation target is the full local matrix in
+[`docs/testing/v6-local.md`](docs/testing/v6-local.md): an undisputed native-ETH
+resolution, a disputed kSGD resolution, stalled-vote cancellation, exact timing
+boundaries, pull settlement, frontend discovery and creation, voting controls,
+and a browser smoke test. `NEXT_PUBLIC_V6_FACTORY_ADDRESS` is intentionally
+empty by default; configuring it enables the independently versioned V6
+frontend path without removing V1–V5 factories.
 
 ## Sepolia deployment reports
 

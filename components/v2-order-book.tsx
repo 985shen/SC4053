@@ -25,6 +25,7 @@ import {
   v3MarketAbi,
   v4MarketAbi,
   v5MarketAbi,
+  v6MarketAbi,
 } from "@/lib/contracts";
 import {
   applyOrderLifecycleUpdates,
@@ -61,7 +62,7 @@ export function V2OrderBook({
   closeTime: bigint;
   tradingClosed: boolean;
   publicClient?: PublicClient;
-  version?: "v2" | "v3" | "v4" | "v5";
+  version?: "v2" | "v3" | "v4" | "v5" | "v6";
   collateralToken?: Address;
   collateralDecimals?: number;
   collateralSymbol?: string;
@@ -74,13 +75,15 @@ export function V2OrderBook({
   const { data: hash, error, isPending, writeContract } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
   const abi =
-    version === "v5"
-      ? v5MarketAbi
-      : version === "v4"
-        ? v4MarketAbi
-        : version === "v3"
-          ? v3MarketAbi
-          : v2MarketAbi;
+    version === "v6"
+      ? v6MarketAbi
+      : version === "v5"
+        ? v5MarketAbi
+        : version === "v4"
+          ? v4MarketAbi
+          : version === "v3"
+            ? v3MarketAbi
+            : v2MarketAbi;
   const tokenAllowance = useReadContract({
     address: collateralToken === zeroAddress ? undefined : collateralToken,
     abi: erc20Abi,

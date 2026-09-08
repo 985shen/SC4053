@@ -4,6 +4,7 @@ import {
   parseFactoryAddresses,
   v4MarketAbi,
   v5MarketAbi,
+  v6MarketAbi,
   reputationRegistryAbi,
 } from "./contracts";
 
@@ -79,5 +80,11 @@ describe("v5MarketAbi", () => {
         ),
       ).toBe(true);
     }
+  });
+});
+
+describe("v6MarketAbi", () => {
+  it("preserves the V5 voting interface under an independent version", () => {
+    expect(v6MarketAbi).toBe(v5MarketAbi);
   });
 });

@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   useV3: false,
   useV4: false,
   useV5: false,
+  useV6: false,
   writeContract: vi.fn(),
 }));
 
@@ -54,6 +55,12 @@ vi.mock("@/lib/contracts", () => ({
       : undefined;
   },
   v5FactoryAbi: [],
+  get v6FactoryAddress() {
+    return state.useV6
+      ? "0x0000000000000000000000000000000000000008"
+      : undefined;
+  },
+  v6FactoryAbi: [],
   reputationRegistryAbi: [],
   erc20Abi: [],
 }));
@@ -79,7 +86,7 @@ vi.mock("wagmi", () => ({
     if (functionName === "reputationRegistry") {
       return {
         data:
-          (state.useV4 || state.useV5) &&
+          (state.useV4 || state.useV5 || state.useV6) &&
           !state.registryLoading &&
           !state.registryError
             ? "0x0000000000000000000000000000000000000006"
@@ -167,6 +174,7 @@ describe("Create market", () => {
     state.useV3 = false;
     state.useV4 = false;
     state.useV5 = false;
+    state.useV6 = false;
     state.sportsTopicEnabled = true;
     state.registryError = false;
     state.registryLoading = false;
@@ -243,6 +251,19 @@ describe("Create market", () => {
       }),
       expect.any(Object),
     );
+  });
+
+  it("prefers a configured V6 factory for accelerated voting markets", () => {
+    state.useV6 = true;
+    render(<Create />);
+    expect(
+      screen.getByText(/New markets currently use V6/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /V6 markets use accelerated reputation-weighted resolution voting/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("prefers a configured V5 factory for new voting markets", () => {

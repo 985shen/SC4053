@@ -190,6 +190,37 @@ contract PredictionMarketV6VotingTest {
         market.revealVote(0, salt);
     }
 
+    function testTallyAndUndisputedFinalizationUseExactBoundaries() public {
+        bytes32 saltOne = keccak256("boundary-one");
+        bytes32 saltTwo = keccak256("boundary-two");
+        vm.warp(resolutionTime);
+        vm.prank(VOTER_ONE);
+        market.commitVote(keccak256(abi.encode(address(market), VOTER_ONE, uint256(0), saltOne)));
+        vm.prank(VOTER_TWO);
+        market.commitVote(keccak256(abi.encode(address(market), VOTER_TWO, uint256(0), saltTwo)));
+
+        vm.warp(resolutionTime + market.COMMIT_PERIOD());
+        vm.prank(VOTER_ONE);
+        market.revealVote(0, saltOne);
+        vm.prank(VOTER_TWO);
+        market.revealVote(0, saltTwo);
+
+        uint256 tallyTime = resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD();
+        vm.warp(tallyTime - 1);
+        vm.expectRevert(PredictionMarketV6.VotingUnavailable.selector);
+        market.tallyVotes();
+        vm.warp(tallyTime);
+        market.tallyVotes();
+
+        uint256 finalizeTime = market.voteTalliedAt() + market.DISPUTE_PERIOD();
+        vm.warp(finalizeTime - 1);
+        vm.expectRevert(PredictionMarketV6.DisputeUnavailable.selector);
+        market.finalizeVoteResult();
+        vm.warp(finalizeTime);
+        market.finalizeVoteResult();
+        assertEq(uint256(market.status()), uint256(PredictionMarketV6.Status.Resolved));
+    }
+
     function testRevealedVoteIsCappedAndDisputeRequiresArbitrator() public {
         bytes32 salt = keccak256("cap");
         bytes32 secondSalt = keccak256("second");
@@ -264,10 +295,12 @@ contract PredictionMarketV6VotingTest {
         market.tallyVotes();
         vm.expectRevert(PredictionMarketV6.TooEarly.selector);
         market.cancel();
-        vm.warp(
-            resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD() + market.DISPUTE_PERIOD()
-                + market.GRACE_PERIOD()
-        );
+        uint256 cancellationTime = resolutionTime + market.COMMIT_PERIOD() + market.REVEAL_PERIOD()
+            + market.DISPUTE_PERIOD() + market.GRACE_PERIOD();
+        vm.warp(cancellationTime - 1);
+        vm.expectRevert(PredictionMarketV6.TooEarly.selector);
+        market.cancel();
+        vm.warp(cancellationTime);
         vm.prank(OUTSIDER);
         market.cancel();
         assertEq(uint256(market.status()), uint256(PredictionMarketV6.Status.Cancelled));
