@@ -14,6 +14,9 @@ legacy-aware `reputationOf` accessor. V6 remains inspection-only and unchanged.
 - The first V7 observation starts from inherited values; subsequent observations
   use V7-local state without double counting the legacy record.
 - Exact boundaries cover all four ten-minute lifecycle periods.
+- The Sepolia setup uses asymmetric 10/20 kSGD stakes and rejects the setup
+  before broadcast unless the live inherited scores clear 30% quorum after both
+  20% voter caps.
 - Deterministic native undisputed, ERC-20 disputed, and stalled/no-quorum
   cancellation paths reconcile all shares, collateral, proceeds, claims, and
   creator remainders.

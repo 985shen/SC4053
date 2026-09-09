@@ -32,9 +32,13 @@ the successful preflight is not authorization.
 
 1. An undisputed native-ETH voting market, including a secondary share sale and
    pull-based seller proceeds.
-2. A disputed kSGD voting market resolved only by its named arbitrator.
+2. A disputed kSGD voting market resolved only by its named arbitrator. The two
+   voters use 10 kSGD and 20 kSGD stakes so their inherited `1.0` and `0.1`
+   scores clear quorum after the 20% per-voter caps.
 3. A stalled/no-quorum native market reaching permissionless cancellation.
 
-Each phase must be simulated before broadcast. The final report must include all
+The setup script recomputes the token market's capped revealed weight and 30%
+quorum from the live inherited scores before its first broadcast, reverting if
+the plan cannot reach quorum. Each phase must be simulated before broadcast. The final report must include all
 transaction hashes, lifecycle timestamps, gas and gross collateral accounting,
 repeat-claim rejection, and zero remaining market collateral and proceeds.

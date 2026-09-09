@@ -5,6 +5,10 @@ import {KronosightTestSGD} from "../src/KronosightTestSGD.sol";
 import {PredictionMarketFactoryV7} from "../src/PredictionMarketFactoryV7.sol";
 import {PredictionMarketV7} from "../src/PredictionMarketV7.sol";
 
+interface ITopicScoreV7 {
+    function effectiveScore(address account, bytes32 topicId) external view returns (uint256);
+}
+
 interface VmV7LiveSetup {
     function envUint(string calldata name) external returns (uint256);
     function envAddress(string calldata name) external returns (address);
@@ -21,12 +25,14 @@ contract LiveTestV7Setup {
     uint256 private constant NATIVE_LIQUIDITY = 0.0001 ether;
     uint256 private constant NATIVE_PURCHASE = 0.00005 ether;
     uint256 private constant TOKEN_LIQUIDITY = 100e6;
-    uint256 private constant TOKEN_PURCHASE = 10e6;
+    uint256 private constant TOKEN_PURCHASE_ONE = 10e6;
+    uint256 private constant TOKEN_PURCHASE_TWO = 20e6;
     bytes32 private constant TECHNOLOGY_TOPIC = keccak256("technology");
 
     error WrongChain(uint256 chainId);
     error TokenTransferFailed();
     error AlreadyInitialized(uint256 marketCount);
+    error PlannedQuorumNotMet(uint256 revealedWeight, uint256 requiredWeight);
 
     function run()
         external
@@ -47,6 +53,9 @@ contract LiveTestV7Setup {
         address arbitrator = vm.addr(arbitratorKey);
         address voterOne = vm.addr(voterOneKey);
         address voterTwo = vm.addr(voterTwoKey);
+        _assertPlannedTokenQuorum(
+            ITopicScoreV7(address(factory.reputationRegistry())), voterOne, voterTwo
+        );
 
         uint64 closeTime = uint64(block.timestamp + 30 minutes);
         uint64 resolutionTime = uint64(block.timestamp + 40 minutes);
@@ -56,8 +65,8 @@ contract LiveTestV7Setup {
 
         vm.startBroadcast(deployerKey);
         if (!token.transfer(creator, TOKEN_LIQUIDITY)) revert TokenTransferFailed();
-        if (!token.transfer(voterOne, TOKEN_PURCHASE)) revert TokenTransferFailed();
-        if (!token.transfer(voterTwo, TOKEN_PURCHASE)) revert TokenTransferFailed();
+        if (!token.transfer(voterOne, TOKEN_PURCHASE_ONE)) revert TokenTransferFailed();
+        if (!token.transfer(voterTwo, TOKEN_PURCHASE_TWO)) revert TokenTransferFailed();
         vm.stopBroadcast();
 
         vm.startBroadcast(creatorKey);
@@ -101,8 +110,8 @@ contract LiveTestV7Setup {
 
         vm.startBroadcast(voterOneKey);
         nativeVote.buy{value: NATIVE_PURCHASE}(0, 0);
-        token.approve(address(tokenDispute), TOKEN_PURCHASE);
-        tokenDispute.buyToken(0, TOKEN_PURCHASE, 0);
+        token.approve(address(tokenDispute), TOKEN_PURCHASE_ONE);
+        tokenDispute.buyToken(0, TOKEN_PURCHASE_ONE, 0);
         cancellation.buy{value: NATIVE_PURCHASE}(0, 0);
         uint256 orderShares = nativeVote.shares(voterOne, 0) / 2;
         uint256 orderId = nativeVote.createSellOrder(0, orderShares, 5e17, closeTime);
@@ -110,8 +119,8 @@ contract LiveTestV7Setup {
 
         vm.startBroadcast(voterTwoKey);
         nativeVote.buy{value: NATIVE_PURCHASE}(1, 0);
-        token.approve(address(tokenDispute), TOKEN_PURCHASE);
-        tokenDispute.buyToken(1, TOKEN_PURCHASE, 0);
+        token.approve(address(tokenDispute), TOKEN_PURCHASE_TWO);
+        tokenDispute.buyToken(1, TOKEN_PURCHASE_TWO, 0);
         cancellation.buy{value: NATIVE_PURCHASE}(1, 0);
         uint256 payment = nativeVote.quoteOrderFill(orderId, orderShares);
         nativeVote.fillSellOrder{value: payment}(orderId, orderShares, payment, closeTime);
@@ -121,4 +130,18 @@ contract LiveTestV7Setup {
         nativeVote.claimProceeds();
         vm.stopBroadcast();
     }
+
+    function _assertPlannedTokenQuorum(ITopicScoreV7 registry, address voterOne, address voterTwo)
+        private
+        view
+    {
+        uint256 weightOne = TOKEN_PURCHASE_ONE * registry.effectiveScore(voterOne, TECHNOLOGY_TOPIC) / 1e18;
+        uint256 weightTwo = TOKEN_PURCHASE_TWO * registry.effectiveScore(voterTwo, TECHNOLOGY_TOPIC) / 1e18;
+        uint256 totalWeight = weightOne + weightTwo;
+        uint256 cap = totalWeight * 2_000 / 10_000;
+        uint256 revealedWeight = (weightOne > cap ? cap : weightOne) + (weightTwo > cap ? cap : weightTwo);
+        uint256 requiredWeight = totalWeight * 3_000 / 10_000;
+        if (revealedWeight < requiredWeight) revert PlannedQuorumNotMet(revealedWeight, requiredWeight);
+    }
+
 }
