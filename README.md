@@ -2,11 +2,10 @@
 
 Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, and a reputation-weighted forecast signal. Requirement 5 has since been redefined as **reputation-weighted resolution voting**: the separately deployed V5 candidate adds an actual commit-reveal vote whose outcome resolves the market. V4 remains deployed and supported but does not satisfy the revised voting requirement. In V5–V7, reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
 
-**Current objective:** validate V7, the separately versioned successor that
-retains V6's ten-minute lifecycle and fixes nested V4-to-V5 credential inheritance
-by reading V5's legacy-aware accessor. V6 remains immutable and inspection-only.
-After local checks, V7 requires a read-only Sepolia preflight and new explicit
-broadcast authorization before its full three-market live matrix.
+**Current objective:** V7 deployment and its complete accelerated three-market
+Sepolia matrix are complete. V7 corrected nested V4-to-V5 credential inheritance,
+and all three live markets are fully settled with zero remaining collateral.
+Earlier deployments remain immutable and independently supported.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
@@ -27,7 +26,7 @@ NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64
 NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2
 NEXT_PUBLIC_V5_FACTORY_ADDRESS=0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204
 NEXT_PUBLIC_V6_FACTORY_ADDRESS=
-NEXT_PUBLIC_V7_FACTORY_ADDRESS=
+NEXT_PUBLIC_V7_FACTORY_ADDRESS=0xbF4aAeaAa4bc7c67365Da6E0deaF0580dba4f383
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://your-credential-free-sepolia-rpc.example
 SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
@@ -78,7 +77,7 @@ bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_
 # Historical V5 live-test setup preflight. This one-shot script has already
 # created the three documented markets and MUST NOT be broadcast again:
 bash scripts/forge.sh script script/LiveTestV5Setup.s.sol:LiveTestV5Setup --rpc-url "$SEPOLIA_RPC_URL"
-# V7 read-only deployment preflight; broadcasting requires separate authorization:
+# Historical V7 read-only deployment preflight; V7 is already deployed:
 bash scripts/forge.sh script script/DeployV7.s.sol:DeployV7 --rpc-url "$SEPOLIA_RPC_URL"
 ```
 

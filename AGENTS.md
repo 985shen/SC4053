@@ -10,9 +10,9 @@ reputation-weighted forecast signal. Requirement 5 now means
 that revised requirement only in separately versioned V5 or later contracts.
 V6 accelerated V5's four lifecycle periods to ten minutes, but its immutable
 Sepolia deployment failed live voting because nested V4-to-V5 credentials were
-not visible. Its three markets are fully cancelled and settled. The current
-objective is V7, a separately versioned successor that reads V5 through its
-legacy-aware accessor and retains the four ten-minute periods. V1.1 through V6 remain immutable,
+not visible. Its three markets are fully cancelled and settled. V7 is now deployed: it reads V5 through its legacy-aware accessor, retains the
+four ten-minute periods, and completed its full three-market live matrix with
+all liabilities settled. V1.1 through V6 remain immutable,
 supported deployments whose markets and liabilities must stay accessible and
 must never be reinterpreted or migrated.
 
