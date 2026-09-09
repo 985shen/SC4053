@@ -25,11 +25,11 @@ comma-separated factory lists newest-first:
   it empty by default; it may be configured only to inspect and audit historical
   V6 markets, not to create new markets.
 
-The newest configured product version receives new market-creation transactions;
-V6 takes precedence over V5, V4, V3, V2, and then the V1 family. Discovery still reads
-every configured factory and routes each market through its matching ABI, so
-older positions and liabilities remain accessible. Never replace an older
-factory address with the V4 address or remove a factory that owns live state.
+Discovery reads V6 before V5, V4, V3, V2, and then the V1 family, routing each
+market through its matching ABI so historical positions remain accessible. New
+market creation deliberately excludes failed V6 and selects V5, V4, V3, V2, or
+the V1 family in that order. Never replace an older factory address or remove a
+factory that owns live state.
 With no factory configured, the interface disables live actions and clearly
 labels the sample catalog as demo data.
 
