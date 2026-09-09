@@ -351,6 +351,20 @@ describe("OnchainMarketDetail settlement", () => {
     expect(screen.getByText(/V2 · Resolved/)).toBeInTheDocument();
   });
 
+  it("detects V7 and renders accelerated voting without arbitrator resolution", () => {
+    mockState.version = 7n;
+    mockState.status = 0;
+    mockState.resolutionTime = BigInt(Math.floor(Date.now() / 1000) - 1);
+    mockState.account = arbitrator;
+    render(<OnchainMarketDetail address={market} />);
+
+    expect(screen.getByText(/V7 · Open/)).toBeInTheDocument();
+    expect(screen.getByText("V5 resolution voting")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Resolve selected outcome" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("detects V6 and renders accelerated voting without arbitrator resolution", () => {
     mockState.version = 6n;
     mockState.status = 0;

@@ -19,8 +19,9 @@ multi-day public validation remains an independently tracked deployment
 obligation. V6 local tests passed, but its Sepolia test exposed a nested-legacy
 credential defect: V6 reads V5 raw reputation rather than V5's legacy-aware
 view. The three V6 markets were cancelled and fully settled. **The current
-development objective is a separately versioned successor**, not an in-place V6
-change. Preserve every deployment as an immutable, supported version. The V1.1
+development objective is V7**, a separately versioned successor that uses V5
+`reputationOf` for transitive credentials and retains V6's ten-minute periods,
+not an in-place V6 change. Preserve every deployment as an immutable, supported version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:

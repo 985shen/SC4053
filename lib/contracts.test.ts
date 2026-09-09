@@ -5,8 +5,10 @@ import {
   v4MarketAbi,
   v5FactoryAbi,
   v6FactoryAbi,
+  v7FactoryAbi,
   v5MarketAbi,
   v6MarketAbi,
+  v7MarketAbi,
   reputationRegistryAbi,
 } from "./contracts";
 
@@ -94,5 +96,17 @@ describe("V6 ABI boundaries", () => {
   it("preserves the V5 voting interface under an independent version", () => {
     expect(v6MarketAbi).not.toBe(v5MarketAbi);
     expect(v6MarketAbi).toEqual(v5MarketAbi);
+  });
+});
+
+describe("V7 ABI boundaries", () => {
+  it("defines a factory ABI independently from the failed V6 deployment", () => {
+    expect(v7FactoryAbi).not.toBe(v6FactoryAbi);
+    expect(v7FactoryAbi).toEqual(v6FactoryAbi);
+  });
+
+  it("preserves voting behavior under an independent V7 ABI", () => {
+    expect(v7MarketAbi).not.toBe(v6MarketAbi);
+    expect(v7MarketAbi).toEqual(v6MarketAbi);
   });
 });

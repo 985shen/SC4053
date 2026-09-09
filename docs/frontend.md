@@ -10,7 +10,7 @@ of overlapping page content.
 
 ## Version-aware factory discovery
 
-The frontend supports every immutable deployment from V1.1 through V6. Configure
+The frontend supports every immutable deployment from V1.1 through V7. Configure
 comma-separated factory lists newest-first:
 
 - `NEXT_PUBLIC_FACTORY_ADDRESS` — V1-family factories (V1.2 before V1.1).
@@ -24,10 +24,12 @@ comma-separated factory lists newest-first:
 - `NEXT_PUBLIC_V6_FACTORY_ADDRESS` — the failed immutable V6 deployment. Leave
   it empty by default; it may be configured only to inspect and audit historical
   V6 markets, not to create new markets.
+- `NEXT_PUBLIC_V7_FACTORY_ADDRESS` — V7 corrected accelerated-voting factories.
+  Once a deployment passes its live matrix, V7 takes precedence for creation.
 
-Discovery reads V6 before V5, V4, V3, V2, and then the V1 family, routing each
+Discovery reads V7, V6, then V5, V4, V3, V2, and then the V1 family, routing each
 market through its matching ABI so historical positions remain accessible. New
-market creation deliberately excludes failed V6 and selects V5, V4, V3, V2, or
+market creation selects V7 when configured, deliberately excludes failed V6, and otherwise selects V5, V4, V3, V2, or
 the V1 family in that order. Never replace an older factory address or remove a
 factory that owns live state.
 With no factory configured, the interface disables live actions and clearly
@@ -43,7 +45,7 @@ Sepolia and disabled while the wallet is on another network.
 Live cards participate in the Open/Closed filters and show lifecycle status,
 collateral-derived probabilities, deadlines, collateral, and bet count. Detail
 pages show volume, wallet positions, and purchase history reconstructed from
-bounded `SharesBought` log scans. V2–V6 pages also show escrowed shares and
+bounded `SharesBought` log scans. V2–V7 pages also show escrowed shares and
 reconstruct sell orders from public events before confirming their current
 contract state.
 
@@ -55,21 +57,21 @@ after resolution, permissionlessly finalize their own one-time reputation
 observation when eligible. Reputation finalization is independent from financial
 claims. Event display and settlement never require an on-chain bettor list.
 
-V5 and V6 retain that forecast display and adds a distinct resolution-voting panel.
+V5–V7 retain that forecast display and adds a distinct resolution-voting panel.
 During commit, eligible voters choose an outcome and supply a private 32-byte
 salt; the browser derives the domain-separated commitment without publishing the
 choice. The user must preserve the salt until reveal. The panel then exposes
 reveal, permissionless tally, eligible-voter dispute, undisputed finalization,
 and arbitrator dispute-resolution actions only in their on-chain windows. It
 shows per-outcome revealed weights and labels V4's forecast as separate from the
-V5/V6 vote that can determine payouts.
+V5–V7 vote that can determine payouts.
 
 ## Market creation
 
 Creation validates unique non-empty outcomes, future ordered timestamps,
-positive liquidity, and an arbitrator distinct from the creator. V3–V6
+positive liquidity, and an arbitrator distinct from the creator. V3–V7
 creators choose native ETH or an allowlisted token and approve token liquidity
-when needed. V4–V6 creators also choose one enabled topic: Politics, Sports,
+when needed. V4–V7 creators also choose one enabled topic: Politics, Sports,
 Economics, or Technology. The contracts independently enforce these constraints.
 Multi-outcome probabilities normalize to exactly 100% at contract precision and
 display with two decimal places.
@@ -77,14 +79,14 @@ display with two decimal places.
 ## Trading, lifecycle, and settlement
 
 Primary purchases quote variable collateral amounts with slippage protection.
-V2–V6 holders can create, partially fill, or cancel fixed-price sell orders while
+V2–V7 holders can create, partially fill, or cancel fixed-price sell orders while
 trading is open and the order has not expired. Once an order expires or trading
 closes, its unfilled escrowed shares become recoverable instead of tradable.
-V4–V6 transfer the signal basis to the buyer and reweight it with the buyer's
+V4–V7 transfer the signal basis to the buyer and reweight it with the buyer's
 topic score without changing collateral-backed shares or payouts.
 
 Lifecycle actions appear only when their on-chain timing and wallet requirements
-are satisfied. V1–V4 expose arbitrator resolution after `resolutionTime`; V5 and V6
+are satisfied. V1–V4 expose arbitrator resolution after `resolutionTime`; V5–V7
 instead expose commit, reveal, tally, dispute, and finalization in sequence and
 uses the arbitrator only for a disputed vote. Public cancellation appears after
 the version-specific liveness deadline, and claims appear only for wallets with

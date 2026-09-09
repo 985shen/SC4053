@@ -19,3 +19,5 @@ public-network lifecycle test.
 The contracts are unaudited and intended only for Sepolia demonstration. Never use deployment wallets that hold real assets.
 
 - [V6 Sepolia deployment and accelerated live test](sepolia-v6.md)
+
+- [V7 Sepolia deployment and accelerated live test](sepolia-v7.md)

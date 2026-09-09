@@ -32,6 +32,8 @@ import {
   v4FactoryAddress,
   v5FactoryAbi,
   v5FactoryAddress,
+  v7FactoryAbi,
+  v7FactoryAddress,
   v2FactoryAddress,
 } from "@/lib/contracts";
 
@@ -61,29 +63,42 @@ export default function Create() {
   });
   const isSepolia = chainId === sepolia.id;
   const creationFactory =
+    v7FactoryAddress ??
     v5FactoryAddress ??
     v4FactoryAddress ??
     v3FactoryAddress ??
     v2FactoryAddress ??
     factoryAddress;
   const collateralFactory =
-    v5FactoryAddress ?? v4FactoryAddress ?? v3FactoryAddress;
-  const reputationFactory = v5FactoryAddress ?? v4FactoryAddress;
-  const reputationFactoryAbi = v5FactoryAddress ? v5FactoryAbi : v4FactoryAbi;
-  const collateralFactoryAbi = v5FactoryAddress
-    ? v5FactoryAbi
-    : v4FactoryAddress
-      ? v4FactoryAbi
-      : v3FactoryAbi;
-  const creationVersion = v5FactoryAddress
-    ? "V5"
-    : v4FactoryAddress
-      ? "V4"
-      : v3FactoryAddress
-        ? "V3"
-        : v2FactoryAddress
-          ? "V2"
-          : "the configured V1 factory";
+    v7FactoryAddress ??
+    v5FactoryAddress ??
+    v4FactoryAddress ??
+    v3FactoryAddress;
+  const reputationFactory =
+    v7FactoryAddress ?? v5FactoryAddress ?? v4FactoryAddress;
+  const reputationFactoryAbi = v7FactoryAddress
+    ? v7FactoryAbi
+    : v5FactoryAddress
+      ? v5FactoryAbi
+      : v4FactoryAbi;
+  const collateralFactoryAbi = v7FactoryAddress
+    ? v7FactoryAbi
+    : v5FactoryAddress
+      ? v5FactoryAbi
+      : v4FactoryAddress
+        ? v4FactoryAbi
+        : v3FactoryAbi;
+  const creationVersion = v7FactoryAddress
+    ? "V7"
+    : v5FactoryAddress
+      ? "V5"
+      : v4FactoryAddress
+        ? "V4"
+        : v3FactoryAddress
+          ? "V3"
+          : v2FactoryAddress
+            ? "V2"
+            : "the configured V1 factory";
   const knownTokens = useReadContract({
     address: collateralFactory,
     abi: collateralFactoryAbi,
@@ -95,7 +110,9 @@ export default function Create() {
     abi: reputationFactoryAbi,
     functionName: "reputationRegistry",
     query: {
-      enabled: Boolean(v5FactoryAddress || v4FactoryAddress),
+      enabled: Boolean(
+        v7FactoryAddress || v5FactoryAddress || v4FactoryAddress,
+      ),
     },
   });
   const topicDetails = useReadContracts({
@@ -106,7 +123,10 @@ export default function Create() {
       args: [id] as const,
     })),
     query: {
-      enabled: Boolean((v5FactoryAddress || v4FactoryAddress) && registry.data),
+      enabled: Boolean(
+        (v7FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
+          registry.data,
+      ),
     },
   });
   const enabledTopics = V4_TOPICS.filter(
@@ -115,7 +135,7 @@ export default function Create() {
       topicDetails.data[index].result[0],
   );
   const topicConfigurationLoading = Boolean(
-    (v5FactoryAddress || v4FactoryAddress) &&
+    (v7FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
       !registry.isError &&
       (registry.isLoading ||
         !registry.data ||
@@ -123,13 +143,13 @@ export default function Create() {
           (topicDetails.isLoading || !topicDetails.data))),
   );
   const topicConfigurationFailed = Boolean(
-    (v5FactoryAddress || v4FactoryAddress) &&
+    (v7FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
       (registry.isError ||
         topicDetails.isError ||
         topicDetails.data?.some((result) => result.status === "failure")),
   );
   const topicConfigurationUnavailable = Boolean(
-    (v5FactoryAddress || v4FactoryAddress) &&
+    (v7FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
       (topicConfigurationLoading ||
         topicConfigurationFailed ||
         !enabledTopics.length),
@@ -399,12 +419,12 @@ export default function Create() {
         </p>
         {factoryConfigurationError ? (
           <p className="formMessage error">
-            A configured V1-family or V2–V6 factory address is not a valid
+            A configured V1-family or V2–V7 factory address is not a valid
             Ethereum address.
           </p>
         ) : !creationFactory ? (
           <p className="formMessage error">
-            Set a V1-family or V2–V6 factory address before creating an on-chain
+            Set a V1-family or V2–V7 factory address before creating an on-chain
             market.
           </p>
         ) : null}
@@ -546,9 +566,11 @@ export default function Create() {
                 ))}
               </select>
               <small>
-                {v5FactoryAddress
-                  ? "Topic reputation weights resolution votes but never changes the payout per winning share."
-                  : "Topic reputation changes only the forecast signal, never payouts."}
+                {v7FactoryAddress
+                  ? "V7 uses accelerated reputation-weighted resolution voting with inherited credentials. "
+                  : v5FactoryAddress
+                    ? "Topic reputation weights resolution votes but never changes the payout per winning share."
+                    : "Topic reputation changes only the forecast signal, never payouts."}
               </small>
             </label>
           )}
