@@ -292,7 +292,7 @@ multi-day lifecycle from those existing markets; see the
 [V5 deployment report](docs/deployments/sepolia-v5.md) for timestamps, spending,
 and current status.
 
-## V6 accelerated voting candidate — current objective
+## V6 accelerated voting candidate — failed live validation
 
 V6 is a separately versioned local candidate that preserves V5's financial,
 order-book, collateral, reputation, voting, dispute, and pull-settlement rules.
@@ -301,8 +301,11 @@ cancellation-grace periods to ten minutes each so all three live-test paths can
 finish in approximately one hour. Its registry reads the immutable V5 registry
 as its legacy reputation source; this is credential continuity, not migration
 of V5 markets or liabilities. V6 was deployed independently to Sepolia from commit
-`dd33759891e191acb39dc801ecb645d300acbc51`; its accelerated three-market live
-validation is in progress, so it remains disabled by default.
+`dd33759891e191acb39dc801ecb645d300acbc51`, but live validation found that its
+registry cannot carry credentials through the nested V4-to-V5 legacy path. No
+vote was broadcast; all three markets were cancelled and fully settled with
+zero residual collateral. V6 remains disabled, and any correction must use a
+separately versioned successor.
 
 The current validation target is the full local matrix in
 [`docs/testing/v6-local.md`](docs/testing/v6-local.md): an undisputed native-ETH

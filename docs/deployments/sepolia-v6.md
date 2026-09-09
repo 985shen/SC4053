@@ -40,4 +40,31 @@ eligible through the immutable V5 Technology reputation source: voter one has a
 preflight also confirmed that committing before `resolutionTime` reverts with
 `VotingUnavailable`.
 
-The voting, dispute, cancellation, pull-settlement, final zero-balance checks, and browser smoke test remain in progress. V6 must remain disabled by default until they pass.
+## Live-test result: voting blocked
+
+The V6 voting matrix failed safely before any vote transaction was broadcast.
+The V6 registry reports both intended voters as ineligible with zero visible
+evidence and forecast counts. It reads the V5 registry's raw `reputations`
+mapping, while their established credentials are inherited by V5 through its
+legacy-aware `reputationOf` accessor. The deployed V6 registry therefore cannot
+see those nested legacy credentials. This immutable limitation must not be
+patched or reinterpreted in place.
+
+All three markets were permissionlessly cancelled after their liveness
+deadlines. Both participants pulled their refunds from every market and the
+creator pulled every remainder. Recovery used 684,696 gas and cost
+`0.000760804850752382` Sepolia ETH. Final reads showed zero ETH and zero V6 kSGD
+at all three markets. Deployment, setup, and recovery consumed a conservative
+aggregate `0.025588357502851527` ETH under the authorized `0.15` ETH cap.
+
+V6 remains immutable, documented, and disabled. A correction requires a
+separately versioned successor whose registry deliberately reads V5's
+legacy-aware accessor, regression coverage for the nested credential chain, a
+new deployment preflight, and explicit authorization.
+
+### Recovery transactions
+
+- Cancellations: [`0x7a3401…b51bb`](https://sepolia.etherscan.io/tx/0x7a3401be8fc1beb1a803df0d66c26154a5056f495622001c667eae15be0b51bb), [`0x1c38d6…ef8a8`](https://sepolia.etherscan.io/tx/0x1c38d6ee39e0f408511c26a79c9fa77ce5b39be9875033fd31a723960c5ef8a8), [`0x85e939…30d8`](https://sepolia.etherscan.io/tx/0x85e939df5c19f860bbe5b227a601145e3880be63b666ab5996cca732bd7a30d8).
+- Participant one refunds: [`0x31a520…c10f`](https://sepolia.etherscan.io/tx/0x31a5201a5adbe53c46f44575970fbcfb763728d49590db70b1b19ba6619ec10f), [`0x35369c…ec8b8`](https://sepolia.etherscan.io/tx/0x35369c20f427ac36ff8e6a765c6ed21226c7b0ca45007626d1268727997ec8b8), [`0x2fb4cd…3cd73`](https://sepolia.etherscan.io/tx/0x2fb4cd38150d023954a53cf07b738264a2b43f8703a26c21cacacf115af93c2f).
+- Participant two refunds: [`0xdbb8b1…3eb66`](https://sepolia.etherscan.io/tx/0xdbb8b16e4de415c48dde434fce1056495d4a74dd1b239a5148bba878a233eb66), [`0x7ffd7d…37e9c`](https://sepolia.etherscan.io/tx/0x7ffd7df71f6cc4b8fabbcdfc0be1499b4e2d916c9c45f3014fdda72f38037e9c), [`0x887288…ab22`](https://sepolia.etherscan.io/tx/0x887288dadc92cbc33baed5dccd4fd2ed229675bafa35dfdc56cdbe77ab61ab22).
+- Creator remainders: [`0xb77a07…a9c0`](https://sepolia.etherscan.io/tx/0xb77a07ed3b11eb613c7ac01c2acbf05f73be220884001069fd86ce5a14b3a9c0), [`0xfdb2cb…bb0`](https://sepolia.etherscan.io/tx/0xfdb2cb5ad02fc621cd1922e60ebbe2a2ad60e61755112603180fd22733836bb0), [`0x3849c4…a175`](https://sepolia.etherscan.io/tx/0x3849c40fc85871c7bca778f292f3df64d40f9c30e3d9ec066280596562c7a175).

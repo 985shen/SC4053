@@ -21,9 +21,9 @@ comma-separated factory lists newest-first:
 - `NEXT_PUBLIC_V5_FACTORY_ADDRESS` — V5 reputation-voting factories. The
   deployed Sepolia factory is `0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204`;
   its live voting matrix remains separately tracked.
-- `NEXT_PUBLIC_V6_FACTORY_ADDRESS` — the current accelerated V6 local-validation
-  target. Leave it empty unless an independently deployed V6 factory is being
-  tested.
+- `NEXT_PUBLIC_V6_FACTORY_ADDRESS` — the failed immutable V6 deployment. Leave
+  it empty by default; it may be configured only to inspect and audit historical
+  V6 markets, not to create new markets.
 
 The newest configured product version receives new market-creation transactions;
 V6 takes precedence over V5, V4, V3, V2, and then the V1 family. Discovery still reads

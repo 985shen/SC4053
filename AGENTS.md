@@ -8,10 +8,12 @@ adding topic-specific reputation and a separately displayed
 reputation-weighted forecast signal. Requirement 5 now means
 **reputation-weighted resolution voting**, which V4 does not provide; implement
 that revised requirement only in separately versioned V5 or later contracts.
-V6 is the current local-validation objective and accelerates V5's four lifecycle
-periods to ten minutes. V1.1 through V5 remain immutable, supported deployments
-whose markets and liabilities must stay accessible; V6 local testing must not
-reinterpret or migrate them.
+V6 accelerated V5's four lifecycle periods to ten minutes, but its immutable
+Sepolia deployment failed live voting because nested V4-to-V5 credentials were
+not visible. Its three markets are fully cancelled and settled. The current
+objective is a separately versioned successor. V1.1 through V6 remain immutable,
+supported deployments whose markets and liabilities must stay accessible and
+must never be reinterpreted or migrated.
 
 ## Invariants
 
