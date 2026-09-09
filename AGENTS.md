@@ -11,7 +11,8 @@ that revised requirement only in separately versioned V5 or later contracts.
 V6 accelerated V5's four lifecycle periods to ten minutes, but its immutable
 Sepolia deployment failed live voting because nested V4-to-V5 credentials were
 not visible. Its three markets are fully cancelled and settled. The current
-objective is a separately versioned successor. V1.1 through V6 remain immutable,
+objective is V7, a separately versioned successor that reads V5 through its
+legacy-aware accessor and retains the four ten-minute periods. V1.1 through V6 remain immutable,
 supported deployments whose markets and liabilities must stay accessible and
 must never be reinterpreted or migrated.
 
@@ -53,6 +54,7 @@ must never be reinterpreted or migrated.
 - `npm run contracts:test` — run all Solidity unit and fuzz tests, including historical regressions
 - `bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V4 deployment preflight
 - `bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V5 deployment preflight
+- `bash scripts/forge.sh script script/DeployV7.s.sol:DeployV7 --rpc-url "$SEPOLIA_RPC_URL"` — read-only V7 deployment preflight
 
 ## Branch policy
 

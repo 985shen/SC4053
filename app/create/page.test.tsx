@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   useV3: false,
   useV4: false,
   useV5: false,
+  useV7: false,
   writeContract: vi.fn(),
 }));
 
@@ -54,6 +55,12 @@ vi.mock("@/lib/contracts", () => ({
       : undefined;
   },
   v5FactoryAbi: [],
+  get v7FactoryAddress() {
+    return state.useV7
+      ? "0x0000000000000000000000000000000000000009"
+      : undefined;
+  },
+  v7FactoryAbi: [],
   reputationRegistryAbi: [],
   erc20Abi: [],
 }));
@@ -79,7 +86,7 @@ vi.mock("wagmi", () => ({
     if (functionName === "reputationRegistry") {
       return {
         data:
-          (state.useV4 || state.useV5) &&
+          (state.useV4 || state.useV5 || state.useV7) &&
           !state.registryLoading &&
           !state.registryError
             ? "0x0000000000000000000000000000000000000006"
@@ -167,6 +174,7 @@ describe("Create market", () => {
     state.useV3 = false;
     state.useV4 = false;
     state.useV5 = false;
+    state.useV7 = false;
     state.sportsTopicEnabled = true;
     state.registryError = false;
     state.registryLoading = false;
@@ -239,6 +247,23 @@ describe("Create market", () => {
         args: expect.arrayContaining([
           "0xecf68b55a3148ada593e183bf15435fbd3f76364946ed2169f5e36e27bc9eafd",
         ]),
+        chainId: 11155111,
+      }),
+      expect.any(Object),
+    );
+  });
+
+  it("prefers a configured V7 factory over V5 for corrected accelerated voting", () => {
+    state.useV5 = true;
+    state.useV7 = true;
+    render(<Create />);
+    completeForm();
+    fireEvent.click(screen.getByRole("button", { name: "Create market" }));
+
+    expect(state.writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: "0x0000000000000000000000000000000000000009",
+        functionName: "createNativeMarket",
         chainId: 11155111,
       }),
       expect.any(Object),

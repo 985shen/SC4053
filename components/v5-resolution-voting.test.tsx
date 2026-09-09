@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeAbiParameters, keccak256 } from "viem";
-import { v5MarketAbi, v6MarketAbi } from "@/lib/contracts";
+import { v5MarketAbi, v6MarketAbi, v7MarketAbi } from "@/lib/contracts";
 import { V5ResolutionVoting } from "./v5-resolution-voting";
 
 const market = "0x0000000000000000000000000000000000000001";
@@ -69,7 +69,7 @@ vi.mock("wagmi", () => ({
   },
 }));
 
-function renderVoting(status = 0, version: "v5" | "v6" = "v5") {
+function renderVoting(status = 0, version: "v5" | "v6" | "v7" = "v5") {
   return render(
     <V5ResolutionVoting
       address={market}
@@ -234,5 +234,17 @@ describe("V5ResolutionVoting", () => {
     state.receiptSuccess = true;
     renderVoting();
     expect(refetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+// V7 retains the voting ABI in a separately versioned contract.
+describe("V7 resolution voting", () => {
+  it("routes commits through the V7 ABI", () => {
+    renderVoting(0, "v7");
+    fireEvent.change(screen.getByLabelText(/Private vote salt/), {
+      target: { value: `0x${"22".repeat(32)}` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Commit secret vote" }));
+    expect(writeContract.mock.calls.at(-1)?.[0].abi).toBe(v7MarketAbi);
   });
 });

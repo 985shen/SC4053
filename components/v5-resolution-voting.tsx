@@ -15,7 +15,7 @@ import {
   useWriteContract,
 } from "wagmi";
 import { sepolia } from "wagmi/chains";
-import { v5MarketAbi, v6MarketAbi } from "@/lib/contracts";
+import { v5MarketAbi, v6MarketAbi, v7MarketAbi } from "@/lib/contracts";
 
 export function V5ResolutionVoting({
   address,
@@ -30,9 +30,14 @@ export function V5ResolutionVoting({
   resolutionTime: bigint;
   status: number;
   arbitrator?: Address;
-  version: "v5" | "v6";
+  version: "v5" | "v6" | "v7";
 }) {
-  const votingMarketAbi = version === "v6" ? v6MarketAbi : v5MarketAbi;
+  const votingMarketAbi =
+    version === "v7"
+      ? v7MarketAbi
+      : version === "v6"
+        ? v6MarketAbi
+        : v5MarketAbi;
   const { address: account, chainId } = useAccount();
   const [outcome, setOutcome] = useState(0);
   const [salt, setSalt] = useState<Hex | "">("");

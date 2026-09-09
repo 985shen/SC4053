@@ -27,6 +27,7 @@ import {
   v4MarketAbi,
   v5MarketAbi,
   v6MarketAbi,
+  v7MarketAbi,
   reputationRegistryAbi,
   reputationRegistryV5Abi,
   type ContractVersion,
@@ -49,55 +50,50 @@ export function OnchainMarketDetail({
     query: { enabled: true, retry: 2 },
   });
   const detectedVersion: ContractVersion =
-    versionRead.data === 6n
-      ? "v6"
-      : versionRead.data === 5n
-        ? "v5"
-        : versionRead.data === 4n
-          ? "v4"
-          : versionRead.data === 3n
-            ? "v3"
-            : versionRead.data === 2n
-              ? "v2"
-              : (version ?? "v1");
+    versionRead.data === 7n
+      ? "v7"
+      : versionRead.data === 6n
+        ? "v6"
+        : versionRead.data === 5n
+          ? "v5"
+          : versionRead.data === 4n
+            ? "v4"
+            : versionRead.data === 3n
+              ? "v3"
+              : versionRead.data === 2n
+                ? "v2"
+                : (version ?? "v1");
   const contractAbi =
-    detectedVersion === "v6"
-      ? v6MarketAbi
-      : detectedVersion === "v5"
-        ? v5MarketAbi
-        : detectedVersion === "v4"
-          ? v4MarketAbi
-          : detectedVersion === "v3"
-            ? v3MarketAbi
-            : detectedVersion === "v2"
-              ? v2MarketAbi
-              : marketAbi;
+    detectedVersion === "v7"
+      ? v7MarketAbi
+      : detectedVersion === "v6"
+        ? v6MarketAbi
+        : detectedVersion === "v5"
+          ? v5MarketAbi
+          : detectedVersion === "v4"
+            ? v4MarketAbi
+            : detectedVersion === "v3"
+              ? v3MarketAbi
+              : detectedVersion === "v2"
+                ? v2MarketAbi
+                : marketAbi;
   const { address: account, chainId } = useAccount();
   const collateralMetadata = useReadContracts({
     contracts:
       detectedVersion === "v3" ||
       detectedVersion === "v4" ||
       detectedVersion === "v5" ||
-      detectedVersion === "v6"
+      detectedVersion === "v6" ||
+      detectedVersion === "v7"
         ? [
             {
               address,
-              abi:
-                detectedVersion === "v5" || detectedVersion === "v6"
-                  ? v6MarketAbi
-                  : detectedVersion === "v4"
-                    ? v4MarketAbi
-                    : v3MarketAbi,
+              abi: contractAbi,
               functionName: "collateralToken" as const,
             },
             {
               address,
-              abi:
-                detectedVersion === "v5" || detectedVersion === "v6"
-                  ? v6MarketAbi
-                  : detectedVersion === "v4"
-                    ? v4MarketAbi
-                    : v3MarketAbi,
+              abi: contractAbi,
               functionName: "collateralDecimals" as const,
             },
           ]
@@ -107,27 +103,31 @@ export function OnchainMarketDetail({
         detectedVersion === "v3" ||
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6",
+        detectedVersion === "v6" ||
+        detectedVersion === "v7",
     },
   });
   const collateralMetadataFailed =
     (detectedVersion === "v3" ||
       detectedVersion === "v4" ||
       detectedVersion === "v5" ||
-      detectedVersion === "v6") &&
+      detectedVersion === "v6" ||
+      detectedVersion === "v7") &&
     (collateralMetadata.isError ||
       collateralMetadata.data?.some((result) => result.status === "failure"));
   const collateralMetadataLoading =
     (detectedVersion === "v3" ||
       detectedVersion === "v4" ||
       detectedVersion === "v5" ||
-      detectedVersion === "v6") &&
+      detectedVersion === "v6" ||
+      detectedVersion === "v7") &&
     (collateralMetadata.isLoading || !collateralMetadata.data);
   const collateralToken =
     detectedVersion === "v3" ||
     detectedVersion === "v4" ||
     detectedVersion === "v5" ||
-    detectedVersion === "v6"
+    detectedVersion === "v6" ||
+    detectedVersion === "v7"
       ? ((collateralMetadata.data?.[0]?.result as Address | undefined) ??
         zeroAddress)
       : zeroAddress;
@@ -136,7 +136,8 @@ export function OnchainMarketDetail({
     (detectedVersion === "v3" ||
       detectedVersion === "v4" ||
       detectedVersion === "v5" ||
-      detectedVersion === "v6") &&
+      detectedVersion === "v6" ||
+      detectedVersion === "v7") &&
     (typeof rawCollateralDecimals === "bigint" ||
       typeof rawCollateralDecimals === "number")
       ? Number(rawCollateralDecimals)
@@ -163,7 +164,8 @@ export function OnchainMarketDetail({
       (detectedVersion === "v3" ||
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6") &&
+        detectedVersion === "v6" ||
+        detectedVersion === "v7") &&
       collateralToken !== zeroAddress,
   );
   const tokenAllowanceFailed = tokenAllowanceRequired && tokenAllowance.isError;
@@ -183,7 +185,8 @@ export function OnchainMarketDetail({
         detectedVersion === "v3" ||
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6",
+        detectedVersion === "v6" ||
+        detectedVersion === "v7",
     },
   });
   const votingCancellationTime = useReadContract({
@@ -191,7 +194,10 @@ export function OnchainMarketDetail({
     abi: v5MarketAbi,
     functionName: "cancellationEligibleAt",
     query: {
-      enabled: detectedVersion === "v5" || detectedVersion === "v6",
+      enabled:
+        detectedVersion === "v5" ||
+        detectedVersion === "v6" ||
+        detectedVersion === "v7",
       refetchInterval: 5_000,
     },
   });
@@ -203,7 +209,8 @@ export function OnchainMarketDetail({
       enabled:
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6",
+        detectedVersion === "v6" ||
+        detectedVersion === "v7",
     },
   });
   const registryRead = useReadContract({
@@ -214,7 +221,8 @@ export function OnchainMarketDetail({
       enabled:
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6",
+        detectedVersion === "v6" ||
+        detectedVersion === "v7",
     },
   });
   const weightedProbabilitiesRead = useReadContract({
@@ -225,7 +233,8 @@ export function OnchainMarketDetail({
       enabled:
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6",
+        detectedVersion === "v6" ||
+        detectedVersion === "v7",
     },
   });
   const finalizedRead = useReadContract({
@@ -237,7 +246,8 @@ export function OnchainMarketDetail({
       enabled:
         (detectedVersion === "v4" ||
           detectedVersion === "v5" ||
-          detectedVersion === "v6") &&
+          detectedVersion === "v6" ||
+          detectedVersion === "v7") &&
         Boolean(account),
     },
   });
@@ -261,11 +271,15 @@ export function OnchainMarketDetail({
   const reputationRead = useReadContract({
     address: reputationRegistry,
     abi:
-      detectedVersion === "v5" || detectedVersion === "v6"
+      detectedVersion === "v5" ||
+      detectedVersion === "v6" ||
+      detectedVersion === "v7"
         ? reputationRegistryV5Abi
         : reputationRegistryAbi,
     functionName:
-      detectedVersion === "v5" || detectedVersion === "v6"
+      detectedVersion === "v5" ||
+      detectedVersion === "v6" ||
+      detectedVersion === "v7"
         ? "reputationOf"
         : "reputations",
     args: account && topicId ? [account, topicId] : undefined,
@@ -325,7 +339,8 @@ export function OnchainMarketDetail({
               detectedVersion === "v3" ||
               detectedVersion === "v4" ||
               detectedVersion === "v5" ||
-              detectedVersion === "v6"
+              detectedVersion === "v6" ||
+              detectedVersion === "v7"
                 ? ("cancellationBasis" as const)
                 : ("contributions" as const),
             args: [account] as const,
@@ -334,7 +349,8 @@ export function OnchainMarketDetail({
           detectedVersion === "v3" ||
           detectedVersion === "v4" ||
           detectedVersion === "v5" ||
-          detectedVersion === "v6"
+          detectedVersion === "v6" ||
+          detectedVersion === "v7"
             ? outcomes.map((_, index) => ({
                 address,
                 abi: v2MarketAbi,
@@ -351,7 +367,8 @@ export function OnchainMarketDetail({
       account &&
       (detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6")
+        detectedVersion === "v6" ||
+        detectedVersion === "v7")
         ? outcomes.map((_, index) => ({
             address,
             abi: v4MarketAbi,
@@ -364,7 +381,8 @@ export function OnchainMarketDetail({
         account &&
           (detectedVersion === "v4" ||
             detectedVersion === "v5" ||
-            detectedVersion === "v6") &&
+            detectedVersion === "v6" ||
+            detectedVersion === "v7") &&
           outcomes.length,
       ),
     },
@@ -382,7 +400,8 @@ export function OnchainMarketDetail({
       return detectedVersion === "v3" ||
         detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6"
+        detectedVersion === "v6" ||
+        detectedVersion === "v7"
         ? parseUnits(amount, collateralDecimals)
         : parseEther(amount);
     } catch {
@@ -446,7 +465,8 @@ export function OnchainMarketDetail({
     enabled: Boolean(
       (detectedVersion === "v4" ||
         detectedVersion === "v5" ||
-        detectedVersion === "v6") &&
+        detectedVersion === "v6" ||
+        detectedVersion === "v7") &&
         account &&
         topicId &&
         reputationRegistry,
@@ -468,21 +488,23 @@ export function OnchainMarketDetail({
   const creatorClaimed = Boolean(data?.[9]?.result);
   const gracePeriod = data?.[10]?.result as bigint | undefined;
   const versionLabel =
-    detectedVersion === "v6"
-      ? "V6"
-      : detectedVersion === "v5"
-        ? "V5"
-        : detectedVersion === "v4"
-          ? "V4"
-          : detectedVersion === "v3"
-            ? "V3"
-            : detectedVersion === "v2"
-              ? "V2"
-              : gracePeriod === 7n * 24n * 60n * 60n
-                ? "V1.1"
-                : gracePeriod === 60n * 60n
-                  ? "V1.2"
-                  : "V1";
+    detectedVersion === "v7"
+      ? "V7"
+      : detectedVersion === "v6"
+        ? "V6"
+        : detectedVersion === "v5"
+          ? "V5"
+          : detectedVersion === "v4"
+            ? "V4"
+            : detectedVersion === "v3"
+              ? "V3"
+              : detectedVersion === "v2"
+                ? "V2"
+                : gracePeriod === 7n * 24n * 60n * 60n
+                  ? "V1.1"
+                  : gracePeriod === 60n * 60n
+                    ? "V1.2"
+                    : "V1";
   const collateral = data?.[11]?.result as bigint | undefined;
   const volume = data?.[12]?.result as bigint | undefined;
   const displayedVolume =
@@ -498,7 +520,9 @@ export function OnchainMarketDetail({
   const isSepolia = chainId === sepolia.id;
   const [now, setNow] = useState(() => Date.now());
   const cancellationTime =
-    detectedVersion === "v5" || detectedVersion === "v6"
+    detectedVersion === "v5" ||
+    detectedVersion === "v6" ||
+    detectedVersion === "v7"
       ? votingCancellationTime.data
       : resolutionTime && gracePeriod
         ? resolutionTime + gracePeriod
@@ -540,7 +564,9 @@ export function OnchainMarketDetail({
   const statusLabel =
     status === 0
       ? tradingClosed
-        ? detectedVersion === "v5" || detectedVersion === "v6"
+        ? detectedVersion === "v5" ||
+          detectedVersion === "v6" ||
+          detectedVersion === "v7"
           ? "Resolution voting"
           : "Awaiting resolution"
         : "Open"
@@ -565,16 +591,12 @@ export function OnchainMarketDetail({
         (detectedVersion === "v3" ||
           detectedVersion === "v4" ||
           detectedVersion === "v5" ||
-          detectedVersion === "v6") &&
+          detectedVersion === "v6" ||
+          detectedVersion === "v7") &&
           collateralToken !== zeroAddress
           ? {
               address,
-              abi:
-                detectedVersion === "v5" || detectedVersion === "v6"
-                  ? v6MarketAbi
-                  : detectedVersion === "v4"
-                    ? v4MarketAbi
-                    : v3MarketAbi,
+              abi: contractAbi,
               functionName: "buyToken",
               args: [BigInt(outcome), investment, minShares],
               chainId: sepolia.id,
@@ -670,7 +692,8 @@ export function OnchainMarketDetail({
         </div>
         {(detectedVersion === "v4" ||
           detectedVersion === "v5" ||
-          detectedVersion === "v6") && (
+          detectedVersion === "v6" ||
+          detectedVersion === "v7") && (
           <div
             className="chart"
             aria-label="Reputation-weighted forecast signal"
@@ -685,7 +708,9 @@ export function OnchainMarketDetail({
             <p className="fine">
               This topic-specific signal is separate from the collateral-derived
               market price and never changes the payout per winning share.
-              {(detectedVersion === "v5" || detectedVersion === "v6") &&
+              {(detectedVersion === "v5" ||
+                detectedVersion === "v6" ||
+                detectedVersion === "v7") &&
                 " The separate resolution vote determines which outcome wins."}
             </p>
             {reputationMetadataLoading && (
@@ -814,7 +839,9 @@ export function OnchainMarketDetail({
               )}
           </div>
         )}
-        {(detectedVersion === "v5" || detectedVersion === "v6") &&
+        {(detectedVersion === "v5" ||
+          detectedVersion === "v6" ||
+          detectedVersion === "v7") &&
           resolutionTime && (
             <V5ResolutionVoting
               address={address}
@@ -886,7 +913,8 @@ export function OnchainMarketDetail({
                     detectedVersion === "v3" ||
                     detectedVersion === "v4" ||
                     detectedVersion === "v5" ||
-                    detectedVersion === "v6") && (
+                    detectedVersion === "v6" ||
+                    detectedVersion === "v7") && (
                     <small>
                       {" "}
                       available ·{" "}
@@ -907,7 +935,8 @@ export function OnchainMarketDetail({
           detectedVersion === "v3" ||
           detectedVersion === "v4" ||
           detectedVersion === "v5" ||
-          detectedVersion === "v6") &&
+          detectedVersion === "v6" ||
+          detectedVersion === "v7") &&
           closeTime && (
             <V2OrderBook
               address={address}
@@ -1073,6 +1102,7 @@ export function OnchainMarketDetail({
         )}
         {detectedVersion !== "v5" &&
           detectedVersion !== "v6" &&
+          detectedVersion !== "v7" &&
           status === 0 &&
           isArbitrator &&
           resolutionReady && (
@@ -1095,6 +1125,7 @@ export function OnchainMarketDetail({
         )}
         {detectedVersion !== "v5" &&
           detectedVersion !== "v6" &&
+          detectedVersion !== "v7" &&
           status === 0 &&
           resolutionReady &&
           !cancellationReady && (
