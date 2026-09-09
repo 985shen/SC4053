@@ -7,13 +7,26 @@ credential lookup by reading V5's legacy-aware `reputationOf` accessor and keeps
 the four ten-minute accelerated lifecycle periods. No V7 deployment has been
 broadcast yet.
 
-## Required preflight record
+## Read-only preflight
 
-Before broadcast, record the reviewed source commit, deployer, V5 legacy
-registry, predicted registry/token/market-deployer/factory addresses, bytecode
-and ownership checks, intended-voter credential comparisons, gas estimate, and
-conservative full-matrix spend estimate. A successful read-only preflight is not
-broadcast authorization.
+The read-only Sepolia preflight passed from source commit
+`1e415f4`. It used deployer `0xE6c918316412436194b27c807DC885BFaAbcAa85`
+and immutable V5 registry `0xC0D159E4deB11175d78B5D4303F87CD2C2D38085`.
+The deployment script compared both intended voters' complete Technology
+reputation tuples and eligibility through V5 and the transient V7 registry; any
+mismatch would have reverted the simulation.
+
+- Predicted registry: `0xf7C18F4ae332b1f1cECCaf42bF376198e9FF6325`
+- Predicted kSGD: `0xb4F201dff4e9605Cb25DbCfc809d13524Ff9c77F`
+- Predicted market deployer: `0xd0122882e01EDfe05C241586ef1c0e1ea73a4e57`
+- Predicted factory: `0xbF4aAeaAa4bc7c67365Da6E0deaF0580dba4f383`
+- Estimated gas: `10,342,549`
+- Estimated gas price: `2.081649922 gwei`
+- Estimated deployment requirement: `0.021529566319131178 ETH`
+
+The full deployment and live matrix should retain a conservative `0.15` Sepolia
+ETH maximum, subject to explicit authorization. No transaction was broadcast;
+the successful preflight is not authorization.
 
 ## Planned three-market matrix
 
