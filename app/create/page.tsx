@@ -32,8 +32,6 @@ import {
   v4FactoryAddress,
   v5FactoryAbi,
   v5FactoryAddress,
-  v6FactoryAbi,
-  v6FactoryAddress,
   v2FactoryAddress,
 } from "@/lib/contracts";
 
@@ -63,42 +61,29 @@ export default function Create() {
   });
   const isSepolia = chainId === sepolia.id;
   const creationFactory =
-    v6FactoryAddress ??
     v5FactoryAddress ??
     v4FactoryAddress ??
     v3FactoryAddress ??
     v2FactoryAddress ??
     factoryAddress;
   const collateralFactory =
-    v6FactoryAddress ??
-    v5FactoryAddress ??
-    v4FactoryAddress ??
-    v3FactoryAddress;
-  const reputationFactory =
-    v6FactoryAddress ?? v5FactoryAddress ?? v4FactoryAddress;
-  const reputationFactoryAbi = v6FactoryAddress
-    ? v6FactoryAbi
-    : v5FactoryAddress
-      ? v5FactoryAbi
-      : v4FactoryAbi;
-  const collateralFactoryAbi = v6FactoryAddress
-    ? v6FactoryAbi
-    : v5FactoryAddress
-      ? v5FactoryAbi
-      : v4FactoryAddress
-        ? v4FactoryAbi
-        : v3FactoryAbi;
-  const creationVersion = v6FactoryAddress
-    ? "V6"
-    : v5FactoryAddress
-      ? "V5"
-      : v4FactoryAddress
-        ? "V4"
-        : v3FactoryAddress
-          ? "V3"
-          : v2FactoryAddress
-            ? "V2"
-            : "the configured V1 factory";
+    v5FactoryAddress ?? v4FactoryAddress ?? v3FactoryAddress;
+  const reputationFactory = v5FactoryAddress ?? v4FactoryAddress;
+  const reputationFactoryAbi = v5FactoryAddress ? v5FactoryAbi : v4FactoryAbi;
+  const collateralFactoryAbi = v5FactoryAddress
+    ? v5FactoryAbi
+    : v4FactoryAddress
+      ? v4FactoryAbi
+      : v3FactoryAbi;
+  const creationVersion = v5FactoryAddress
+    ? "V5"
+    : v4FactoryAddress
+      ? "V4"
+      : v3FactoryAddress
+        ? "V3"
+        : v2FactoryAddress
+          ? "V2"
+          : "the configured V1 factory";
   const knownTokens = useReadContract({
     address: collateralFactory,
     abi: collateralFactoryAbi,
@@ -110,9 +95,7 @@ export default function Create() {
     abi: reputationFactoryAbi,
     functionName: "reputationRegistry",
     query: {
-      enabled: Boolean(
-        v6FactoryAddress || v5FactoryAddress || v4FactoryAddress,
-      ),
+      enabled: Boolean(v5FactoryAddress || v4FactoryAddress),
     },
   });
   const topicDetails = useReadContracts({
@@ -123,10 +106,7 @@ export default function Create() {
       args: [id] as const,
     })),
     query: {
-      enabled: Boolean(
-        (v6FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
-          registry.data,
-      ),
+      enabled: Boolean((v5FactoryAddress || v4FactoryAddress) && registry.data),
     },
   });
   const enabledTopics = V4_TOPICS.filter(
@@ -135,7 +115,7 @@ export default function Create() {
       topicDetails.data[index].result[0],
   );
   const topicConfigurationLoading = Boolean(
-    (v6FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
+    (v5FactoryAddress || v4FactoryAddress) &&
       !registry.isError &&
       (registry.isLoading ||
         !registry.data ||
@@ -143,13 +123,13 @@ export default function Create() {
           (topicDetails.isLoading || !topicDetails.data))),
   );
   const topicConfigurationFailed = Boolean(
-    (v6FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
+    (v5FactoryAddress || v4FactoryAddress) &&
       (registry.isError ||
         topicDetails.isError ||
         topicDetails.data?.some((result) => result.status === "failure")),
   );
   const topicConfigurationUnavailable = Boolean(
-    (v6FactoryAddress || v5FactoryAddress || v4FactoryAddress) &&
+    (v5FactoryAddress || v4FactoryAddress) &&
       (topicConfigurationLoading ||
         topicConfigurationFailed ||
         !enabledTopics.length),
@@ -566,11 +546,9 @@ export default function Create() {
                 ))}
               </select>
               <small>
-                {v6FactoryAddress
-                  ? "V6 markets use accelerated reputation-weighted resolution voting. "
-                  : v5FactoryAddress
-                    ? "Topic reputation weights resolution votes but never changes the payout per winning share."
-                    : "Topic reputation changes only the forecast signal, never payouts."}
+                {v5FactoryAddress
+                  ? "Topic reputation weights resolution votes but never changes the payout per winning share."
+                  : "Topic reputation changes only the forecast signal, never payouts."}
               </small>
             </label>
           )}
