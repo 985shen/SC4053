@@ -307,13 +307,13 @@ vote was broadcast; all three markets were cancelled and fully settled with
 zero residual collateral. V6 remains disabled, and any correction must use a
 separately versioned successor.
 
-The current validation target is the full local matrix in
-[`docs/testing/v6-local.md`](docs/testing/v6-local.md): an undisputed native-ETH
-resolution, a disputed kSGD resolution, stalled-vote cancellation, exact timing
-boundaries, pull settlement, frontend discovery and creation, voting controls,
-and a browser smoke test. `NEXT_PUBLIC_V6_FACTORY_ADDRESS` is intentionally
-empty by default; configuring it enables the independently versioned V6
-frontend path without removing V1–V5 factories.
+The historical local matrix is recorded in
+[`docs/testing/v6-local.md`](docs/testing/v6-local.md), and the public failure and
+complete settlement evidence are recorded in
+[`docs/deployments/sepolia-v6.md`](docs/deployments/sepolia-v6.md).
+`NEXT_PUBLIC_V6_FACTORY_ADDRESS` must remain empty in normal configuration so
+the failed deployment cannot receive new markets. Its address may be configured
+temporarily only for read-only inspection of the historical markets.
 
 ## Sepolia deployment reports
 
