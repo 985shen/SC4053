@@ -16,10 +16,11 @@ The V1-family, V2, V3, and V4 live-testing milestones are complete. Requirement 
 has been redefined from reputation-weighted forecasting to reputation-weighted
 resolution voting, which deployed V4 does not satisfy. V5 is deployed and its
 multi-day public validation remains an independently tracked deployment
-obligation. **The current development objective is full local V6 validation,**
-including the accelerated contract lifecycle, version-aware frontend support,
-and a local browser smoke test. Preserve every deployment as an immutable,
-supported version. The V1.1
+obligation. V6 local tests passed, but its Sepolia test exposed a nested-legacy
+credential defect: V6 reads V5 raw reputation rather than V5's legacy-aware
+view. The three V6 markets were cancelled and fully settled. **The current
+development objective is a separately versioned successor**, not an in-place V6
+change. Preserve every deployment as an immutable, supported version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:
@@ -34,9 +35,11 @@ does not block later versions but must not be abandoned:
 4. **V5 (deployed candidate, revised Requirement 5):** reputation-weighted
    commit-reveal voting determines market resolution, subject to quorum,
    individual influence limits, disputes, and a cancellation fallback.
-5. **V6 (current accelerated live-validation objective):** preserves V5
-   behavior with ten-minute commit, reveal, dispute, and cancellation-grace
-   periods. V6 is deployed on Sepolia and its three-market matrix is in progress.
+5. **V6 (failed immutable deployment):** preserves V5 behavior with ten-minute
+   periods, but its registry reads V5 raw reputation rather than V5's
+   legacy-aware accessor. The live vote could not start; all three markets were
+   cancelled and fully settled. Any correction must use a separately versioned
+   successor.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional
@@ -442,20 +445,21 @@ created on September 8, 2026, and the multi-day voting and settlement matrix is
 in progress. V5 must remain disabled by default until that matrix and the
 frontend smoke test are complete.
 
-### V6 — current objective: accelerated local validation
+### V6 — failed immutable Sepolia deployment
 
-V6 is the current development and testing objective. It is an independently
-versioned V5-compatible candidate whose commit, reveal, dispute, and
-cancellation-grace periods are each ten minutes. Local validation must cover the
-undisputed native-ETH path, disputed kSGD path, stalled-vote cancellation path,
-pull settlement, exact lifecycle boundaries, historical contract regressions,
-version-aware frontend discovery and creation, voting controls, and a browser
-smoke test. V6 remains disabled when `NEXT_PUBLIC_V6_FACTORY_ADDRESS` is empty.
+V6 preserved V5-compatible financial behavior with ten-minute voting periods,
+but its registry queried V5's raw `reputations` mapping. The intended voters'
+credentials were inherited by V5 from V4 and were visible only through V5's
+legacy-aware accessor, so V6 reported both voters as ineligible and no live vote
+could be broadcast. All three markets were permissionlessly cancelled, every
+participant and creator liability was pulled, and final collateral balances are
+zero.
 
-This local objective does not authorize a Sepolia broadcast and does not replace
+V6 remains disabled and must not be redeployed with different semantics under
+the same version. A correction requires a separately versioned successor,
+nested-legacy regression coverage, a new read-only preflight, explicit
+authorization, and a maximum aggregate Sepolia-ETH spend. This does not replace
 the obligation to finish or document outstanding V1.1 or V5 public liabilities.
-Any future V6 Sepolia deployment still requires a read-only preflight, explicit
-authorization, and a maximum aggregate Sepolia-ETH spend.
 
 ## Security and environment
 

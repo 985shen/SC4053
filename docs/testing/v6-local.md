@@ -1,12 +1,13 @@
-# V6 local validation — current objective
+# V6 historical local validation
 
-V6 is an independently versioned, local-only accelerated voting candidate. It
+V6 was an independently versioned accelerated voting candidate. It
 preserves V5 market, collateral, order-book, reputation, resolution, and pull
 settlement behavior while setting the commit, reveal, dispute, and cancellation
 grace periods to ten minutes each. `DeployV6` reads the immutable deployed V5
 registry through `V5_REPUTATION_REGISTRY`; it does not migrate V5 state or
-liabilities. Full local V6 validation is the current project objective; the V5
-public lifecycle remains a separate deployment obligation.
+liabilities. Local tests passed, but the later Sepolia run found that this
+single-level fixture did not cover credentials nested through V4 into V5. See
+the V6 deployment report for the failed live result and completed recovery.
 
 ## Acceptance matrix
 
@@ -48,8 +49,9 @@ resolution, disputed token resolution, and no-quorum permissionless
 cancellation; the interactive Anvil/browser screenshot portion of the matrix
 remains to be completed.
 
-A V6 Sepolia deployment remains unauthorized until a read-only preflight is
-reviewed and a maximum aggregate Sepolia-ETH spend is explicitly approved.
+The subsequently authorized Sepolia deployment is historical and must not be
+repeated. Its three markets were cancelled and fully settled after voting was
+blocked by the nested-legacy limitation.
 
 ## Sepolia preflight
 
@@ -63,6 +65,5 @@ addresses:
 - market deployer: `0x7AC8533C2b17C89AA6Accf82C8fF8F90e735a78B`;
 - factory: `0x730E222534325578d2898486449d51946e96050F`.
 
-No signed transaction is authorized by this preflight. Broadcasting still
-requires an explicit maximum aggregate Sepolia-ETH cap that covers deployment,
-the three-market setup, and the accelerated lifecycle.
+This preflight is retained as historical evidence. It was followed by an
+authorized deployment; it is not authorization to redeploy V6.
