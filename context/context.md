@@ -18,10 +18,9 @@ resolution voting, which deployed V4 does not satisfy. V5 is deployed and its
 multi-day public validation remains an independently tracked deployment
 obligation. V6 local tests passed, but its Sepolia test exposed a nested-legacy
 credential defect: V6 reads V5 raw reputation rather than V5's legacy-aware
-view. The three V6 markets were cancelled and fully settled. **The current
-development objective is V7**, a separately versioned successor that uses V5
-`reputationOf` for transitive credentials and retains V6's ten-minute periods,
-not an in-place V6 change. Preserve every deployment as an immutable, supported version. The V1.1
+view. The three V6 markets were cancelled and fully settled. **V7 deployment and live validation are complete.** V7 uses V5 `reputationOf`
+for transitive credentials, retains V6's ten-minute periods, and completed all
+three Sepolia paths with zero remaining market collateral. Preserve every deployment as an immutable, supported version. The V1.1
 cancellation market remains an active liability that must be settled after
 September 10, 2026 10:49:24 UTC; it
 does not block later versions but must not be abandoned:
@@ -41,6 +40,9 @@ does not block later versions but must not be abandoned:
    legacy-aware accessor. The live vote could not start; all three markets were
    cancelled and fully settled. Any correction must use a separately versioned
    successor.
+6. **V7 (deployed and live-tested):** preserves the accelerated periods, reads
+   V5 through `reputationOf`, and completed native resolution, disputed token
+   resolution, and stalled-vote cancellation with every liability settled.
 
 Do not combine these milestones into one contract upgrade. Each version must be
 independently deployable, testable, and selectable by the frontend. Functional

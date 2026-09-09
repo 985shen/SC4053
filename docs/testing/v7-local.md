@@ -35,11 +35,17 @@ and calculate a conservative aggregate budget for deployment and all three live
 markets. Broadcasting requires a new explicit authorization naming that commit,
 the deployer, the full three-market scope, and a maximum Sepolia-ETH spend.
 
-## Current validation
+## Completed validation
 
-The focused V7 suite passes 15 tests, including nested credentials and the first
-V7 observation. The full historical Solidity matrix passes 118 tests across 13
-suites, and the frontend passes 79 tests across 10 files. Formatting, ESLint,
-strict TypeScript, contract compilation, and the production build pass. The
-read-only Sepolia deployment preflight and its credential-equivalence gate passed
-from commit `1e415f4`; no broadcast has been authorized or performed.
+The focused V7 suite passed 15 tests, including nested credentials and the first
+V7 observation. The full historical Solidity matrix passed 118 tests across 13
+suites, and the frontend passed 79 tests across 10 files. Formatting, ESLint,
+strict TypeScript, contract compilation, and the production build passed.
+
+The authorized Sepolia deployment and all three public lifecycle paths completed
+from commit `5a5bbf727673fad40bef0cb2df9a60a859fedffd`. Both voting markets reached
+valid tallies; the token path exercised the dispute fallback, and the stalled
+path reached permissionless cancellation. All claims and creator remainders were
+pulled, final market ETH and token balances were zero, and repeat-claim
+simulations reverted. See the V7 deployment report for public evidence and spend
+reconciliation.

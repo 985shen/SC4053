@@ -25,7 +25,7 @@ comma-separated factory lists newest-first:
   it empty by default; it may be configured only to inspect and audit historical
   V6 markets, not to create new markets.
 - `NEXT_PUBLIC_V7_FACTORY_ADDRESS` — V7 corrected accelerated-voting factories.
-  Once a deployment passes its live matrix, V7 takes precedence for creation.
+  The deployed Sepolia factory is `0xbF4aAeaAa4bc7c67365Da6E0deaF0580dba4f383`; V7 takes precedence for creation.
 
 Discovery reads V7, V6, then V5, V4, V3, V2, and then the V1 family, routing each
 market through its matching ABI so historical positions remain accessible. New
