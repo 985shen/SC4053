@@ -68,3 +68,24 @@ new deployment preflight, and explicit authorization.
 - Participant one refunds: [`0x31a520…c10f`](https://sepolia.etherscan.io/tx/0x31a5201a5adbe53c46f44575970fbcfb763728d49590db70b1b19ba6619ec10f), [`0x35369c…ec8b8`](https://sepolia.etherscan.io/tx/0x35369c20f427ac36ff8e6a765c6ed21226c7b0ca45007626d1268727997ec8b8), [`0x2fb4cd…3cd73`](https://sepolia.etherscan.io/tx/0x2fb4cd38150d023954a53cf07b738264a2b43f8703a26c21cacacf115af93c2f).
 - Participant two refunds: [`0xdbb8b1…3eb66`](https://sepolia.etherscan.io/tx/0xdbb8b16e4de415c48dde434fce1056495d4a74dd1b239a5148bba878a233eb66), [`0x7ffd7d…37e9c`](https://sepolia.etherscan.io/tx/0x7ffd7df71f6cc4b8fabbcdfc0be1499b4e2d916c9c45f3014fdda72f38037e9c), [`0x887288…ab22`](https://sepolia.etherscan.io/tx/0x887288dadc92cbc33baed5dccd4fd2ed229675bafa35dfdc56cdbe77ab61ab22).
 - Creator remainders: [`0xb77a07…a9c0`](https://sepolia.etherscan.io/tx/0xb77a07ed3b11eb613c7ac01c2acbf05f73be220884001069fd86ce5a14b3a9c0), [`0xfdb2cb…bb0`](https://sepolia.etherscan.io/tx/0xfdb2cb5ad02fc621cd1922e60ebbe2a2ad60e61755112603180fd22733836bb0), [`0x3849c4…a175`](https://sepolia.etherscan.io/tx/0x3849c40fc85871c7bca778f292f3df64d40f9c30e3d9ec066280596562c7a175).
+
+## V6 accelerated voting candidate — failed live validation
+
+V6 is a separately versioned local candidate that preserves V5's financial,
+order-book, collateral, reputation, voting, dispute, and pull-settlement rules.
+It changes `VERSION()` to `6` and shortens the commit, reveal, dispute, and
+cancellation-grace periods to ten minutes each so all three live-test paths can
+finish in approximately one hour. Its registry reads the immutable V5 registry
+as its legacy reputation source; this is credential continuity, not migration
+of V5 markets or liabilities. V6 was deployed independently to Sepolia from commit
+`dd33759891e191acb39dc801ecb645d300acbc51`, but live validation found that its
+registry cannot carry credentials through the nested V4-to-V5 legacy path. No
+vote was broadcast; all three markets were cancelled and fully settled with
+zero residual collateral. V6 remains disabled, and any correction must use a
+separately versioned successor.
+
+The historical local matrix is recorded in
+[the V6 local validation report](../testing/v6-local.md), and the public failure and complete settlement evidence are recorded above.
+`NEXT_PUBLIC_V6_FACTORY_ADDRESS` must remain empty in normal configuration so
+the failed deployment cannot receive new markets. Its address may be configured
+temporarily only for read-only inspection of the historical markets.
