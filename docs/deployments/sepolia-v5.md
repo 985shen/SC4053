@@ -78,3 +78,53 @@ the stalled-vote market. Each market must settle through pull payments and
 finish with zero residual collateral and proceeds. Until that matrix and a
 frontend smoke test pass, V5 must not be enabled by default for general
 creation.
+
+## V5 reputation-weighted resolution voting
+
+The revised Requirement 5 is implemented in separately versioned V5 contracts;
+it does not mutate or reinterpret deployed V4 markets. V5 retains V4 trading,
+collateral, forecasting, reputation updates, and pull settlement, but replaces
+ordinary arbitrator resolution with this state machine:
+
+1. **Commit (one day):** an eligible voter submits
+   `keccak256(abi.encode(market, voter, outcome, salt))`. A replacement commit is
+   allowed before the window closes. The voter must preserve the 32-byte salt.
+2. **Reveal (one day):** the voter publishes the outcome and salt. A valid reveal
+   receives the participant's frozen reputation-weighted net exposure: each
+   position portion retains the topic-score snapshot taken when it was acquired.
+   The same frozen snapshot basis is used for individual weights, the 20% cap,
+   and the total against which quorum is measured.
+3. **Tally:** anyone may tally when revealed capped weight reaches the 30% quorum,
+   which cannot be met by one capped voter. The leading outcome must be unique; a
+   tie or insufficient quorum cannot resolve financial liabilities.
+4. **Dispute (one day):** a voter who revealed may challenge the provisional
+   outcome. An undisputed result becomes permissionlessly final after the window;
+   the nominated independent arbitrator chooses the outcome only when disputed.
+5. **Liveness fallback:** if voting or dispute resolution stalls, anyone may
+   cancel after the commit, reveal, dispute, and one-hour grace periods. Refunds
+   remain based on current-holder cost basis.
+
+Only non-creator, non-arbitrator participants with net signal basis, at least
+five prior resolved forecasts, and at least `5e18` normalized evidence in the
+market topic are eligible. Topic isolation,
+the evidence threshold, economic exposure, commit-reveal secrecy, quorum, and the
+20% individual cap raise the cost of Sybil and copying attacks; they do not prove
+one-human-one-account identity. V5 therefore remains an unaudited Sepolia-only
+candidate whose public live voting matrix is pending. Configure the deployed factory through
+`NEXT_PUBLIC_V5_FACTORY_ADDRESS`; when present, it becomes the default creation
+factory while every V1–V4 factory remains discoverable.
+
+The V5 registry reads an account's existing score, evidence, and observation
+count from the immutable V4 registry until that account receives its first V5
+update; it then stores the cumulative state locally. Set
+`V4_REPUTATION_REGISTRY` to the verified V4 registry for deployment so established
+history is not reset. This is a read-only continuity mechanism, not a migration
+of V4 markets or liabilities.
+
+The public V5 live-test setup created an undisputed native-ETH voting market at
+`0xCdAfe1db90100240b7Cd4246E8CF7dE86f7cF3E6`, a disputed kSGD voting market at
+`0x190df47Eb7Bc44D269cd32131F7e222770E0901F`, and a stalled-vote cancellation
+market at `0x06Ff9cd590e174b733CeB3D2b9E93EaB1Fb3381c`. The setup script is retained
+only as an auditable record and must not be broadcast again. Continue the
+multi-day lifecycle from those existing markets; see the deployment and live-validation sections above for timestamps, spending,
+and current status.

@@ -29,3 +29,30 @@ Configure `NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E89
 - Token cancellation and settlement: [`0xc332…314d`](https://sepolia.etherscan.io/tx/0xc332ebe600331e415e73769ce5db19221a80148dd6bb4efdefb96ec25cf2314d), [`0xa944…1b0d`](https://sepolia.etherscan.io/tx/0xa9442cfda0d6ebae65fc9d8aa6fcf4e9f8b5452f95e366ed18d797a8837c1b0d), [`0x8b98…967b`](https://sepolia.etherscan.io/tx/0x8b98c30220342885f37f5b7a0cdddb33402042d048472e1dbf3ac4b11585967b), [`0xb208…d5d8`](https://sepolia.etherscan.io/tx/0xb208c29ebfd56818e53c3c49809f6b472e55433c4a11e00958c514650f8dd5d8).
 
 </details>
+
+## V3 ERC-20 collateral
+
+V3 uses a unified factory for native-ETH and allowlisted ERC-20 markets. Its
+transferable owner manages the allowlist through a two-step ownership process;
+disabling a token blocks only new markets and does not change existing market
+liabilities. Token transfers must change contract and recipient balances by the
+exact requested amount, so fee-on-transfer, rebasing, and otherwise non-standard
+assets are unsupported. One winning share redeems for one smallest collateral
+unit, and the interface formats amounts with each market's stored decimals.
+
+The initial demonstration asset is **Kronosight Test SGD (kSGD)**, an
+economically worthless six-decimal Sepolia test token with a fixed supply of
+1,000,000 kSGD. It has no further minting, fees, pausing, blocklisting, rebasing,
+or upgradeability and does not represent or redeem for real Singapore dollars.
+
+Configure `NEXT_PUBLIC_V3_FACTORY_ADDRESS` to enable V3 discovery and creation
+without removing any V1-family or V2 factory. Token-market creators approve the
+V3 factory for initial liquidity; buyers approve the market for purchases and
+order fills. Deploy only after a read-only preflight and explicit Sepolia-ETH
+spending authorization:
+
+![Kronosight V3 market creation with per-market collateral selection](../v3-create-ui.png)
+
+```bash
+bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+```

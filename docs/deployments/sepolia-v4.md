@@ -26,3 +26,92 @@ Configure `NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7E
 - Participant and creator settlement: [`0xeef3…43f4`](https://sepolia.etherscan.io/tx/0xeef3c65598243a9e67d09ba9e0ec1d680ba4d35be0be44c1336f3bcd4dfa43f4), [`0x58a9…efa0`](https://sepolia.etherscan.io/tx/0x58a9526d4bdc29b7c4d06f30c6c6b8fd77742283cd2c05867325d7f4b568efa0), [`0x7f38…ea8f`](https://sepolia.etherscan.io/tx/0x7f3839a276f1d59e9b97c7b96b8fa4d5284812dd4081c1b9d11d732fce2bea8f), [`0x7443…9f0b`](https://sepolia.etherscan.io/tx/0x74439c6ab5ea4a08506e470ec91fdcf066720c2c8bbefc03a193156ac2a39f0b), [`0x88b4…e226`](https://sepolia.etherscan.io/tx/0x88b4cb247936e9f82e92ecc723a065eea214d496f736f4df5fa034406d24e226).
 
 </details>
+
+## V4 topic reputation
+
+V4 is an independently deployed extension of V3. It preserves native and
+allowlisted ERC-20 collateral, the sell-only order book, and pull settlement,
+while adding a separate reputation-weighted forecast signal. V4 is deployed
+independently and must not replace or hide any configured V1–V3 factory.
+
+Every V4 market has one immutable enabled topic. A new account begins with a
+neutral `0.5e18` topic score. When a resolved participant's result is finalized,
+the market converts their final net stake distribution into a multiclass Brier
+observation. Evidence is normalized to 18 decimals and capped at `1,000e18` per
+market; the registry rejects a second observation for the same market and
+account. Scores are bounded below by `0.1e18`, and five distinct resolved
+forecasts are required before the UI should describe a score as established.
+Creator and arbitrator exposure cannot earn reputation. Finalization is
+permissionless, one-time, and independent from financial claims, so resolution
+never loops over bettors.
+
+A purchase snapshots the buyer's current topic score for the acquired stake
+basis. A secondary fill proportionally removes basis and weighted contribution
+from the seller, then weights the transferred basis with the buyer's current
+score. A final full exit transfers all rounding remainder, leaving no stale
+seller influence. The resulting probabilities sum outcome contributions and
+normalize them to `1e18`, falling back to equal weights when there is no
+participation. This signal freezes when trading closes and never changes shares,
+quotes, collateral, cancellation refunds, or redemption payouts.
+
+The version-aware frontend discovers V4 factories alongside V1–V3, lets creators
+choose one of the four enabled topics, supports both collateral modes and the
+inherited order book, and labels the reputation-weighted forecast separately
+from the collateral-derived market probability. Connected participants can view
+their topic score and evidence state and permissionlessly finalize their own
+eligible observation after resolution. The verified Sepolia deployment uses
+factory `0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2`, registry
+`0x9999aCa3215a4E3a3E196c875f557FF389e325Fa`, and kSGD token
+`0x5238813439963FdafeF1A5eb18C722CD8De72140`; configure the factory through
+`NEXT_PUBLIC_V4_FACTORY_ADDRESS` while retaining every V1–V3 factory.
+
+The initial topics are politics, sports, economics, and technology. Reproduce the
+required read-only deployment preflight with:
+
+```bash
+bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"
+```
+
+The command intentionally omits `--broadcast`. The public V4 deployment and live
+test are complete; any additional deployment is a distinct operation and still
+requires explicit authorization and a maximum Sepolia ETH spend before adding
+`--broadcast`.
+
+Use dedicated Sepolia-only wallets. Never use or commit a wallet that controls real assets. `SEPOLIA_RPC_URL` and the role-specific `*_PRIVATE_KEY` variables are consumed only by deployment and live-test tooling; browser-accessible configuration must use the `NEXT_PUBLIC_` variables. `NEXT_PUBLIC_SEPOLIA_RPC_URL` is optional and must only contain a credential-free public endpoint because Next.js embeds it in browser code.
+
+### Local-only V4 validation
+
+V4 can be validated without an RPC endpoint, private key, test ETH, or deployment.
+The Foundry tests run against an in-process EVM and cover topic isolation and
+administration, reputation bounds and evidence caps, native and token settlement,
+disabled topics, fee-on-transfer rejection, signal freezing, secondary-transfer
+rounding, and fuzzed influence conservation:
+
+```bash
+npm ci
+npm run contracts:compile
+npm run contracts:test -- --match-path test/PredictionMarketV4.t.sol
+npm run contracts:test -- --match-path test/PredictionMarketV4Local.t.sol
+```
+
+`PredictionMarketV4Local.t.sol` runs the preserved order validation, self-fill
+rejection, post-close escrow recovery, failed pull-payment restoration, and both
+native and token resolution/cancellation paths directly against the V4 contracts.
+The unfiltered contract command below additionally keeps every historical version's
+own regression suite green; it is not a substitute for those V4-specific ports.
+Run both contract layers and the frontend validation before considering V4 locally
+releasable:
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm run test
+npm run contracts:test
+npm run build
+```
+
+These commands must not use `SEPOLIA_RPC_URL` or `--broadcast`. A developer who
+needs a multi-transaction node smoke test may separately deploy to a disposable
+localhost Anvil chain (chain ID `31337`) using only Anvil's generated accounts;
+that smoke test is optional and does not replace the deterministic Foundry suite.
