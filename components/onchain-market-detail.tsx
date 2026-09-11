@@ -680,10 +680,7 @@ export function OnchainMarketDetail({
               Number((probabilities?.[index] ?? 0n) / 10n ** 14n) / 100;
             return (
               <div className="chartRow resultRow" key={name}>
-                <b className="resultLabel">
-                  <span className={`dot d${index}`} />
-                  {name}
-                </b>
+                <b className="resultLabel">{name}</b>
                 <div className="bar">
                   <i
                     className={name.toLowerCase() === "no" ? "noOutcome" : ""}

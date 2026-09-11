@@ -675,7 +675,7 @@ fieldset {
     font-size: 34px;
   }
   .resultRow {
-    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) 180px;
+    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) minmax(0, 180px);
     column-gap: 8px;
   }
 }

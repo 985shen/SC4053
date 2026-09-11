@@ -377,6 +377,7 @@ describe("OnchainMarketDetail settlement", () => {
     const forecastRows = forecast.querySelectorAll(".chartRow.resultRow");
     expect(outcomeRows).toHaveLength(2);
     expect(forecastRows).toHaveLength(2);
+    expect(outcomes.querySelector(".dot")).not.toBeInTheDocument();
     expect(forecastRows[0]).toHaveTextContent("Yes60.00%");
     expect(outcomeRows[0]?.querySelector(".bar i")).not.toHaveClass(
       "noOutcome",
