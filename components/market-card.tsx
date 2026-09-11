@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMarketDateTime } from "@/lib/date-time";
 import type { Market } from "@/lib/markets";
 export function MarketCard({ market }: { market: Market }) {
   return (
@@ -11,25 +12,25 @@ export function MarketCard({ market }: { market: Market }) {
       </div>
       <h3>{market.title}</h3>
       <div className="outcomes">
-        {market.outcomes.map((o, i) => (
-          <div className="outcome" key={o.name}>
-            <div>
-              <span className={`dot d${i}`} />
-              {o.name}
+        {market.outcomes.map((o) => (
+          <div className="chartRow resultRow cardResultRow" key={o.name}>
+            <b className="resultLabel">{o.name}</b>
+            <div className="bar">
+              <i
+                className={o.name.toLowerCase() === "no" ? "noOutcome" : ""}
+                style={{ width: `${o.probability}%` }}
+              />
             </div>
             <strong>{o.probability}%</strong>
-            <div className="bar">
-              <i style={{ width: `${o.probability}%` }} />
-            </div>
           </div>
         ))}
       </div>
       <div className="meta">
         <span>
-          Trading closes<strong>{market.closes}</strong>
+          Trading closes<strong>{formatMarketDateTime(market.closes)}</strong>
         </span>
         <span>
-          Resolves<strong>{market.resolves}</strong>
+          Resolves<strong>{formatMarketDateTime(market.resolves)}</strong>
         </span>
       </div>
     </Link>

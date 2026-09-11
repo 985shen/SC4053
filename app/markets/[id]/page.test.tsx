@@ -48,4 +48,13 @@ describe("Market detail routing", () => {
       await screen.findByText(`On-chain market ${address}`),
     ).toBeInTheDocument();
   });
+
+  it("formats demo-market dates with midnight times", async () => {
+    await renderDetail("1");
+
+    expect(
+      await screen.findByText("1 Dec 2027 12:00:00 AM"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 Jan 2028 12:00:00 AM")).toBeInTheDocument();
+  });
 });

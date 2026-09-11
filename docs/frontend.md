@@ -47,7 +47,8 @@ collateral-derived probabilities, deadlines, collateral, and bet count. Detail
 pages show volume, wallet positions, and purchase history reconstructed from
 bounded `SharesBought` log scans. V2–V7 pages also show escrowed shares and
 reconstruct sell orders from public events before confirming their current
-contract state.
+contract state. Live and demo market deadlines use the same UTC date-time format,
+`D Mon YYYY h:mm:ss AM/PM`; demo fixtures explicitly use `12:00:00 AM`.
 
 V3 and V4 support native ETH and allowlisted ERC-20 collateral with the market's
 stored symbol and decimals. V4 additionally displays the immutable topic and the

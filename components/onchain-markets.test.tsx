@@ -172,10 +172,19 @@ describe("OnchainMarkets read states", () => {
   it("shows status, probabilities, resolution date, and bet count", () => {
     render(<OnchainMarkets filter="Open" />);
 
+    const resultRows = document.querySelectorAll(
+      ".card .chartRow.resultRow.cardResultRow",
+    );
+    expect(resultRows).toHaveLength(4);
+    expect(document.querySelector(".card .dot")).not.toBeInTheDocument();
+    expect(resultRows[0]?.querySelector(".bar i")).not.toHaveClass("noOutcome");
+    expect(resultRows[1]?.querySelector(".bar i")).toHaveClass("noOutcome");
     expect(screen.getAllByText("Open")).toHaveLength(2);
     expect(screen.getByText("60.00%")).toBeInTheDocument();
     expect(screen.getByText("40.00%")).toBeInTheDocument();
     expect(screen.getAllByText("Resolves")).toHaveLength(2);
+    expect(screen.getAllByText("18 May 2033 3:33:20 AM")).toHaveLength(2);
+    expect(screen.getAllByText("18 Jul 2036 1:20:00 PM")).toHaveLength(2);
     expect(screen.getAllByText("Bets")).toHaveLength(2);
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Will this also load?")).toBeInTheDocument();

@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import { isAddress, parseEther } from "viem";
 import { WalletButton } from "@/components/wallet-button";
 import { OnchainMarketDetail } from "@/components/onchain-market-detail";
+import { formatMarketDateTime } from "@/lib/date-time";
 import { markets } from "@/lib/markets";
 
 const emptySearchParams: Promise<{ version?: string }> = Promise.resolve({});
@@ -78,11 +79,11 @@ export default function Detail({
             <div className="info">
               <div>
                 <span>Trading closes</span>
-                <b>{market.closes}</b>
+                <b>{formatMarketDateTime(market.closes)}</b>
               </div>
               <div>
                 <span>Resolution date</span>
-                <b>{market.resolves}</b>
+                <b>{formatMarketDateTime(market.resolves)}</b>
               </div>
               <div>
                 <span>Arbitrator</span>

@@ -17,20 +17,28 @@ describe("MarketCard", () => {
             { name: "No", probability: 35 },
           ],
           volume: "1.25 ETH",
-          closes: "Aug 20, 2026",
-          resolves: "Aug 21, 2026",
+          closes: "2026-08-20T00:00:00.000Z",
+          resolves: "2026-08-21T00:00:00.000Z",
           arbitrator: "0x123…456",
           status: "Open",
         }}
       />,
     );
 
+    const resultRows = document.querySelectorAll(
+      ".card .chartRow.resultRow.cardResultRow",
+    );
+    expect(resultRows).toHaveLength(2);
+    expect(document.querySelector(".card .dot")).not.toBeInTheDocument();
+    expect(resultRows[0]?.querySelector(".bar i")).not.toHaveClass("noOutcome");
+    expect(resultRows[1]?.querySelector(".bar i")).toHaveClass("noOutcome");
     expect(screen.getByRole("link")).toHaveAttribute("href", "/markets/42");
     expect(
       screen.getByText("Will the demonstration succeed?"),
     ).toBeInTheDocument();
     expect(screen.getByText("65%")).toBeInTheDocument();
     expect(screen.getByText("35%")).toBeInTheDocument();
-    expect(screen.getByText("Aug 21, 2026")).toBeInTheDocument();
+    expect(screen.getByText("20 Aug 2026 12:00:00 AM")).toBeInTheDocument();
+    expect(screen.getByText("21 Aug 2026 12:00:00 AM")).toBeInTheDocument();
   });
 });

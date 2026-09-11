@@ -263,10 +263,9 @@ h3 {
   line-height: 1.4;
   margin: 23px 0;
 }
-.outcome {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 7px;
+.resultRow.cardResultRow {
+  grid-template-columns: 76px minmax(0, 1fr) minmax(52px, auto);
+  column-gap: 8px;
   font-size: 13px;
   margin: 13px 0;
 }

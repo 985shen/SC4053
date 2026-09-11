@@ -19,6 +19,7 @@ import {
 } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { sepolia } from "wagmi/chains";
+import { formatMarketDateTime } from "@/lib/date-time";
 import {
   erc20Abi,
   marketAbi,
@@ -863,16 +864,14 @@ export function OnchainMarketDetail({
           <div>
             <span>Trading closes</span>
             <b>
-              {closeTime
-                ? new Date(Number(closeTime) * 1000).toLocaleString()
-                : "—"}
+              {closeTime ? formatMarketDateTime(Number(closeTime) * 1000) : "—"}
             </b>
           </div>
           <div>
             <span>Resolution date</span>
             <b>
               {resolutionTime
-                ? new Date(Number(resolutionTime) * 1000).toLocaleString()
+                ? formatMarketDateTime(Number(resolutionTime) * 1000)
                 : "—"}
             </b>
           </div>

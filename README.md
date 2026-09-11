@@ -6,6 +6,8 @@ V7 corrected nested V4-to-V5 credential inheritance, retains the accelerated
 ten-minute lifecycle, and completed its three-market Sepolia matrix with zero
 remaining collateral. V1.1–V6 are retained as immutable historical deployments;
 their version-specific results are recorded in the deployment reports.
+Market listings and detail pages present deadlines consistently in UTC as
+`D Mon YYYY h:mm:ss AM/PM`.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 

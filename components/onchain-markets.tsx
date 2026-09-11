@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useReadContracts } from "wagmi";
 import { useEffect, useMemo, useState } from "react";
 import { formatEther, formatUnits, zeroAddress } from "viem";
+import { formatMarketDateTime } from "@/lib/date-time";
 import {
   configuredFactories,
   erc20Abi,
@@ -360,15 +361,20 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                     Number((probabilities?.[outcomeIndex] ?? 0n) / 10n ** 14n) /
                     100;
                   return (
-                    <div className="outcome" key={name}>
-                      <div>
-                        <span className={`dot d${outcomeIndex}`} />
-                        {name}
+                    <div
+                      className="chartRow resultRow cardResultRow"
+                      key={name}
+                    >
+                      <b className="resultLabel">{name}</b>
+                      <div className="bar">
+                        <i
+                          className={
+                            name.toLowerCase() === "no" ? "noOutcome" : ""
+                          }
+                          style={{ width: `${probability}%` }}
+                        />
                       </div>
                       <strong>{probability.toFixed(2)}%</strong>
-                      <div className="bar">
-                        <i style={{ width: `${probability}%` }} />
-                      </div>
                     </div>
                   );
                 }) ?? <p>Loading outcomes…</p>}
@@ -378,7 +384,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                   Trading closes
                   <strong>
                     {closeTime
-                      ? new Date(Number(closeTime) * 1000).toLocaleString()
+                      ? formatMarketDateTime(Number(closeTime) * 1000)
                       : "—"}
                   </strong>
                 </span>
@@ -386,7 +392,7 @@ export function OnchainMarkets({ filter = "All" }: { filter?: string }) {
                   Resolves
                   <strong>
                     {resolutionTime
-                      ? new Date(Number(resolutionTime) * 1000).toLocaleString()
+                      ? formatMarketDateTime(Number(resolutionTime) * 1000)
                       : "—"}
                   </strong>
                 </span>
