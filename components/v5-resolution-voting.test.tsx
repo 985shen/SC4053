@@ -110,14 +110,15 @@ afterEach(() => {
 });
 
 describe("V5ResolutionVoting", () => {
-  it("uses a dedicated layout for labels and large vote weights", () => {
+  it("uses the shared result layout for labels and large vote weights", () => {
     renderVoting(1, "v7");
 
     const voting = screen.getByLabelText(
       "Reputation-weighted resolution voting",
     );
-    const rows = voting.querySelectorAll(".chartRow.voteWeightRow");
+    const rows = voting.querySelectorAll(".chartRow.resultRow");
     expect(rows).toHaveLength(2);
+    expect(rows[0]?.children).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("Yes1300000000000");
     expect(rows[1]).toHaveTextContent("No0");
   });
