@@ -47,6 +47,13 @@ scope is cumulative even though deployments and liabilities remain separate:
 - **V4:** all V3 functionality plus topic reputation and reputation-weighted
   signals.
 - **V5:** all V4 functionality plus reputation-weighted resolution voting.
+- **V6:** all V5 functionality with ten-minute commit, reveal, dispute, and
+  cancellation-grace periods. Its immutable Sepolia deployment is disabled
+  because its registry reads V5's raw reputation mapping instead of the
+  legacy-aware accessor.
+- **V7:** all V6 functionality with corrected transitive credential lookup
+  through V5's `reputationOf` accessor. It is the active baseline for new
+  demonstrations, market creation, and live testing.
 
 Every new implementation must rerun the preceding version's behavioral and
 safety test matrix in addition to tests for its new requirement. Removing prior
@@ -450,6 +457,29 @@ V6 remains disabled and must not be redeployed with different semantics under
 the same version. V7 is its separately versioned correction and the active
 validated baseline. Historical V1.1–V6 state remains accessible without being
 migrated or reinterpreted.
+
+### V7 — active validated Sepolia baseline
+
+V7 preserves V6's V5-compatible financial, collateral, order-book,
+forecasting, reputation, and voting behavior, including its four ten-minute
+lifecycle periods. Its separately deployed registry corrects V6's nested
+credential lookup by calling V5's legacy-aware `reputationOf` accessor, which
+exposes credentials inherited from V4 without modifying or migrating V4, V5,
+or V6 state.
+
+V7 was deployed to Sepolia from commit
+`5a5bbf727673fad40bef0cb2df9a60a859fedffd`. Its accelerated three-market live
+matrix completed an undisputed native-ETH resolution, a disputed kSGD
+resolution decided by the named arbitrator, and a permissionless cancellation
+after a stalled vote. The workflow also covered opposing primary purchases, a
+partial secondary sale, seller-proceeds withdrawal, commit-reveal voting,
+reputation finalization, participant claims, and creator remainders.
+
+Final reads showed two Resolved markets and one Cancelled market, zero residual
+ETH and V7 kSGD collateral, and no unclaimed creator remainder. V7 is therefore
+the active baseline for new demonstrations, market creation, and live testing;
+V1.1–V6 remain immutable and available only for version-aware historical access
+and settlement.
 
 ## Security and environment
 
