@@ -30,6 +30,35 @@ Setup created all three V7 markets, made opposing purchases, completed a partial
 
 All applicable voter claims, reputation finalizations, and creator remainders succeeded through pull payments. Final reads returned `Resolved`, `Resolved`, and `Cancelled`; every market held zero ETH and zero V7 kSGD, and every creator remainder was claimed. Read-only repeat simulations for both participants' claims and all three creator claims reverted.
 
+## Frontend evidence
+
+The locally hosted frontend was configured with only the V7 factory and a
+credential-free Sepolia RPC endpoint. The market listing discovered all three
+settled V7 markets and labelled their final states and collateral correctly.
+
+![Kronosight market listing showing the two resolved V7 markets and the cancelled V7 market](../screenshots/v7-market-listing.png)
+
+The creation form selected V7 for new markets and exposed its topic, collateral,
+liquidity, deadline, resolution, and arbitrator fields.
+
+![Kronosight V7 market creation form](../screenshots/v7-creation-form.png)
+
+The three detail pages rendered the independently settled undisputed,
+disputed-token, and stalled-vote cancellation paths from their live Sepolia
+contracts.
+
+### Undisputed native-ETH resolution
+
+![Resolved V7 native-ETH market showing the undisputed vote result](../screenshots/v7-undisputed-native-market.png)
+
+### Disputed kSGD resolution
+
+![Resolved V7 kSGD market showing the disputed vote result](../screenshots/v7-disputed-ksgd-market.png)
+
+### Stalled-vote cancellation
+
+![Cancelled V7 native-ETH market showing the zero-quorum stalled vote](../screenshots/v7-stalled-cancellation-market.png)
+
 ## Spend reconciliation
 
 Across deployment, setup, commit, reveal, tally/dispute, and settlement, 24,728,797 gas cost `0.029857656579567408` ETH. Gross native collateral, purchases, and the secondary payment totaled `0.000420833333333333` ETH. Conservative aggregate spend without netting returned collateral was `0.030278489912900741` ETH, below the authorized `0.15` ETH maximum.
