@@ -11,7 +11,7 @@ The immutable V1.1 contracts from source commit `6f817ad4ab1bfe45a4301e1fd2077b2
 - Resolved happy-path market: [`0x6315051406ED1980031bFa08e2502bB217164994`](https://sepolia.etherscan.io/address/0x6315051406ED1980031bFa08e2502bB217164994)
 - Historical cancellation-path market: [`0x2d2117CacB8223fF3a0780D320Ef6E4687B26dE7`](https://sepolia.etherscan.io/address/0x2d2117CacB8223fF3a0780D320Ef6E4687B26dE7)
 
-![Locally hosted Kronosight frontend in its safe demo-catalog mode](../sepolia-deployment.png)
+![Locally hosted Kronosight frontend in its safe demo-catalog mode](../screenshots/v1-sepolia-deployment.png)
 
 The factory deployment receipt succeeded in block `11626065`. Its address contains 8,648 bytes of runtime code, and ABI-compatible `marketCount()` and `allMarkets()` calls returned the two expected markets after creation. Explorer source-code verification has not been submitted.
 
