@@ -750,7 +750,7 @@ export function OnchainMarketDetail({
                 const probability =
                   Number(weightedProbabilities[index] / 10n ** 14n) / 100;
                 return (
-                  <div className="chartRow" key={name}>
+                  <div className="chartRow forecastRow" key={name}>
                     <b>{name}</b>
                     <div className="bar">
                       <i style={{ width: `${probability}%` }} />
