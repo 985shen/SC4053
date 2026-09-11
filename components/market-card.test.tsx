@@ -25,6 +25,13 @@ describe("MarketCard", () => {
       />,
     );
 
+    const resultRows = document.querySelectorAll(
+      ".card .chartRow.resultRow.cardResultRow",
+    );
+    expect(resultRows).toHaveLength(2);
+    expect(document.querySelector(".card .dot")).not.toBeInTheDocument();
+    expect(resultRows[0]?.querySelector(".bar i")).not.toHaveClass("noOutcome");
+    expect(resultRows[1]?.querySelector(".bar i")).toHaveClass("noOutcome");
     expect(screen.getByRole("link")).toHaveAttribute("href", "/markets/42");
     expect(
       screen.getByText("Will the demonstration succeed?"),

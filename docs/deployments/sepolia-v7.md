@@ -34,7 +34,9 @@ All applicable voter claims, reputation finalizations, and creator remainders su
 
 The locally hosted frontend was configured with only the V7 factory and a
 credential-free Sepolia RPC endpoint. The market listing discovered all three
-settled V7 markets and labelled their final states and collateral correctly.
+settled V7 markets and labelled their final states and collateral correctly. Its
+outcome rows use the same label/bar/value template and green Yes/red No colors
+as the detail pages.
 
 ![Kronosight market listing showing the two resolved V7 markets and the cancelled V7 market](../screenshots/v7-market-listing.png)
 
