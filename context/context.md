@@ -1,29 +1,19 @@
 # Kronosight — Compact AI-Agent Handoff
 
-## Project status and current objective
+## Project status and active baseline
 
 Kronosight is an unaudited, Sepolia-only prediction-market project built with
 Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
 Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
 only and must never be treated as production- or mainnet-ready.
 
-V1.1 implements Requirements 1 and 2 with a seven-day cancellation grace period.
-V1.2 preserves those features with a one-hour grace period. Both are deployed on
-Sepolia. V1.2 completed the public cancellation and pull-payment workflow, and
-the evidence is documented in `README.md`.
-
-The V1-family, V2, V3, and V4 live-testing milestones are complete. Requirement 5
-has been redefined from reputation-weighted forecasting to reputation-weighted
-resolution voting, which deployed V4 does not satisfy. V5 is deployed and its
-multi-day public validation remains an independently tracked deployment
-obligation. V6 local tests passed, but its Sepolia test exposed a nested-legacy
-credential defect: V6 reads V5 raw reputation rather than V5's legacy-aware
-view. The three V6 markets were cancelled and fully settled. **V7 deployment and live validation are complete.** V7 uses V5 `reputationOf`
-for transitive credentials, retains V6's ten-minute periods, and completed all
-three Sepolia paths with zero remaining market collateral. Preserve every deployment as an immutable, supported version. The V1.1
-cancellation market remains an active liability that must be settled after
-September 10, 2026 10:49:24 UTC; it
-does not block later versions but must not be abandoned:
+**V7 is the active baseline for new demonstrations, market creation, and live
+testing.** It uses V5 `reputationOf` for transitive credentials, retains V6's
+ten-minute periods, and completed all three Sepolia paths with zero remaining
+market collateral. V1.1–V6 are immutable historical deployments retained for
+compatibility, auditability, and access to existing market state. Their
+version-specific outcomes belong in the deployment reports and are not the
+project's current validation objective:
 
 1. **V2 (complete, V1.2 + Requirement 3):** holders can exit positions before
    trading closes through a fully on-chain peer-to-peer order book.
@@ -32,7 +22,7 @@ does not block later versions but must not be abandoned:
 3. **V4 (complete historical milestone):** topic-specific forecasting
    reputations and an outcome signal derived from reputation-weighted bets. This
    is not the revised Requirement 5.
-4. **V5 (deployed candidate, revised Requirement 5):** reputation-weighted
+4. **V5 (historical deployed candidate):** reputation-weighted
    commit-reveal voting determines market resolution, subject to quorum,
    individual influence limits, disputes, and a cancellation fallback.
 5. **V6 (failed immutable deployment):** preserves V5 behavior with ten-minute
@@ -40,7 +30,7 @@ does not block later versions but must not be abandoned:
    legacy-aware accessor. The live vote could not start; all three markets were
    cancelled and fully settled. Any correction must use a separately versioned
    successor.
-6. **V7 (deployed and live-tested):** preserves the accelerated periods, reads
+6. **V7 (active, deployed, and live-tested):** preserves the accelerated periods, reads
    V5 through `reputationOf`, and completed native resolution, disputed token
    resolution, and stalled-vote cancellation with every liability settled.
 
@@ -116,11 +106,9 @@ period. Its accelerated cancellation test completed on September 4, 2026.
   deadline enforcement, authorization failures, resolution, pull claims,
   repeat-claim rejection, event history, and locally hosted frontend discovery.
 - The V1.1 market's immutable seven-day cancellation delay remains unchanged.
-  After September 10, 2026 10:49:24 UTC, cancel that market, have both
-  participants pull their refunds, have the creator pull the remainder, confirm
-  repeat claims fail, and add every public transaction to `README.md`. Those
-  liabilities remain outstanding even though the V1.2 one-hour market is
-  now the evidence used to complete the V1-family live-testing milestone.
+  Its deployment report preserves the last verified state of the historical
+  cancellation-path market. V1.2's completed one-hour cancellation flow is the
+  evidence used for the V1-family live-testing milestone.
 - Initial deployment and lifecycle activity charged approximately 0.007519
   Sepolia ETH in gas plus sent collateral, within the authorized 0.025 ETH cap.
 
@@ -444,9 +432,9 @@ secrecy, quorum, and individual cap mitigate low-cost Sybil identities, copying,
 front-running, and whale dominance but cannot prove one-human-one-account. V5
 was deployed to Sepolia from commit
 `dede8737d61df81ae5a6fe0cb211a12de260edef`. Its three live-test markets were
-created on September 8, 2026, and the multi-day voting and settlement matrix is
-in progress. V5 must remain disabled by default until that matrix and the
-frontend smoke test are complete.
+created on September 8, 2026, but their multi-day voting windows expired before
+the matrix completed. V5 is retained for historical inspection and is not the
+default for new creation; V7 supersedes it as the validated voting baseline.
 
 ### V6 — failed immutable Sepolia deployment
 
@@ -459,10 +447,9 @@ participant and creator liability was pulled, and final collateral balances are
 zero.
 
 V6 remains disabled and must not be redeployed with different semantics under
-the same version. A correction requires a separately versioned successor,
-nested-legacy regression coverage, a new read-only preflight, explicit
-authorization, and a maximum aggregate Sepolia-ETH spend. This does not replace
-the obligation to finish or document outstanding V1.1 or V5 public liabilities.
+the same version. V7 is its separately versioned correction and the active
+validated baseline. Historical V1.1–V6 state remains accessible without being
+migrated or reinterpreted.
 
 ## Security and environment
 

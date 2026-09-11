@@ -83,8 +83,10 @@ to version control.
 - No Sepolia preflight or live transaction was performed.
 - The contracts remain unaudited.
 - The npm dependency audit findings remain open.
-- V5 must remain disabled by default pending independent review, an explicitly
-  authorized capped-spend Sepolia deployment, and live voting validation.
+- V5 is retained for historical inspection and is not the default for new
+  creation. Its Sepolia voting matrix did not complete before the market windows
+  expired; V7 is the active, live-validated successor.
 
-**Decision:** the V5 candidate passes the expanded local validation suite, but
-is not approved for production or public deployment.
+**Decision:** the V5 candidate passed its expanded local validation suite but is
+now historical. V7 is the active Sepolia demonstration baseline; neither version
+is approved for production use.

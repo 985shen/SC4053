@@ -2,22 +2,22 @@
 
 [Back to the project README](../../README.md)
 
-These reports preserve public deployment metadata, lifecycle results, spend accounting, screenshots, and transaction manifests for each independently deployed Kronosight version.
+V7 is the active baseline for new demonstrations, market creation, and live
+testing. These reports preserve public deployment metadata, lifecycle results,
+spend accounting, screenshots, and transaction manifests for each independently
+deployed Kronosight version.
 
+- [V7 — active baseline](sepolia-v7.md)
 - [V1.1 and V1.2](sepolia-v1.md)
 - [V2](sepolia-v2.md)
 - [V3](sepolia-v3.md)
 - [V4](sepolia-v4.md)
 - [V5](sepolia-v5.md)
+- [V6](sepolia-v6.md)
 
-V5 reputation-weighted resolution voting is deployed on Sepolia, with its live
-voting matrix still pending. See the [V5 deployment report](sepolia-v5.md) and
-the expanded [local validation report](../testing/v5-local.md). The deployment
-does not make V5 production-ready, and its report does not yet claim a completed
-public-network lifecycle test.
+V5's historical multi-day voting matrix did not complete before its market
+windows expired. See the [V5 deployment report](sepolia-v5.md) and expanded
+[local validation report](../testing/v5-local.md). V7 supersedes V5 for current
+live testing.
 
 The contracts are unaudited and intended only for Sepolia demonstration. Never use deployment wallets that hold real assets.
-
-- [V6 Sepolia deployment and accelerated live test](sepolia-v6.md)
-
-- [V7 Sepolia deployment and accelerated live test](sepolia-v7.md)
