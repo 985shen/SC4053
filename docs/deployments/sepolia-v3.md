@@ -13,9 +13,9 @@ V3 source commit `34f51b699d836797b07a12e51ff06cab5a262f47` was deployed and exe
 
 Configure `NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64` while retaining the V1-family and V2 factory settings. The locally hosted frontend discovered all versions, displayed both V3 collateral modes, reconstructed their event history, and rendered six-decimal kSGD amounts. The live check also exposed and fixed a client-side BigInt query-key serialization error on market detail pages.
 
-![Kronosight frontend discovering the settled V3 markets alongside all earlier versions](../v3-sepolia-live.png)
+![Kronosight frontend discovering the settled V3 markets alongside all earlier versions](../screenshots/v3-sepolia-live.png)
 
-![Settled V3 kSGD cancellation market with token-formatted history](../v3-sepolia-token-market.png)
+![Settled V3 kSGD cancellation market with token-formatted history](../screenshots/v3-sepolia-token-market.png)
 
 <details>
 <summary>Complete V3 public transaction manifest (39 successful transactions)</summary>
@@ -51,7 +51,7 @@ V3 factory for initial liquidity; buyers approve the market for purchases and
 order fills. Deploy only after a read-only preflight and explicit Sepolia-ETH
 spending authorization:
 
-![Kronosight V3 market creation with per-market collateral selection](../v3-create-ui.png)
+![Kronosight V3 market creation with per-market collateral selection](../screenshots/v3-create-ui.png)
 
 ```bash
 bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
