@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMarketDateTime } from "@/lib/date-time";
 import type { Market } from "@/lib/markets";
 export function MarketCard({ market }: { market: Market }) {
   return (
@@ -26,10 +27,10 @@ export function MarketCard({ market }: { market: Market }) {
       </div>
       <div className="meta">
         <span>
-          Trading closes<strong>{market.closes}</strong>
+          Trading closes<strong>{formatMarketDateTime(market.closes)}</strong>
         </span>
         <span>
-          Resolves<strong>{market.resolves}</strong>
+          Resolves<strong>{formatMarketDateTime(market.resolves)}</strong>
         </span>
       </div>
     </Link>

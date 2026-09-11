@@ -264,7 +264,7 @@ h3 {
   margin: 23px 0;
 }
 .resultRow.cardResultRow {
-  grid-template-columns: minmax(60px, auto) minmax(0, 1fr) minmax(52px, auto);
+  grid-template-columns: 76px minmax(0, 1fr) minmax(52px, auto);
   column-gap: 8px;
   font-size: 13px;
   margin: 13px 0;

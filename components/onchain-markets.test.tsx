@@ -183,6 +183,8 @@ describe("OnchainMarkets read states", () => {
     expect(screen.getByText("60.00%")).toBeInTheDocument();
     expect(screen.getByText("40.00%")).toBeInTheDocument();
     expect(screen.getAllByText("Resolves")).toHaveLength(2);
+    expect(screen.getAllByText("18 May 2033 3:33:20 AM")).toHaveLength(2);
+    expect(screen.getAllByText("18 Jul 2036 1:20:00 PM")).toHaveLength(2);
     expect(screen.getAllByText("Bets")).toHaveLength(2);
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Will this also load?")).toBeInTheDocument();
