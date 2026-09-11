@@ -43,6 +43,7 @@ V5_REPUTATION_REGISTRY=0xC0D159E4deB11175d78B5D4303F87CD2C2D38085
 
 - [Cursor Cloud Agent setup](docs/cursor-cloud-agent.md)
 - [Frontend behavior and configuration](docs/frontend.md)
+- [Cumulative version policy](docs/cumulative-version-policy.md)
 - [Historical Sepolia deployment reports](docs/deployments/README.md)
 
 ## Repository branch policy
@@ -104,18 +105,6 @@ npm run build
 7. Leave the V7 provisional result undisputed for ten minutes and finalize it permissionlessly, or have a revealing voter dispute it during that window and let the independent arbitrator select the final outcome. If voting stalls, permissionless cancellation becomes available after the commit, reveal, dispute, and ten-minute grace periods.
 8. After resolution, finalize eligible topic-reputation observations, claim winner payouts, withdraw seller proceeds, and claim the creator remainder through separate pull-payment actions. On cancellation, claim holder refunds and creator remainder separately.
 9. Record public factory, registry, token, market, and transaction links from Sepolia Etherscan. Never reuse real-value wallets or expose authenticated RPC credentials.
-
-## Cumulative version policy
-
-Kronosight versions are cumulative product baselines, not mutable upgrades: **V1.2 = A**, **V2 = A + B**, **V3 = A + B + C**, **V4 = A + B + C + the original forecasting interpretation**, and **V5 = V4 + the revised voting requirement**. Every new version preserves the preceding financial and safety behavior. Separate immutable deployments remain necessary for rollback and liability isolation; cumulative functionality does not permit moving positions or collateral between versions.
-
-- V1.1 and V1.2 provide the native-ETH primary market, with seven-day and one-hour cancellation grace periods respectively. V1.2 is the V1-family baseline carried into V2.
-- V2 retains all V1.2 behavior and adds the sell-only peer-to-peer order book.
-- V3 retains native-ETH markets and the complete V2 order book while adding supported ERC-20 collateral as an additional per-market option.
-- V4 retains every V3 market, trading, collateral, order-book, lifecycle, and settlement capability while adding topic-specific reputation and reputation-weighted signals.
-- V5 retains V4 and replaces direct normal resolution with reputation-weighted commit-reveal voting. V4 remains historical and must never be relabelled as satisfying the revised Requirement 5.
-
-A future version may remove prior behavior only through an explicit, separately approved requirement change with migration and fallback consequences documented before implementation. Its test suite must rerun the preceding version's behavioral matrix against the new implementation, plus tests for the new feature.
 
 ## Sepolia deployment reports
 
