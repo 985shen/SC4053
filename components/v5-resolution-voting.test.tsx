@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   commitment: `0x${"00".repeat(32)}`,
   revealed: false,
   receiptSuccess: false,
+  voteWeights: [1_300_000_000_000n, 0n],
 }));
 
 vi.mock("wagmi", () => ({
@@ -62,6 +63,12 @@ vi.mock("wagmi", () => ({
         refetch,
       };
     }
+    if (first === "outcomeVoteWeights") {
+      return {
+        data: state.voteWeights.map((result) => ({ result })),
+        refetch,
+      };
+    }
     return {
       data: contracts.map(() => ({ result: 0n })),
       refetch,
@@ -94,6 +101,7 @@ beforeEach(() => {
   state.commitment = `0x${"00".repeat(32)}`;
   state.revealed = false;
   state.receiptSuccess = false;
+  state.voteWeights = [1_300_000_000_000n, 0n];
 });
 
 afterEach(() => {
@@ -102,6 +110,18 @@ afterEach(() => {
 });
 
 describe("V5ResolutionVoting", () => {
+  it("uses a dedicated layout for labels and large vote weights", () => {
+    renderVoting(1, "v7");
+
+    const voting = screen.getByLabelText(
+      "Reputation-weighted resolution voting",
+    );
+    const rows = voting.querySelectorAll(".chartRow.voteWeightRow");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Yes1300000000000");
+    expect(rows[1]).toHaveTextContent("No0");
+  });
+
   it("selects the independently versioned ABI for each market", () => {
     const v5 = renderVoting();
     fireEvent.change(screen.getByLabelText(/Private vote salt/), {

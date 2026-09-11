@@ -45,7 +45,8 @@ liquidity, deadline, resolution, and arbitrator fields.
 
 The three detail pages rendered the independently settled undisputed,
 disputed-token, and stalled-vote cancellation paths from their live Sepolia
-contracts.
+contracts. Dedicated responsive rows keep each forecast bar and resolution-vote
+weight separated from its outcome label at desktop and mobile widths.
 
 ### Undisputed native-ETH resolution
 

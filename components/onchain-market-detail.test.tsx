@@ -365,6 +365,19 @@ describe("OnchainMarketDetail settlement", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("uses the dedicated three-column layout for weighted forecast rows", () => {
+    mockState.version = 7n;
+    render(<OnchainMarketDetail address={market} />);
+
+    const forecast = screen.getByLabelText(
+      "Reputation-weighted forecast signal",
+    );
+    const rows = forecast.querySelectorAll(".chartRow.forecastRow");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Yes60.00%");
+    expect(rows[0]?.querySelector(".bar")).toBeInTheDocument();
+  });
+
   it("detects V6 and renders accelerated voting without arbitrator resolution", () => {
     mockState.version = 6n;
     mockState.status = 0;
