@@ -1,11 +1,11 @@
 # Kronosight Prediction Market
 
-Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. The deployed V4 baseline supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, and a reputation-weighted forecast signal. Requirement 5 has since been redefined as **reputation-weighted resolution voting**: the separately deployed V5 candidate adds an actual commit-reveal vote whose outcome resolves the market. V4 remains deployed and supported but does not satisfy the revised voting requirement. In V5–V7, reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
+Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. **V7 is the active baseline for new demonstrations, market creation, and live testing.** It supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, topic reputation, and reputation-weighted commit-reveal resolution voting. Reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
 
-**Current objective:** V7 deployment and its complete accelerated three-market
-Sepolia matrix are complete. V7 corrected nested V4-to-V5 credential inheritance,
-and all three live markets are fully settled with zero remaining collateral.
-Earlier deployments remain immutable and independently supported.
+V7 corrected nested V4-to-V5 credential inheritance, retains the accelerated
+ten-minute lifecycle, and completed its three-market Sepolia matrix with zero
+remaining collateral. V1.1–V6 are retained as immutable historical deployments;
+their version-specific results are recorded in the deployment reports.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
@@ -24,7 +24,6 @@ NEXT_PUBLIC_FACTORY_ADDRESS=0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144,0x3864F1C
 NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E
 NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64
 NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2
-NEXT_PUBLIC_V5_FACTORY_ADDRESS=0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204
 NEXT_PUBLIC_V6_FACTORY_ADDRESS=
 NEXT_PUBLIC_V7_FACTORY_ADDRESS=0xbF4aAeaAa4bc7c67365Da6E0deaF0580dba4f383
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
@@ -96,7 +95,7 @@ npm run build
 
 ## Demonstration sequence
 
-1. Configure the public V1.1–V5 and V7 factory addresses above, leave failed V6 empty unless performing historical inspection, start the app, connect a dedicated test wallet, and switch to Sepolia. Confirm that configured markets remain discoverable and version-labelled.
+1. Configure the V7 factory address above, start the app, connect a dedicated test wallet, and switch to Sepolia. Configure an earlier factory only when historical inspection is required; leave V6 empty for normal use.
 2. To demonstrate the revised requirement, use the configured V7 factory, choose Politics, Sports, Economics, or Technology, and create a market with two to eight unique outcomes, future close and resolution timestamps, an independent dispute arbitrator, and either test ETH or allowlisted V7 kSGD liquidity. Approve the V7 factory first when using kSGD.
 3. Open the V7 market from separate established-participant wallets. Request primary quotes, approve the market for token purchases when applicable, buy opposing outcomes, and confirm that shares, collateral-derived probabilities, and the separately labelled reputation-weighted forecast update.
 4. From a holder, create a fixed-price sell order that expires by `closeTime`; fill it partially or completely from another wallet, withdraw seller proceeds, and verify that shares and V7 net-exposure influence move to the buyer without creating new redemption liability.
@@ -120,8 +119,8 @@ Public addresses, lifecycle results, spend accounting, screenshots, and transact
 
 ## Known limitations
 
-Kronosight is an unaudited student-project MVP for Sepolia only. Deployed V1.1 and V1.2 markets have no selling or transferable shares; the separately versioned V2 adds only sell-side order-book transfers. V3 adds native-ETH and allowlisted ERC-20 collateral and is deployed separately on Sepolia. Deployed V1–V4 have no decentralized resolution vote. V4 topic reputation is only a forecasting signal and never changes financial payouts. The deployed V5 candidate adds voting but remains disabled by default pending live validation; it still relies on its named arbitrator for disputed results and does not establish real-world identity. The fixed-product, token-transfer, order-book, voting, and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+Kronosight is an unaudited student-project MVP for Sepolia only. V7 is the active demonstration baseline and remains dependent on its named arbitrator for disputed results; it does not establish real-world identity. Earlier versions expose only the capabilities documented in their deployment reports and are not recommended for new market creation. The fixed-product, token-transfer, order-book, voting, and long-running economic behavior require independent review before any use beyond a testnet demonstration.
 
 The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
 
-Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. V1.1 and V1.2 exclude selling shares, and V2 should be enabled only with its separately configured factory address. Deployed V1.1, V1.2, and V2 markets use ETH collateral; the separately deployed V3 adds allowlisted ERC-20 collateral. V1–V3 exclude reputation weighting; V4 adds a separate topic-weighted forecast signal; deployed V5 adds resolution voting with an arbitrated dispute fallback but remains disabled by default pending live validation. All versions exclude protocol fees.
+Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. Use V7 for new demonstrations and configure older factories only for historical inspection. All versions exclude protocol fees.

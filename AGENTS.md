@@ -1,20 +1,16 @@
 # Kronosight Prediction Market Agent Guide
 
 Kronosight is an unaudited, Sepolia-only prediction-market demonstration built
-with Next.js/strict TypeScript, wagmi/viem, and Solidity. V4 is the deployed
-product baseline: it preserves native ETH and allowlisted ERC-20
-collateral, the sell-only peer-to-peer order book, and pull settlement while
-adding topic-specific reputation and a separately displayed
-reputation-weighted forecast signal. Requirement 5 now means
-**reputation-weighted resolution voting**, which V4 does not provide; implement
-that revised requirement only in separately versioned V5 or later contracts.
-V6 accelerated V5's four lifecycle periods to ten minutes, but its immutable
-Sepolia deployment failed live voting because nested V4-to-V5 credentials were
-not visible. Its three markets are fully cancelled and settled. V7 is now deployed: it reads V5 through its legacy-aware accessor, retains the
-four ten-minute periods, and completed its full three-market live matrix with
-all liabilities settled. V1.1 through V6 remain immutable,
-supported deployments whose markets and liabilities must stay accessible and
-must never be reinterpreted or migrated.
+with Next.js/strict TypeScript, wagmi/viem, and Solidity. **V7 is the active
+baseline for new demonstrations, market creation, and live testing.** It
+preserves native ETH and allowlisted ERC-20 collateral, the sell-only
+peer-to-peer order book, pull settlement, topic reputation, and
+reputation-weighted resolution voting. V7 reads V5 through its legacy-aware
+accessor, retains the four ten-minute lifecycle periods introduced by V6, and
+completed its full three-market Sepolia matrix with zero residual collateral.
+V1.1 through V6 are immutable historical deployments retained for compatibility,
+auditability, and access to existing market state; never migrate or reinterpret
+their positions, collateral, or settlement state.
 
 ## Invariants
 

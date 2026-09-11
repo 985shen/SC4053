@@ -14,7 +14,7 @@ V5 source commit `dede8737d61df81ae5a6fe0cb211a12de260edef` was deployed to Sepo
 - Chain ID: `11155111`
 - Explorer source verification: not submitted.
 
-The read-only preflight estimated 10,391,385 gas and `0.02219960074143795` ETH. The successful deployment used 7,944,609 gas and cost `0.008870672642035533` Sepolia ETH. This amount counts toward the authorized aggregate cap of `0.15` Sepolia ETH, which also covers the Technology voter-qualification activity and the pending V5 live-test transactions.
+The read-only preflight estimated 10,391,385 gas and `0.02219960074143795` ETH. The successful deployment used 7,944,609 gas and cost `0.008870672642035533` Sepolia ETH. This amount counted toward the authorized aggregate cap of `0.15` Sepolia ETH, which also covered the Technology voter-qualification activity and V5 live-test transactions.
 
 ## Runtime verification
 
@@ -28,7 +28,7 @@ Read-only calls after deployment confirmed:
 - the deployed kSGD token uses six decimals, has a fixed supply of `1,000,000 kSGD`, and is enabled by the factory; and
 - `marketCount()` was zero immediately after deployment.
 
-The two intended Technology voters were checked directly against the V4 registry. Each has five resolved Technology forecasts and more than `5e18` normalized evidence, satisfying the inherited V5 reputation thresholds before acquiring V5 market exposure. Four additional qualification markets augmented the original Technology market, submitting 32 transactions that used 17,592,360 gas and cost `0.018665055192831857` Sepolia ETH. Together with deployment, tracked spend under the `0.15` ETH authorization is `0.027535727834867390` ETH, leaving `0.122464272165132610` ETH before the pending live matrix.
+The two intended Technology voters were checked directly against the V4 registry. Each has five resolved Technology forecasts and more than `5e18` normalized evidence, satisfying the inherited V5 reputation thresholds before acquiring V5 market exposure. Four additional qualification markets augmented the original Technology market, submitting 32 transactions that used 17,592,360 gas and cost `0.018665055192831857` Sepolia ETH. Together with deployment, tracked spend under the `0.15` ETH authorization was `0.027535727834867390` ETH before the live-matrix setup.
 
 ## Transaction manifest
 
@@ -48,7 +48,7 @@ All eleven deployment and configuration transactions succeeded in block `1165952
 | Configure registry        | [`0x2a314d…fcc1e2`](https://sepolia.etherscan.io/tx/0x2a314d370ff965e26e2a5547f1af888a07f45d0daa3fe6b1fa48897b9bfcc1e2) |
 | Enable kSGD               | [`0xddce22…0242a9`](https://sepolia.etherscan.io/tx/0xddce2286b3f07aa831e7c23d05ff4ce8626d28baddaa8babe3353b718a0242a9) |
 
-## Live validation in progress
+## Historical live-validation result
 
 The three live-test markets were created and funded on September 8, 2026 using
 the one-shot `LiveTestV5Setup` script:
@@ -72,12 +72,12 @@ Read-only post-setup checks found `marketCount() == 3`, `Open` status on each
 market, exact collateral of `0.0002 ETH`, `120 kSGD`, and `0.0002 ETH`, and zero
 pending seller proceeds after the native secondary fill and pull withdrawal.
 
-The remaining multi-day matrix must exercise an undisputed native-ETH vote, a
-disputed kSGD vote with arbitrator fallback, and permissionless cancellation of
-the stalled-vote market. Each market must settle through pull payments and
-finish with zero residual collateral and proceeds. Until that matrix and a
-frontend smoke test pass, V5 must not be enabled by default for general
-creation.
+The intended multi-day matrix was not completed before the voting windows
+expired. It was designed to exercise an undisputed native-ETH vote, a disputed
+kSGD vote with arbitrator fallback, and permissionless cancellation of the
+stalled-vote market. This incomplete run is retained as historical evidence;
+V7 completed the equivalent accelerated matrix and is the active baseline for
+new demonstrations and market creation.
 
 ## V5 reputation-weighted resolution voting
 
@@ -109,10 +109,10 @@ five prior resolved forecasts, and at least `5e18` normalized evidence in the
 market topic are eligible. Topic isolation,
 the evidence threshold, economic exposure, commit-reveal secrecy, quorum, and the
 20% individual cap raise the cost of Sybil and copying attacks; they do not prove
-one-human-one-account identity. V5 therefore remains an unaudited Sepolia-only
-candidate whose public live voting matrix is pending. Configure the deployed factory through
-`NEXT_PUBLIC_V5_FACTORY_ADDRESS`; when present, it becomes the default creation
-factory while every V1–V4 factory remains discoverable.
+one-human-one-account identity. V5 therefore remains an unaudited, historical
+Sepolia-only candidate whose public live voting matrix did not complete.
+Configure its deployed factory only for historical inspection; V7 is the default
+version for new creation.
 
 The V5 registry reads an account's existing score, evidence, and observation
 count from the immutable V4 registry until that account receives its first V5
@@ -125,6 +125,6 @@ The public V5 live-test setup created an undisputed native-ETH voting market at
 `0xCdAfe1db90100240b7Cd4246E8CF7dE86f7cF3E6`, a disputed kSGD voting market at
 `0x190df47Eb7Bc44D269cd32131F7e222770E0901F`, and a stalled-vote cancellation
 market at `0x06Ff9cd590e174b733CeB3D2b9E93EaB1Fb3381c`. The setup script is retained
-only as an auditable record and must not be broadcast again. Continue the
-multi-day lifecycle from those existing markets; see the deployment and live-validation sections above for timestamps, spending,
-and current status.
+only as an auditable record and must not be broadcast again. Their voting
+windows have expired; see the deployment and historical live-validation sections
+above for timestamps, spending, and the last recorded status.
