@@ -361,18 +361,21 @@ footer {
 .chartRow strong {
   text-align: right;
 }
-.forecastRow {
-  grid-template-columns: minmax(100px, auto) minmax(0, 1fr) minmax(64px, auto);
+.resultRow {
+  grid-template-columns: minmax(100px, auto) minmax(0, 1fr) 180px;
   column-gap: 16px;
 }
-.voteWeightRow {
-  grid-template-columns: minmax(100px, 1fr) minmax(0, auto);
-  column-gap: 24px;
+.resultLabel {
+  display: flex;
+  align-items: center;
 }
-.voteWeightRow strong {
+.resultRow strong {
   min-width: 0;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+.bar i.noOutcome {
+  background: #b33a32;
 }
 .betRow {
   display: grid;
@@ -671,12 +674,8 @@ fieldset {
   .detail h1 {
     font-size: 34px;
   }
-  .forecastRow {
-    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto;
+  .resultRow {
+    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) 180px;
     column-gap: 8px;
-  }
-  .voteWeightRow {
-    grid-template-columns: minmax(70px, 1fr) minmax(0, auto);
-    column-gap: 12px;
   }
 }

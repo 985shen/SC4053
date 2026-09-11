@@ -365,17 +365,24 @@ describe("OnchainMarketDetail settlement", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("uses the dedicated three-column layout for weighted forecast rows", () => {
+  it("uses one result-row layout and outcome-aware bar colors", () => {
     mockState.version = 7n;
     render(<OnchainMarketDetail address={market} />);
 
+    const outcomes = screen.getByLabelText("Market outcome probabilities");
     const forecast = screen.getByLabelText(
       "Reputation-weighted forecast signal",
     );
-    const rows = forecast.querySelectorAll(".chartRow.forecastRow");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent("Yes60.00%");
-    expect(rows[0]?.querySelector(".bar")).toBeInTheDocument();
+    const outcomeRows = outcomes.querySelectorAll(".chartRow.resultRow");
+    const forecastRows = forecast.querySelectorAll(".chartRow.resultRow");
+    expect(outcomeRows).toHaveLength(2);
+    expect(forecastRows).toHaveLength(2);
+    expect(forecastRows[0]).toHaveTextContent("Yes60.00%");
+    expect(outcomeRows[0]?.querySelector(".bar i")).not.toHaveClass(
+      "noOutcome",
+    );
+    expect(outcomeRows[1]?.querySelector(".bar i")).toHaveClass("noOutcome");
+    expect(forecastRows[1]?.querySelector(".bar i")).toHaveClass("noOutcome");
   });
 
   it("detects V6 and renders accelerated voting without arbitrator resolution", () => {

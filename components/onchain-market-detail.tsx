@@ -673,17 +673,22 @@ export function OnchainMarketDetail({
             Winning outcome: <b>{outcomes[winningOutcome]}</b>
           </p>
         )}
-        <div className="chart">
+        <div className="chart" aria-label="Market outcome probabilities">
           <p>OUTCOMES</p>
           {outcomes.map((name, index) => {
             const probability =
               Number((probabilities?.[index] ?? 0n) / 10n ** 14n) / 100;
             return (
-              <div className="chartRow" key={name}>
-                <span className={`dot d${index}`} />
-                <b>{name}</b>
+              <div className="chartRow resultRow" key={name}>
+                <b className="resultLabel">
+                  <span className={`dot d${index}`} />
+                  {name}
+                </b>
                 <div className="bar">
-                  <i style={{ width: `${probability}%` }} />
+                  <i
+                    className={name.toLowerCase() === "no" ? "noOutcome" : ""}
+                    style={{ width: `${probability}%` }}
+                  />
                 </div>
                 <strong>{probability}%</strong>
               </div>
@@ -750,10 +755,15 @@ export function OnchainMarketDetail({
                 const probability =
                   Number(weightedProbabilities[index] / 10n ** 14n) / 100;
                 return (
-                  <div className="chartRow forecastRow" key={name}>
-                    <b>{name}</b>
+                  <div className="chartRow resultRow" key={name}>
+                    <b className="resultLabel">{name}</b>
                     <div className="bar">
-                      <i style={{ width: `${probability}%` }} />
+                      <i
+                        className={
+                          name.toLowerCase() === "no" ? "noOutcome" : ""
+                        }
+                        style={{ width: `${probability}%` }}
+                      />
                     </div>
                     <strong>{probability.toFixed(2)}%</strong>
                   </div>

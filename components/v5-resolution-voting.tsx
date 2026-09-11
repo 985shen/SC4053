@@ -200,8 +200,9 @@ export function V5ResolutionVoting({
         <p className="formMessage error">Unable to load voting state.</p>
       )}
       {outcomes.map((name, index) => (
-        <div className="chartRow voteWeightRow" key={name}>
-          <b>{name}</b>
+        <div className="chartRow resultRow" key={name}>
+          <b className="resultLabel">{name}</b>
+          <span aria-hidden="true" />
           <strong>{weights[index].toString()}</strong>
         </div>
       ))}
