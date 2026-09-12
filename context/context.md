@@ -497,9 +497,10 @@ The secret-manager variable names are:
 - `PARTICIPANT_ONE_PRIVATE_KEY`
 - `PARTICIPANT_TWO_PRIVATE_KEY`
 
-All V1–V5 deployment scripts read `DEPLOYER_PRIVATE_KEY`. The other four
+Every versioned deployment script reads `DEPLOYER_PRIVATE_KEY`. The other four
 role-specific keys keep market creation, arbitration, and participant actions
-separate during live testing; no script uses a generic `PRIVATE_KEY` variable.
+separate during V5–V7 eligibility checks and lifecycle testing; no script uses a
+generic `PRIVATE_KEY` variable.
 
 `NEXT_PUBLIC_SEPOLIA_RPC_URL` is browser-visible and may contain only a
 credential-free public endpoint. Never expose the authenticated deployment RPC
