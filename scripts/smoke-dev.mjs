@@ -1,12 +1,15 @@
 import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const host = "127.0.0.1";
 const port = 3000;
 const url = `http://${host}:${port}/`;
-const command = process.platform === "win32" ? "npm.cmd" : "npm";
+const nextCli = fileURLToPath(
+  new URL("../node_modules/next/dist/bin/next", import.meta.url),
+);
 const child = spawn(
-  command,
-  ["run", "dev", "--", "--hostname", host, "--port", String(port)],
+  process.execPath,
+  [nextCli, "dev", "--hostname", host, "--port", String(port)],
   {
     detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
