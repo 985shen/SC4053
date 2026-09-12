@@ -31,7 +31,6 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.6",
-    "@foundry-rs/forge": "1.7.1",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.2",
     "@types/node": "22.20.2",
@@ -43,5 +42,8 @@
     "prettier": "3.6.2",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
+  },
+  "optionalDependencies": {
+    "@foundry-rs/forge": "1.7.1"
   }
 }

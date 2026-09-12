@@ -38,7 +38,10 @@ around dependency conflicts.
 - **Bash**, **curl**, and permission to execute downloaded binaries.
 - Internet access on the first contract compile so the script can download the pinned `solc` 0.8.24 binary from the official Solidity GitHub release.
 
-Foundry does not need a separate global installation. `@foundry-rs/forge` is installed through npm, while `scripts/forge.sh` selects the repository-local Forge executable and pinned compiler.
+Foundry does not need a separate global installation. `@foundry-rs/forge` is
+an optional npm dependency because its installer is not compatible with native
+Windows shells. On Linux and WSL, `scripts/forge.sh` selects the
+repository-local Forge executable and pinned compiler.
 
 ## 2. Runtime dependencies
 
