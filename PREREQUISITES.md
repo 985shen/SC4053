@@ -7,7 +7,10 @@ This checklist covers the software, accounts, network access, and configuration 
 ### Required for the frontend
 
 - **Git** to clone and update the repository.
-- **Node.js 20 LTS or newer** and the bundled **npm** command. The project dependencies and exact transitive versions are recorded in `package-lock.json`.
+- **Node.js 22.23.2 LTS** and its bundled **npm 10.9.8** command. This tested
+  toolchain is declared in `package.json` and `.nvmrc`, and the exact dependency
+  tree is recorded in `package-lock.json`. Node.js installers are available for
+  x64 Windows, Intel and Apple Silicon macOS, and x64 Linux.
 - A modern browser such as Chrome, Firefox, Brave, or Edge.
 - Internet access during the first installation so npm can download packages.
 
@@ -26,6 +29,8 @@ npm ci
 ```
 
 Use `npm install` instead only when intentionally updating dependencies and the lockfile.
+Never use `--force`, `--legacy-peer-deps`, or `npm audit fix --force` to work
+around dependency conflicts.
 
 ### Additional requirements for Solidity commands
 
@@ -45,8 +50,30 @@ The application installs these primary runtime packages through npm:
 | wagmi                         | React wallet and Ethereum hooks               |
 | viem                          | Ethereum RPC, ABI, and transaction utilities  |
 | TanStack Query                | Caching and synchronization for contract data |
+| x402 packages                 | wagmi 2 optional-peer bundle compatibility    |
 
 Testing, linting, formatting, TypeScript, Foundry, and their exact versions are development dependencies in `package.json` and `package-lock.json`. Do not install them globally.
+
+Kronosight does not configure Coinbase or MetaMask SDK connectors. The pinned
+x402 packages satisfy optional imports in wagmi 2's bundled Coinbase dependency
+graph, while MetaMask and other extension wallets connect through the injected
+connector. Do not remove those compatibility packages or add React Native
+storage without regenerating the lockfile and rerunning the complete
+clean-install and wallet validation matrix.
+
+### Known upstream installation warnings
+
+The validated npm 10 clean install completes successfully but currently reports
+an optional React peer warning from WalletConnect's Valtio dependency and
+deprecation notices from transitive WalletConnect, MetaMask SDK, UUID, Safe, and
+testing packages. These packages are selected by wagmi 2's connector bundle;
+forcing individual transitive versions would create an unsupported dependency
+tree. As of September 12, 2026, `npm audit` reports 26 moderate and 6 high
+findings. Most available automatic remediations require major Wagmi, Next.js, or
+Vitest upgrades, so they must be reviewed and tested rather than applied with
+`npm audit fix --force`. The clean install, checks, production build, and
+homepage smoke test remain the acceptance criteria; missing-module errors are
+not expected or accepted.
 
 ## 3. Wallets and Sepolia resources
 
