@@ -104,6 +104,8 @@ Only source an `.env.local` file that you created and control because sourcing e
 Run all local checks before deployment:
 
 ```bash
+npm run format:check
+npm run docs:check
 npm run lint
 npm run typecheck
 npm run test

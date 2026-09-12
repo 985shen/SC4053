@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "docs:check": "node scripts/check-docs.mjs",
     "format:check": "prettier --check . --ignore-path .gitignore",
     "contracts:compile": "bash scripts/forge.sh build",
     "contracts:test": "bash scripts/forge.sh test"

@@ -37,10 +37,12 @@ the deployer, the full three-market scope, and a maximum Sepolia-ETH spend.
 
 ## Completed validation
 
-The focused V7 suite passed 15 tests, including nested credentials and the first
-V7 observation. The full historical Solidity matrix passed 118 tests across 13
-suites, and the frontend passed 79 tests across 10 files. Formatting, ESLint,
-strict TypeScript, contract compilation, and the production build passed.
+At the V7 deployment milestone, the focused V7 suite passed 15 tests, the full
+historical Solidity matrix passed 118 tests across 13 suites, and the then-current
+frontend suite passed 79 tests across 10 files. The frontend regression suite
+has since expanded and, as validated on September 12, 2026, passes 86 tests
+across 11 files. Formatting, ESLint, strict TypeScript, contract compilation,
+and the production build passed.
 
 The authorized Sepolia deployment and all three public lifecycle paths completed
 from commit `5a5bbf727673fad40bef0cb2df9a60a859fedffd`. Both voting markets reached
