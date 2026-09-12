@@ -13,11 +13,27 @@ See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepo
 
 ## Quick start
 
+Install Node.js 22.23.2 (which includes npm 10.9.8), then install the exact
+dependency tree recorded in `package-lock.json`:
+
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
+
+On Windows PowerShell, use `Copy-Item .env.example .env.local` in place of the
+`cp` command. Use `npm install` only when intentionally updating dependencies
+and commit the resulting `package.json` and `package-lock.json` changes
+together. Do not use `--force` or `--legacy-peer-deps`.
+
+The four pinned `@x402/*` packages satisfy optional peer imports in the
+Coinbase dependency graph bundled by wagmi 2. They do not enable a Coinbase
+connector. Browser wallets, including MetaMask, continue to use wagmi's
+injected connector; WalletConnect remains optional. A clean install may report
+upstream deprecation and React peer warnings from wagmi's connector bundle, but
+these warnings do not indicate a failed install. The validated commands below
+must still complete without missing-module errors.
 
 Configure `.env.local` without committing it:
 
