@@ -27,25 +27,13 @@ const markdownFiles = execFileSync("git", ["ls-files", "*.md"], {
   .split("\n")
   .filter(Boolean);
 
-const testFiles = execFileSync(
-  "git",
-  [
-    "ls-files",
-    "app/*.test.ts",
-    "app/*.test.tsx",
-    "components/*.test.ts",
-    "components/*.test.tsx",
-    "lib/*.test.ts",
-    "lib/*.test.tsx",
-  ],
-  {
-    cwd: root,
-    encoding: "utf8",
-  },
-)
+const testFiles = execFileSync("git", ["ls-files"], {
+  cwd: root,
+  encoding: "utf8",
+})
   .trim()
   .split("\n")
-  .filter(Boolean);
+  .filter((path) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path));
 const testDeclarations = testFiles.reduce(
   (total, path) =>
     total + [...read(path).matchAll(/^\s*(?:it|test)\(/gm)].length,

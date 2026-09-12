@@ -217,6 +217,7 @@ Before a demonstration or deployment, run:
 
 ```bash
 npm run format:check
+npm run docs:check
 npm run lint
 npm run typecheck
 npm run test
