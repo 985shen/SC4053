@@ -2,10 +2,9 @@
 
 ## Project status and active baseline
 
-Kronosight is an unaudited, Sepolia-only prediction-market project built with
+Kronosight is a Sepolia prediction-market project built with
 Next.js, React, strict TypeScript, wagmi/viem, TanStack Query, Solidity 0.8.24,
-Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH
-only and must never be treated as production- or mainnet-ready.
+Foundry, Vitest, Testing Library, ESLint, and Prettier. It uses Sepolia test ETH.
 
 **V7 is the active baseline for new demonstrations, market creation, and live
 testing.** It uses V5 `reputationOf` for transitive credentials, retains V6's

@@ -20,4 +20,4 @@ windows expired. See the [V5 deployment report](sepolia-v5.md) and expanded
 [local validation report](../testing/v5-local.md). V7 supersedes V5 for current
 live testing.
 
-The contracts are unaudited and intended only for Sepolia demonstration. Never use deployment wallets that hold real assets.
+Never use deployment wallets that hold real assets.

@@ -2,7 +2,7 @@
 
 ## Deployment
 
-V5 source commit `dede8737d61df81ae5a6fe0cb211a12de260edef` was deployed to Sepolia on September 8, 2026. V5 remains an unaudited testnet demonstration. The deployment is independent of every V1–V4 contract and does not migrate or reinterpret any earlier market, position, reputation record, or liability.
+V5 source commit `dede8737d61df81ae5a6fe0cb211a12de260edef` was deployed to Sepolia on September 8, 2026. The deployment is independent of every V1–V4 contract and does not migrate or reinterpret any earlier market, position, reputation record, or liability.
 
 - Factory: [`0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204`](https://sepolia.etherscan.io/address/0x3Fa9dBe06aCF6027F7A159c327869bd012dB8204)
 - Topic reputation registry: [`0xC0D159E4deB11175d78B5D4303F87CD2C2D38085`](https://sepolia.etherscan.io/address/0xC0D159E4deB11175d78B5D4303F87CD2C2D38085)
@@ -109,8 +109,8 @@ five prior resolved forecasts, and at least `5e18` normalized evidence in the
 market topic are eligible. Topic isolation,
 the evidence threshold, economic exposure, commit-reveal secrecy, quorum, and the
 20% individual cap raise the cost of Sybil and copying attacks; they do not prove
-one-human-one-account identity. V5 therefore remains an unaudited, historical
-Sepolia-only candidate whose public live voting matrix did not complete.
+one-human-one-account identity. V5 remains a historical candidate whose public
+live voting matrix did not complete.
 Configure its deployed factory only for historical inspection; V7 is the default
 version for new creation.
 

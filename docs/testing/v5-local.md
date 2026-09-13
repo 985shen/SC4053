@@ -3,8 +3,7 @@
 Date: September 7, 2026
 
 This report records local-only validation of the independently versioned V5
-candidate. No Sepolia transaction was signed or broadcast, and the results do
-not authorize a public deployment or make the contracts production-ready.
+candidate. No Sepolia transaction was signed or broadcast.
 
 ## Environment
 
@@ -16,7 +15,7 @@ not authorize a public deployment or make the contracts production-ready.
 
 `npm ci` reported upstream peer/deprecation warnings and 36 dependency audit
 findings (24 moderate and 12 high). These findings are not V5 test failures, but
-they remain dependency-maintenance work before any production use.
+they remain dependency-maintenance work.
 
 ## Automated results
 
@@ -81,12 +80,10 @@ to version control.
 - No browser screenshot was recorded because this change adds tests and a test
   report without changing the rendered application.
 - No Sepolia preflight or live transaction was performed.
-- The contracts remain unaudited.
 - The npm dependency audit findings remain open.
 - V5 is retained for historical inspection and is not the default for new
   creation. Its Sepolia voting matrix did not complete before the market windows
   expired; V7 is the active, live-validated successor.
 
 **Decision:** the V5 candidate passed its expanded local validation suite but is
-now historical. V7 is the active Sepolia demonstration baseline; neither version
-is approved for production use.
+now historical. V7 is the active Sepolia demonstration baseline.
