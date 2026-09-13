@@ -1,6 +1,6 @@
 # Kronosight Prediction Market
 
-Kronosight is an unaudited, Sepolia-only Ethereum prediction market demonstration. **V7 is the active baseline for new demonstrations, market creation, and live testing.** It supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, topic reputation, and reputation-weighted commit-reveal resolution voting. Reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
+Kronosight is an Ethereum prediction market built for Sepolia. **V7 is the active baseline for new demonstrations, market creation, and live testing.** It supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, topic reputation, and reputation-weighted commit-reveal resolution voting. Reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
 
 V7 corrected nested V4-to-V5 credential inheritance, retains the accelerated
 ten-minute lifecycle, and completed its three-market Sepolia matrix with zero
@@ -139,8 +139,8 @@ Public addresses, lifecycle results, spend accounting, screenshots, and transact
 
 ## Known limitations
 
-Kronosight is an unaudited student-project MVP for Sepolia only. V7 is the active demonstration baseline and remains dependent on its named arbitrator for disputed results; it does not establish real-world identity. Earlier versions expose only the capabilities documented in their deployment reports and are not recommended for new market creation. The fixed-product, token-transfer, order-book, voting, and long-running economic behavior require independent review before any use beyond a testnet demonstration.
+V7 is the active demonstration baseline and remains dependent on its named arbitrator for disputed results; it does not establish real-world identity. Earlier versions expose only the capabilities documented in their deployment reports and are not recommended for new market creation.
 
-The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts. These tests improve demonstration confidence but do not constitute an audit.
+The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts.
 
 Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. Use V7 for new demonstrations and configure older factories only for historical inspection. All versions exclude protocol fees.

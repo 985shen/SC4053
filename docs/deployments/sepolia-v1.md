@@ -4,7 +4,7 @@
 
 ## Sepolia V1.1 deployment — seven-day grace period
 
-The immutable V1.1 contracts from source commit `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a` use a seven-day cancellation grace period and were deployed and exercised on Sepolia on September 3, 2026. This is an unaudited testnet demonstration, not a production deployment.
+The immutable V1.1 contracts from source commit `6f817ad4ab1bfe45a4301e1fd2077b23cec2314a` use a seven-day cancellation grace period and were deployed and exercised on Sepolia on September 3, 2026.
 
 - Factory: [`0x3864F1Cc752a428167C86840B1E139F2e51998Bf`](https://sepolia.etherscan.io/address/0x3864F1Cc752a428167C86840B1E139F2e51998Bf)
 - Deployment transaction: [`0xb3d643738e7191ac027f71417c8d8f3916c6148c0241b577290bb4effdc586e6`](https://sepolia.etherscan.io/tx/0xb3d643738e7191ac027f71417c8d8f3916c6148c0241b577290bb4effdc586e6)

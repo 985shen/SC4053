@@ -2,7 +2,7 @@
 
 ## Deployment
 
-V6 source commit `dd33759891e191acb39dc801ecb645d300acbc51` was deployed to Sepolia on September 8, 2026. V6 is an unaudited testnet demonstration, independently versioned from V1.1–V5, and does not migrate or reinterpret any earlier market, position, reputation record, or liability.
+V6 source commit `dd33759891e191acb39dc801ecb645d300acbc51` was deployed to Sepolia on September 8, 2026. V6 is independently versioned from V1.1–V5 and does not migrate or reinterpret any earlier market, position, reputation record, or liability.
 
 - Factory: [`0x730E222534325578d2898486449d51946e96050F`](https://sepolia.etherscan.io/address/0x730E222534325578d2898486449d51946e96050F)
 - Topic reputation registry: [`0xC5cabE612296AD3e1AA05AD8bd9B57f0FAFC19cC`](https://sepolia.etherscan.io/address/0xC5cabE612296AD3e1AA05AD8bd9B57f0FAFC19cC)

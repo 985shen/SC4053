@@ -1,6 +1,6 @@
 # Kronosight Prediction Market Agent Guide
 
-Kronosight is an unaudited, Sepolia-only prediction-market demonstration built
+Kronosight is a Sepolia prediction-market demonstration built
 with Next.js/strict TypeScript, wagmi/viem, and Solidity. **V7 is the active
 baseline for new demonstrations, market creation, and live testing.** It
 preserves native ETH and allowlisted ERC-20 collateral, the sell-only
