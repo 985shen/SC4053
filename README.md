@@ -26,12 +26,14 @@ dependency tree recorded in `package-lock.json`:
 
 ```bash
 npm ci
-cp .env.example .env.local
+
+cp .env.example .env.local # Linux/MacOS
+Copy-Item .env.example .env.local # Windows Powershell
+
 npm run dev
 ```
 
-On Windows PowerShell, use `Copy-Item .env.example .env.local` in place of the
-`cp` command. Use `npm install` only when intentionally updating dependencies
+Use `npm install` only when intentionally updating dependencies
 and commit the resulting `package.json` and `package-lock.json` changes
 together. Do not use `--force` or `--legacy-peer-deps`.
 
