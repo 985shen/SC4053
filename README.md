@@ -41,23 +41,28 @@ upstream deprecation and React peer warnings from wagmi's connector bundle, but
 these warnings do not indicate a failed install. The validated commands below
 must still complete without missing-module errors.
 
-Configure `.env.local` without committing it:
+Configure `.env.local` without committing it, note that the current `.env.example` file configurations is sufficient to test V7:
 
 ```dotenv
-NEXT_PUBLIC_FACTORY_ADDRESS=0xaCBbddeB46D9D973Ea0Ac15fd55BE862023CB144,0x3864F1Cc752a428167C86840B1E139F2e51998Bf
-NEXT_PUBLIC_V2_FACTORY_ADDRESS=0x7b22F19Bb7d59633026Df0d53321D6f5BD17bD7E
-NEXT_PUBLIC_V3_FACTORY_ADDRESS=0xB60cEb9a8393E3E8e5876f58bEc4f2Fa3E893b64
-NEXT_PUBLIC_V4_FACTORY_ADDRESS=0xA46FC5604B6Faca3db1441961EBDb1f3cf7ED2b2
+# The following configurations are ready to run V7.
+NEXT_PUBLIC_FACTORY_ADDRESS=
+NEXT_PUBLIC_V2_FACTORY_ADDRESS=
+NEXT_PUBLIC_V3_FACTORY_ADDRESS=
+NEXT_PUBLIC_V4_FACTORY_ADDRESS=
 NEXT_PUBLIC_V6_FACTORY_ADDRESS=
+# Load V7
 NEXT_PUBLIC_V7_FACTORY_ADDRESS=0xbF4aAeaAa4bc7c67365Da6E0deaF0580dba4f383
-NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
+# Walletconnect is optional.
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=
+# Load public Sepolia RPC URL.
 NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
-SEPOLIA_RPC_URL=https://your-sepolia-rpc.example
-DEPLOYER_PRIVATE_KEY=your_dedicated_sepolia_deployer_key
-CREATOR_PRIVATE_KEY=your_dedicated_sepolia_creator_key
-ARBITRATOR_PRIVATE_KEY=your_dedicated_sepolia_arbitrator_key
-PARTICIPANT_ONE_PRIVATE_KEY=your_first_sepolia_participant_key
-PARTICIPANT_TWO_PRIVATE_KEY=your_second_sepolia_participant_key
+# The following variables are only required when deploying a new factory:
+SEPOLIA_RPC_URL=
+DEPLOYER_PRIVATE_KEY=
+CREATOR_PRIVATE_KEY=
+ARBITRATOR_PRIVATE_KEY=
+PARTICIPANT_ONE_PRIVATE_KEY=
+PARTICIPANT_TWO_PRIVATE_KEY=
 V4_REPUTATION_REGISTRY=0x9999aCa3215a4E3a3E196c875f557FF389e325Fa
 V5_REPUTATION_REGISTRY=0xC0D159E4deB11175d78B5D4303F87CD2C2D38085
 ```
