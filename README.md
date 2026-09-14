@@ -62,6 +62,9 @@ V4_REPUTATION_REGISTRY=0x9999aCa3215a4E3a3E196c875f557FF389e325Fa
 V5_REPUTATION_REGISTRY=0xC0D159E4deB11175d78B5D4303F87CD2C2D38085
 ```
 
+## Demo video
+[Demo video] (https://youtu.be/gTe4mJyyPD4)
+
 ## Development guides
 
 - [Cursor Cloud Agent setup](docs/cursor-cloud-agent.md)
