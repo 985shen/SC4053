@@ -1,3 +1,6 @@
+## Members
+- Ong Jee Shen
+
 # Kronosight Prediction Market
 
 Kronosight is an Ethereum prediction market built for Sepolia. **V7 is the active baseline for new demonstrations, market creation, and live testing.** It supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, topic reputation, and reputation-weighted commit-reveal resolution voting. Reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
@@ -10,6 +13,9 @@ Market listings and detail pages present deadlines consistently in UTC as
 `D Mon YYYY h:mm:ss AM/PM`.
 
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
+
+![Kronosight market listing](docs/screenshots/v7-market-listing.png)
+
 
 ## Quick start
 
