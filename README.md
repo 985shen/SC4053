@@ -1,6 +1,7 @@
 # SC4053 - Blockchain Technology
 
 ## Members
+
 - Ong Jee Shen
 
 # Kronosight Prediction Market
@@ -17,7 +18,6 @@ Market listings and detail pages present deadlines consistently in UTC as
 See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
 
 ![Kronosight market listing](docs/screenshots/v7-market-listing.png)
-
 
 ## Quick start
 
@@ -72,6 +72,7 @@ V5_REPUTATION_REGISTRY=0xC0D159E4deB11175d78B5D4303F87CD2C2D38085
 ```
 
 ## Demo video
+
 [Demo video](https://youtu.be/gTe4mJyyPD4)
 
 ## Development guides
