@@ -93,10 +93,16 @@ Optional WalletConnect support also requires a project ID from WalletConnect Clo
 
 ## 4. Environment configuration
 
-Copy the template before starting the application:
+For live V7 mode on a fresh checkout, copy the template before starting the application. On Linux or macOS:
 
 ```bash
 cp .env.example .env.local
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
 ```
 
 Configure only the values needed for the selected workflow:

@@ -6,160 +6,75 @@
 
 # Kronosight Prediction Market
 
-Kronosight is an Ethereum prediction market built for Sepolia. **V7 is the active baseline for new demonstrations, market creation, and live testing.** It supports topic-tagged native-ETH and ERC-20 markets, primary purchases, a sell-only order book, topic reputation, and reputation-weighted commit-reveal resolution voting. Reputation may influence which outcome wins but never changes collateralization or the rule that each winning share redeems for one smallest collateral unit.
+Kronosight is a prediction market on Ethereum’s Sepolia test network. A creator poses a question and funds a market. Participants buy shares in the outcomes they expect, trade those shares with other holders, and vote on the result. **V7 is the active version** for new markets. It supports Sepolia ETH and allowlisted tokens such as test Singapore dollars (kSGD).
 
-V7 corrected nested V4-to-V5 credential inheritance, retains the accelerated
-ten-minute lifecycle, and completed its three-market Sepolia matrix with zero
-remaining collateral. V1.1–V6 are retained as immutable historical deployments;
-their version-specific results are recorded in the deployment reports.
-Market listings and detail pages present deadlines consistently in UTC as
-`D Mon YYYY h:mm:ss AM/PM`.
+## See it in action
 
-See [PREREQUISITES.md](PREREQUISITES.md) for the complete software, wallet, Sepolia, environment, and dependency checklist.
+[Watch the project demo](https://youtu.be/gTe4mJyyPD4) · [Follow the V7 walkthrough](docs/demo-v7.md)
 
-![Kronosight market listing](docs/screenshots/v7-market-listing.png)
+![Kronosight market listing on Sepolia](docs/screenshots/v7-market-listing.png)
+
+Browse markets by trading status, then open a market to see its outcomes, collateral, and settlement details.
+
+## How a market works
+
+1. **Create.** Choose a topic, two to eight outcomes, trading and resolution deadlines, and an independent arbitrator. Supply the initial liquidity in the market’s collateral currency.
+2. **Trade.** Buy shares from the market or fill a holder’s fixed-price sell order. A sale transfers existing shares to the buyer. Trading ends at the close time.
+3. **Vote.** At resolution time, eligible holders with established topic credentials commit a hidden choice, then reveal it. Net stake and topic reputation determine voting weight. If revealed votes reach quorum, anyone can tally the provisional result.
+4. **Settle.** After final resolution, each winning share redeems for one smallest unit of collateral. Topic reputation can influence which outcome wins. The redemption rate is the same for every winner. Holders claim payouts or cancellation refunds themselves, and sellers withdraw their proceeds separately.
+
+```mermaid
+flowchart TD
+    Market["Fund market and trade shares"] --> Close["Trading closes"]
+    Close --> Vote["Commit and reveal at resolution time"]
+    Vote -->|Quorum reached| Tally["Tally the vote"]
+    Tally -->|Dispute window expires| Final["Anyone can finalize"]
+    Tally -->|Revealing voter disputes| Ruling["Arbitrator rules"]
+    Final --> Claim["Winners claim payouts"]
+    Ruling --> Claim
+    Vote -->|Vote stalls past deadline| Cancel["Anyone can cancel"]
+    Cancel --> Refund["Holders claim refunds"]
+```
+
+## Architecture
+
+The Next.js frontend uses wagmi and viem to discover markets from configured factories and read each market through its version-specific contract interface. Browsing needs only a Sepolia RPC connection. Creating a market, trading, voting, or claiming funds requires a wallet to sign a transaction.
+
+```mermaid
+flowchart TD
+    UI["Next.js frontend"] -->|Read state and events| RPC["Sepolia RPC"]
+    UI -->|Request signature| Wallet["Connected wallet"]
+    Wallet -->|Submit transaction| RPC
+    subgraph V7["V7 contracts on Sepolia"]
+        Factory["Market factory"] -->|Request deployment| Deployer["Market deployer"]
+        Deployer -->|Create| Market["Market"]
+        Factory -->|Register market| Registry["Topic reputation registry"]
+        Market -->|Read scores and record observations| Registry
+    end
+    RPC -->|Discover or create markets| Factory
+    RPC -->|Trade, vote, or claim| Market
+```
+
+Each market contract holds its collateral and enforces its trading and settlement rules. The registry tracks reputation by topic across markets. The market detail page displays both the probability implied by collateral and a forecast weighted by participants’ topic reputations. The resolution vote determines which outcome pays out, subject to the dispute process.
 
 ## Quick start
 
-Install Node.js 22.23.2 (which includes npm 10.9.8), then install the exact
-dependency tree recorded in `package-lock.json`:
+For the wallet-free demo catalog, use Node.js 22.23.2 and npm 10.9.8. From the repository root, leave the factory environment variables unset and run:
 
 ```bash
 npm ci
-
-cp .env.example .env.local # Linux/MacOS
-Copy-Item .env.example .env.local # Windows Powershell
-
 npm run dev
 ```
 
-Use `npm install` only when intentionally updating dependencies
-and commit the resulting `package.json` and `package-lock.json` changes
-together. Do not use `--force` or `--legacy-peer-deps`.
+Open `http://localhost:3000` to explore the sample markets.
 
-The four pinned `@x402/*` packages satisfy optional peer imports in the
-Coinbase dependency graph bundled by wagmi 2. They do not enable a Coinbase
-connector. Browser wallets, including MetaMask, continue to use wagmi's
-injected connector; WalletConnect remains optional. A clean install may report
-upstream deprecation and React peer warnings from wagmi's connector bundle, but
-these warnings do not indicate a failed install. The validated commands below
-must still complete without missing-module errors.
+To browse the deployed V7 markets, copy [the environment template](.env.example) to `.env.local` and restart the dev server. The template includes the public V7 factory and a credential-free Sepolia RPC endpoint. Connect a dedicated Sepolia test wallet when you want to transact. [Setup and wallet prerequisites](PREREQUISITES.md)
 
-Configure `.env.local` without committing it, note that the current `.env.example` file configurations is sufficient to test V7:
+## Validation and project guides
 
-```dotenv
-# The following configurations are ready to run V7.
-NEXT_PUBLIC_FACTORY_ADDRESS=
-NEXT_PUBLIC_V2_FACTORY_ADDRESS=
-NEXT_PUBLIC_V3_FACTORY_ADDRESS=
-NEXT_PUBLIC_V4_FACTORY_ADDRESS=
-NEXT_PUBLIC_V6_FACTORY_ADDRESS=
-# Load V7
-NEXT_PUBLIC_V7_FACTORY_ADDRESS=0xbF4aAeaAa4bc7c67365Da6E0deaF0580dba4f383
-# Walletconnect is optional.
-NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=
-# Load public Sepolia RPC URL.
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
-# The following variables are only required when deploying a new factory:
-SEPOLIA_RPC_URL=
-DEPLOYER_PRIVATE_KEY=
-CREATOR_PRIVATE_KEY=
-ARBITRATOR_PRIVATE_KEY=
-PARTICIPANT_ONE_PRIVATE_KEY=
-PARTICIPANT_TWO_PRIVATE_KEY=
-V4_REPUTATION_REGISTRY=0x9999aCa3215a4E3a3E196c875f557FF389e325Fa
-V5_REPUTATION_REGISTRY=0xC0D159E4deB11175d78B5D4303F87CD2C2D38085
-```
+Three V7 markets exercised the settlement paths on Sepolia. An undisputed ETH market settled after the dispute window, a disputed kSGD market settled through its named arbitrator, and a stalled ETH market was cancelled. All three finished with zero residual collateral. Disputed outcomes depend on the arbitrator’s judgment. [V7 results and transaction records](docs/deployments/sepolia-v7.md)
 
-## Demo video
-
-[Demo video](https://youtu.be/gTe4mJyyPD4)
-
-## Development guides
-
-- [Cursor Cloud Agent setup](docs/cursor-cloud-agent.md)
 - [Frontend behavior and configuration](docs/frontend.md)
-- [Cumulative version policy](docs/cumulative-version-policy.md)
-- [Historical Sepolia deployment reports](docs/deployments/README.md)
-
-## Repository branch policy
-
-The repository must contain exactly two branches: `main` and `work`. Make all
-implementation and documentation changes on the existing `work` branch and
-merge them into `main` through a pull request. Do not create feature, Codex,
-release, or other temporary branches. After each merge, synchronize `work` with
-`main` before starting the next change.
-
-## Contracts
-
-Contracts live in `contracts/src`. The npm-installed Foundry binary and pinned Solidity compiler can be used with:
-
-```bash
-npm run contracts:compile
-npm run contracts:test
-set -a
-source .env.local
-set +a
-bash scripts/forge.sh script script/Deploy.s.sol:Deploy --rpc-url "$SEPOLIA_RPC_URL" --broadcast
-# V2 only, after a separate preflight and explicit spending authorization:
-bash scripts/forge.sh script script/DeployV2.s.sol:DeployV2 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
-# V3 preflight; add --broadcast only after explicit spending authorization:
-bash scripts/forge.sh script script/DeployV3.s.sol:DeployV3 --rpc-url "$SEPOLIA_RPC_URL"
-# V4 preflight; deploys the registry, kSGD token, factory, and configuration:
-bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL"
-# After checking the V4 preflight and obtaining explicit spending authorization:
-bash scripts/forge.sh script script/DeployV4.s.sol:DeployV4 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
-# V5 read-only preflight; the deployed address is recorded below:
-bash scripts/forge.sh script script/DeployV5.s.sol:DeployV5 --rpc-url "$SEPOLIA_RPC_URL"
-# Historical V5 live-test setup preflight. This one-shot script has already
-# created the three documented markets and MUST NOT be broadcast again:
-bash scripts/forge.sh script script/LiveTestV5Setup.s.sol:LiveTestV5Setup --rpc-url "$SEPOLIA_RPC_URL"
-# Historical V7 read-only deployment preflight; V7 is already deployed:
-bash scripts/forge.sh script script/DeployV7.s.sol:DeployV7 --rpc-url "$SEPOLIA_RPC_URL"
-```
-
-Only source an `.env.local` file that you created and control because sourcing executes shell syntax. `set -a` exports the file's assignments without printing them so Forge can read `SEPOLIA_RPC_URL` and the role-specific private-key variables; repeat this loading step in each new deployment shell. Every versioned deployment script reads `DEPLOYER_PRIVATE_KEY`, while live testing uses the separately configured creator, arbitrator, and participant keys. The scripts never print those values. A command without `--broadcast` is the required read-only preflight. Broadcasting always requires separate explicit authorization and a maximum aggregate Sepolia-ETH spend. A broadcast writes Foundry's public receipt under `contracts/broadcast/` (ignored by Git). Add each verified factory to its matching version variable, newest first, and never remove a factory that owns liabilities. Restart the frontend and verify that it labels and loads markets from every configured version. The existing V4 deployment addresses and evidence are recorded in the [V4 Sepolia report](docs/deployments/sepolia-v4.md).
-
-Run all local checks before deployment:
-
-```bash
-npm run format:check
-npm run docs:check
-npm run lint
-npm run typecheck
-npm run test
-npm run contracts:test
-npm run build
-```
-
-## Demonstration sequence
-
-1. Configure the V7 factory address above, start the app, connect a dedicated test wallet, and switch to Sepolia. Configure an earlier factory only when historical inspection is required; leave V6 empty for normal use.
-2. To demonstrate the revised requirement, use the configured V7 factory, choose Politics, Sports, Economics, or Technology, and create a market with two to eight unique outcomes, future close and resolution timestamps, an independent dispute arbitrator, and either test ETH or allowlisted V7 kSGD liquidity. Approve the V7 factory first when using kSGD.
-3. Open the V7 market from separate established-participant wallets. Request primary quotes, approve the market for token purchases when applicable, buy opposing outcomes, and confirm that shares, collateral-derived probabilities, and the separately labelled reputation-weighted forecast update.
-4. From a holder, create a fixed-price sell order that expires by `closeTime`; fill it partially or completely from another wallet, withdraw seller proceeds, and verify that shares and V7 net-exposure influence move to the buyer without creating new redemption liability.
-5. Confirm primary purchases and order fills stop at `closeTime` and that the reputation-weighted signal freezes. Recover any remaining order escrow after the trading boundary.
-6. At `resolutionTime`, established V7 participants with net exposure commit a salted outcome during the ten-minute commit period, reveal during the following ten minutes, and let anyone tally after the 30% quorum is met. Each voter is capped at 20% of total market voting weight, so one wallet cannot satisfy quorum alone. V5 uses one-day periods; do not apply those historical timings to V7.
-7. Leave the V7 provisional result undisputed for ten minutes and finalize it permissionlessly, or have a revealing voter dispute it during that window and let the independent arbitrator select the final outcome. If voting stalls, permissionless cancellation becomes available after the commit, reveal, dispute, and ten-minute grace periods.
-8. After resolution, finalize eligible topic-reputation observations, claim winner payouts, withdraw seller proceeds, and claim the creator remainder through separate pull-payment actions. On cancellation, claim holder refunds and creator remainder separately.
-9. Record public factory, registry, token, market, and transaction links from Sepolia Etherscan. Never reuse real-value wallets or expose authenticated RPC credentials.
-
-## Sepolia deployment reports
-
-Public addresses, lifecycle results, spend accounting, screenshots, and transaction manifests are maintained separately:
-
-- [V1.1 and V1.2](docs/deployments/sepolia-v1.md)
-- [V2](docs/deployments/sepolia-v2.md)
-- [V3](docs/deployments/sepolia-v3.md)
-- [V4](docs/deployments/sepolia-v4.md)
-- [V5](docs/deployments/sepolia-v5.md)
-- [V6](docs/deployments/sepolia-v6.md)
-- [V7](docs/deployments/sepolia-v7.md)
-
-## Known limitations
-
-V7 is the active demonstration baseline and remains dependent on its named arbitrator for disputed results; it does not establish real-world identity. Earlier versions expose only the capabilities documented in their deployment reports and are not recommended for new market creation.
-
-The local contract suite exercises full-precision quote arithmetic, pull-payment claim ordering, rejected ETH transfers, and malicious re-entrant claim attempts.
-
-Never use a wallet holding real funds for development. Sepolia ETH and kSGD have no monetary value. Use V7 for new demonstrations and configure older factories only for historical inspection. All versions exclude protocol fees.
+- [Local V7 tests](docs/testing/v7-local.md)
+- [Historical deployments](docs/deployments/README.md) and [version compatibility](docs/cumulative-version-policy.md)
+- [Development commands and branch policy](AGENTS.md)

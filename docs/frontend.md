@@ -95,6 +95,8 @@ available funds. Open pages refresh controls as lifecycle boundaries pass.
 Participant payouts or refunds, seller proceeds, and creator remainders remain
 independent pull payments.
 
+Kronosight charges no protocol fees across its market versions. Wallets still pay Sepolia gas when submitting transactions. V7 voting eligibility tracks topic reputation and exposure by wallet address. One person can control multiple addresses, so a count of eligible wallets cannot establish a count of distinct people.
+
 ## Environment setup
 
 Use only a credential-free endpoint in `NEXT_PUBLIC_SEPOLIA_RPC_URL`, because
