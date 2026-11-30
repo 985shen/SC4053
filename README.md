@@ -10,7 +10,7 @@ Kronosight is a prediction market on Ethereum’s Sepolia test network. A creato
 
 ## See it in action
 
-[Watch the project demo](https://youtu.be/gTe4mJyyPD4)
+[Watch the project demo](https://youtu.be/gTe4mJyyPD4) · [Follow the V7 walkthrough](docs/demo-v7.md)
 
 ![Kronosight market listing on Sepolia](docs/screenshots/v7-market-listing.png)
 
