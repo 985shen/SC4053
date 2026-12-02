@@ -1,6 +1,6 @@
 # SC4053 - Blockchain Technology
 
-## Members
+## Member
 
 - Ong Jee Shen
 
