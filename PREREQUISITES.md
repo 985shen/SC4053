@@ -47,36 +47,26 @@ repository-local Forge executable and pinned compiler.
 
 The application installs these primary runtime packages through npm:
 
-| Dependency                    | Purpose                                       |
-| ----------------------------- | --------------------------------------------- |
-| Next.js, React, and React DOM | Web application and user interface            |
-| wagmi                         | React wallet and Ethereum hooks               |
-| viem                          | Ethereum RPC, ABI, and transaction utilities  |
-| TanStack Query                | Caching and synchronization for contract data |
-| x402 packages                 | wagmi 2 optional-peer bundle compatibility    |
+| Dependency                      | Purpose                                       |
+| ------------------------------- | --------------------------------------------- |
+| Next.js, React, and React DOM   | Web application and user interface            |
+| wagmi                           | React wallet and Ethereum hooks               |
+| viem                            | Ethereum RPC, ABI, and transaction utilities  |
+| TanStack Query                  | Caching and synchronization for contract data |
+| WalletConnect Ethereum provider | Optional QR-based wallet connections          |
 
 Testing, linting, formatting, TypeScript, Foundry, and their exact versions are development dependencies in `package.json` and `package-lock.json`. Do not install them globally.
 
-Kronosight does not configure Coinbase or MetaMask SDK connectors. The pinned
-x402 packages satisfy optional imports in wagmi 2's bundled Coinbase dependency
-graph, while MetaMask and other extension wallets connect through the injected
-connector. Do not remove those compatibility packages or add React Native
-storage without regenerating the lockfile and rerunning the complete
-clean-install and wallet validation matrix.
+Kronosight imports Wagmi 3’s injected and WalletConnect connectors individually.
+Browser extensions use the injected connector. Setting a WalletConnect project
+ID enables QR pairing. The provider is pinned to 2.23.2 because its QR modal
+dependency tree avoids the optional Coinbase SDK that still requires Zod 3.
 
-### Known upstream installation warnings
-
-The validated npm 10 clean install completes successfully but currently reports
-an optional React peer warning from WalletConnect's Valtio dependency and
-deprecation notices from transitive WalletConnect, MetaMask SDK, UUID, Safe, and
-testing packages. These packages are selected by wagmi 2's connector bundle;
-forcing individual transitive versions would create an unsupported dependency
-tree. As of September 12, 2026, `npm audit` reports 26 moderate and 6 high
-findings. Most available automatic remediations require major Wagmi, Next.js, or
-Vitest upgrades, so they must be reviewed and tested rather than applied with
-`npm audit fix --force`. The clean install, checks, production build, and
-homepage smoke test remain the acceptance criteria; missing-module errors are
-not expected or accepted.
+The package overrides pin PostCSS for the Next.js CSS pipeline, ws for viem’s
+WebSocket transport, and Zod for the Reown wallet schemas. When updating the
+wallet packages, run a clean install, check the production dependency tree with
+`npm audit --omit=dev`, and verify both connector modes. Run `npm audit`
+separately to include development tooling.
 
 ## 3. Wallets and Sepolia resources
 
